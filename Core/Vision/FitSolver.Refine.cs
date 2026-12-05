@@ -30,7 +30,7 @@ public static partial class FitSolver
         var bare = new Fit(fit.Hud);
         double k = Geometry.Scale(vp, bare);
         int dx = (int)Math.Round(fit.NudgeX * k), dy = (int)Math.Round(fit.NudgeY * k), pad = 6;
-        var hp = Geometry.ToScreen(RefHpBar, vp, bare);
+        var hp = Geometry.ToScreen(RefHpBar with { X = 590, Width = RefHpBar.Right - 590 }, vp, bare);   // from the bar's end: EndX reads it too
         var frame = Geometry.ToScreen(Geometry.RefAwakeningFrame, vp, bare);
         int left = Math.Min(hp.X, frame.X) + dx - pad, top = Math.Min(hp.Y, frame.Y) + dy - pad;
         return new(left, top, Math.Max(hp.Right, frame.Right) + dx + pad - left, Math.Max(hp.Bottom, frame.Bottom) + dy + pad - top);
@@ -52,15 +52,15 @@ public static partial class FitSolver
     }
 
     /// <summary>The bar at <paramref name="start"/>'s HUD size, placed anew: by the 각성기 frame when it matches as well as
-    /// <see cref="Solve"/> trusts (<see cref="Good"/>), else sideways by the HP bar's left end (up and down the top edge already
-    /// set with the size). Null when neither is found: a red edge with no skill bar under it. <paramref name="start"/>'s row shifts
+    /// <see cref="Solve"/> trusts (<see cref="Good"/>, with the HP bar's top edge where it puts it), else sideways by the HP
+    /// bar's left end (up and down the top edge already set with the size). Null when neither is found: a red edge with no skill bar under it. <paramref name="start"/>'s row shifts
     /// and boss size are kept. A video moved up or down a pixel reads as a size ~1 % off: blur leaves no second cue.</summary>
     public static Fit? Refine(Image band, PixelRect bandRect, Viewport vp, Fit start)
     {
         var bare = new Fit(start.Hud);
         double k = Geometry.Scale(vp, bare);
         var m = Match(band, bandRect, vp, start.Hud, NearRadius(vp));
-        if (m.Score >= Good) return start with { NudgeX = m.Dx / k, NudgeY = m.Dy / k };
+        if (m.Score >= Good && HpEdgeAt(band, bandRect, vp, start.Hud, m.Dx, m.Dy)) return start with { NudgeX = m.Dx / k, NudgeY = m.Dy / k };
         var (y, x) = LeftSpot(vp, bare, 0);
         return EndX(band, bandRect, y, x, NearRadius(vp)) is { } end ? start with { NudgeX = (end - x) / k, NudgeY = 0 } : null;
     }

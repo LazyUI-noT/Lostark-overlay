@@ -1,3 +1,4 @@
+using GaugeOverlay.Core.Cooldown;
 using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.Core.Vision;
@@ -21,6 +22,16 @@ public static class ChannelBox
     /// <summary>A gap in the reads longer than this (HUD hidden, a loading, the game in the background) starts the count
     /// over: two gold reads in a row means two reads a second apart, not two with nothing grey between.</summary>
     public static readonly TimeSpan ReadGap = TimeSpan.FromSeconds(2.5);
+    /// <summary>The corner's read, once a second.</summary>
+    public static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
+
+    /// <summary>The corner this step (<see cref="Geometry.ChannelCorner"/>), or null: read with the HUD up while presence
+    /// matters (the overlay's meter or a raid read on), in a dungeon or while the gold arrow keeps showing (<paramref name="hits"/>
+    /// &gt; 0, so no stale read starts a stay meanwhile), every <see cref="Every"/> since <paramref name="last"/>, and only when it
+    /// lies inside the game area.</summary>
+    public static PixelRect? Area(in StepView v, TimeSpan last, int hits) =>
+        v.HudVisible == true && (v.MeterOn || v.RaidReadsOn) && (v.InDungeon || hits > 0)
+        && StepDue.Elapsed(v.Due, last, Every) && Geometry.ChannelCorner(v.Vp) is var r && r.Inside(v.Vp) ? r : null;
 
     public static bool IsOutside(Image corner, double scale)
     {

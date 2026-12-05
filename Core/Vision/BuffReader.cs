@@ -75,8 +75,8 @@ public sealed class BuffReader
         return all > 0 && frame >= MinFrame * all;
     }
 
-    /// <summary>Green (as <see cref="DebuffReader.FrameColours"/>) or gold to olive: red and green well over blue.</summary>
-    static bool FramePixel(int b, int g, int r) =>
+    /// <summary>Green (as <see cref="DebuffReader.FrameMap"/>) or gold to olive: red and green well over blue.</summary>
+    internal static bool FramePixel(int b, int g, int r) =>
         g >= 90 && g - Math.Max(r, b) >= 40 || Math.Max(r, g) >= 90 && Math.Min(r, g) - b >= 30;
 
     /// <summary>The buffs in a row of <paramref name="count"/> boxes, box 0 first. The row packs from box 0 (the right), so the
@@ -268,7 +268,22 @@ public sealed class BuffReader
     // The 0 of "0.7초" decides tenths without the dot: 0.81+ on the 도화가 clips, 0.26 at most left of a whole digit.
     const double MinZero = 0.7;
 
-    sealed record Glyph(char Ch, int W, int H, float[] Luma);
+    sealed record Glyph(char Ch, int W, int H, float[] Luma)
+    {
+        // Its mean and spread once, not per window; a glyph whose values don't fill W × H fails here, at load, not in a read.
+        public CentredTemplate Template { get; } = Luma.Length == W * H ? CentredTemplate.Of(Luma)
+            : throw new ArgumentException($"glyph '{Ch}' has {Luma.Length} values for {W}×{H}");
+    }
+
+
+    /// <summary>The largest glyph <see cref="Best(Glyph[], Luma, int, int, int, int)"/> can take: its window sits on the stack
+    /// (1 KB). The glyphs are 168 values at most; a capture is scaled to its set's size first, so 4K or 120% doesn't grow them.</summary>
+    internal const int WindowMax = 256;
+
+    /// <summary>Every buff and boss glyph's values, for the tests.</summary>
+    internal static IEnumerable<float[]> GlyphLumas() =>
+        Sets.Concat(BossSets).SelectMany(s => s.Digits.Append(s.Cho).Append(s.Dot)).Select(g => g.Luma);
+
     sealed record GlyphSet(int Size, double Enlarge, Glyph Cho, Glyph Dot, Glyph[] Digits);
 
     static readonly GlyphSet[] Sets = Parse(BuffGlyphs.Sets);
@@ -342,15 +357,16 @@ public sealed class BuffReader
     static (Glyph? Glyph, int X, int Y, double Score) Best(Glyph[] glyphs, Luma img, int x0, int x1, int y0, int y1)
     {
         var best = ((Glyph?)null, 0, 0, -2.0);
+        Span<float> buffer = stackalloc float[WindowMax];
         foreach (var g in glyphs)
         {
-            var window = new float[g.W * g.H];
+            var window = buffer[..(g.W * g.H)];
             for (int y = Math.Max(0, y0); y <= Math.Min(img.Height - g.H, y1); y++)
                 for (int x = Math.Max(0, x0); x <= Math.Min(img.Width - g.W, x1); x++)
                 {
                     for (int row = 0; row < g.H; row++)
-                        Array.Copy(img.V, (y + row) * img.Width + x, window, row * g.W, g.W);
-                    double s = Correlate(window, g.Luma);
+                        img.V.AsSpan((y + row) * img.Width + x, g.W).CopyTo(window.Slice(row * g.W, g.W));
+                    double s = g.Template.Correlate(window);
                     if (s > best.Item4) best = (g, x, y, s);
                 }
         }

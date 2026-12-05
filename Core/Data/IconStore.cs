@@ -31,8 +31,7 @@ public sealed class IconStore(string dir)
         var folder = Folder(cls, sub);
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, $"{slot}.bin");
-        File.WriteAllBytes(path + ".tmp", icon.ToBytes());
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllBytes(path, icon.ToBytes());
     }
 
     public void Clear(string cls, string sub)

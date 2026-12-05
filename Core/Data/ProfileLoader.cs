@@ -191,7 +191,8 @@ public static class ProfileLoader
                     _ => throw Bad("minGauge must be above 0 and at most 1"),
                 }),
             _ => throw Bad("glow.when must be sections or slotReady"),
-        }, ramp, spend, colors) { DrainSlot = drains };
+        }, ramp, spend, colors)
+        { DrainSlot = drains };
     }
 
     private static int ClassId(string name, JsonNode? id) =>

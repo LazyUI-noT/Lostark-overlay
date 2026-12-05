@@ -51,6 +51,8 @@ public partial class SettingsWindow
         join.Click += (_, _) => { if (_joinToken.Trim().Length > 0) JoinRequested?.Invoke(_joinToken.Trim()); };
         p.Children.Add(Row("참가 코드", token, join));
         p.Children.Add(joinWhy);
+        p.Children.Add(Check("게임 순서 따르기", party.FollowGameOrder, v => party.FollowGameOrder = v, Changed,
+            "켜면 게임의 파티 창을 읽어 파티원 창과 DPS 미터기를 게임의 파티와 번호 순서로 놓습니다. 끄면 참가한 순서와 호스트가 정한 순서를 따릅니다."));
         if (inSession)
         {
             var leave = new Button { Content = "나가기" };
@@ -112,6 +114,7 @@ public partial class SettingsWindow
         MembersPart(p, ClassProfiles.Of(_s, cls), () => ClassProfiles.Edit(_s, cls), ClassProfiles.Of(_s, ShownClass).Mine);
 
         p.Children.Add(Heading("모든 파티원"));
+        party = Target.PeerLook;   // these rows are 편집 중's, per 직업각인 in each profile (ProfileEntry.Peers, scope-list.plan.md 2f)
         p.Children.Add(HelpRow("칸 왼쪽", "클래스를 고르지 않은 파티원은 아이콘 자리에 '?'가 표시됩니다.", EnumCombo([(PeerLabel.IconAndName, "클래스 아이콘 + 이름"), (PeerLabel.Name, "이름"), (PeerLabel.Icon, "클래스 아이콘")],
             party.Label, v => party.Label = v)));
         p.Children.Add(SliderRow("아이콘 크기", 0.5, 2, party.IconScale, 0.1, v => $"{v * 100:0}%", v => party.IconScale = v, Changed));
@@ -168,9 +171,9 @@ public partial class SettingsWindow
         p.Children.Add(Row("바꾸기", [.. swaps]));
         bool iAmSupport = _chars.Role == Role.서포터;
         var supportNumber = NumberCombo(PartySlots.Numbers(mine), party.SupportNumber, v => party.SupportNumber = v);
-        var fixSupport = Check("서폿 자리 고정", party.SupportFixed, v => { party.SupportFixed = v; supportNumber.Visibility = Shown(v); }, Changed);
-        supportNumber.Visibility = Shown(party.SupportFixed);
-        fixSupport.IsEnabled = supportNumber.IsEnabled = !iAmSupport;
+        var fixSupport = Check("서폿 자리 고정", party.SupportFixed, v => { party.SupportFixed = v; supportNumber.IsEnabled = v; }, Changed);
+        fixSupport.IsEnabled = !iAmSupport;
+        supportNumber.IsEnabled = !iAmSupport && party.SupportFixed;
         p.Children.Add(HelpRow("서포터", "켜면 첫 서포터가 고른 번호에 옵니다.", fixSupport, supportNumber));
         if (iAmSupport) p.Children.Add(Note("내가 서포터라서 서포터 고정은 쓰지 않습니다."));
     }
@@ -179,8 +182,11 @@ public partial class SettingsWindow
     {
         var party = _s.Party;
         var p = Refill(_secSend, "파티원에게 보내기", "설정은 바꾸는 즉시 저장되지만, 파티원에게는 참가할 때 한 번 보내고 그 뒤로는 업데이트를 누를 때만 보냅니다.");
-        var update = new Button { Content = "업데이트", IsEnabled = InParty,
-            ToolTip = "지금 쓰는 색, 칸 크기, 칸 배치를 파티원에게 다시 보냅니다." };
+        var update = new Button
+        {
+            Content = "업데이트", IsEnabled = InParty,
+            ToolTip = "지금 쓰는 색, 칸 크기, 칸 배치를 파티원에게 다시 보냅니다."
+        };
         update.Click += (_, _) => LookUpdateRequested?.Invoke();
         p.Children.Add(Row(Described("내 모양 보내기", "색, 칸 크기, 칸 배치"), update));
         if (!InParty) p.Children.Add(Why("파티 공유 중일 때 쓸 수 있습니다.", true));

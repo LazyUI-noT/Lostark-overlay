@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using GaugeOverlay.App.Platform;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -62,7 +63,6 @@ sealed class HomeworkWindow : Window
         if (area != _at) WindowStyles.PlaceInPixels(new WindowInteropHelper(this).Handle, _at = area);
     }
 
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     /// <summary>Draws in the game area's pixels, scaled to the window's units.</summary>
     internal sealed class Tags : FrameworkElement

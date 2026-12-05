@@ -5,7 +5,7 @@ namespace GaugeOverlay.Core.Data;
 public static class HpCrops
 {
     public static readonly string Dir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GaugeOverlay", "hp-crops");
+        Path.Combine(AppPaths.Roaming, "hp-crops");
 
     const string Ext = ".png";
 

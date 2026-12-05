@@ -1,0 +1,118 @@
+# Lostark-overlay's release build (user-trust.plan.md). Edit it in Overlay-dev, tools/release/public-release.yml: Overlay-dev's
+# release.yml copies it here as .github/workflows/release.yml with each release's source, then pushes the tag that runs it.
+# The gates (format, Core/Net check, notes) already ran in Overlay-dev; this builds from the public source so the zip carries
+# GitHub's build provenance (gh attestation verify <zip> --repo LazyUI-noT/Lostark-overlay), and publishes the release.
+# The app's updater reads GaugeOverlay-vX.Y.Z.zip and its .sha256 from these releases: keep both names.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write       # the release
+  id-token: write       # the provenance signature (Sigstore)
+  attestations: write   # the provenance record
+defaults:
+  run:
+    shell: pwsh
+env:
+  TAG: ${{ github.ref_name }}
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check version and notes
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          $csproj = (Select-String App/GaugeOverlay.App.csproj -Pattern '<Version>(.+)</Version>').Matches[0].Groups[1].Value
+          if ($csproj -ne $v) { throw "csproj Version $csproj is not $v" }
+          if (-not (Test-Path "release-notes/$env:TAG.md")) { throw "release-notes/$env:TAG.md is missing" }
+
+      # The source here is the exe's only (no Tests, no .sln): the tests ran in Overlay-dev before the tag came here.
+      - run: dotnet build App -c Release -warnaserror -nologo
+
+      - name: Zip and checksum
+        run: |
+          dotnet publish App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
+          $zip = "GaugeOverlay-$env:TAG.zip"
+          Compress-Archive -Path out/GaugeOverlay.exe, out/Profiles, LICENSE -DestinationPath $zip
+          $h = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content "$zip.sha256" "$h  $zip" -NoNewline
+          Get-Content "$zip.sha256"
+
+      - name: Build provenance
+        id: proof
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: GaugeOverlay-${{ env.TAG }}.zip
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROOF_URL: ${{ steps.proof.outputs.attestation-url }}
+        run: |
+          # The footer under "---" is for this page only: the app's 업데이트 소식 stops at that line (UpdateCheck.PlainNotes).
+          $notes = (Get-Content "release-notes/$env:TAG.md" -Raw).TrimEnd()
+          $notes += "`n`n---`n빌드 증명: [GitHub Actions에서 이 저장소의 소스로 빌드]($env:PROOF_URL) · ``gh attestation verify GaugeOverlay-$env:TAG.zip --repo $env:GITHUB_REPOSITORY``"
+          Set-Content notes.md $notes
+          [string[]]$beta = @()
+          if ($env:TAG -match '-beta\.\d+$') { $beta = '--prerelease', '--latest=false' }
+          gh release create $env:TAG "GaugeOverlay-$env:TAG.zip" "GaugeOverlay-$env:TAG.zip.sha256" --verify-tag --title $env:TAG --notes-file notes.md @beta
+
+  # The Store package (user-trust.plan.md): minor releases (vX.Y.0) only, never betas or patches, and only once the Store
+  # identity is set (repository variables STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_NAME from Partner Center →
+  # Product identity). After the release job, so a failure here never holds back the zip. The .msix stays a workflow
+  # artifact, not a release asset: zip users never see it. The first submission is made by hand in Partner Center; later
+  # ones go through msstore CLI once the STORE_* secrets and STORE_PRODUCT_ID are set.
+  store:
+    needs: release
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Minor release with a Store identity?
+        id: want
+        env:
+          IDENTITY: ${{ vars.STORE_IDENTITY_NAME }}
+        run: |
+          $go = $env:TAG -match '^v\d+\.\d+\.0$' -and $env:IDENTITY
+          if (-not $go) { "Skipped: $env:TAG is not a minor release, or the Store identity isn't set." }
+          "go=$($go.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+      - if: steps.want.outputs.go == 'true'
+        uses: actions/checkout@v5
+      - if: steps.want.outputs.go == 'true'
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Package
+        if: steps.want.outputs.go == 'true'
+        run: tools/msix/pack.ps1 -Out out-msix -IdentityName "${{ vars.STORE_IDENTITY_NAME }}" -Publisher "${{ vars.STORE_PUBLISHER }}" -PublisherName "${{ vars.STORE_PUBLISHER_NAME }}"
+      - if: steps.want.outputs.go == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: GaugeOverlay-${{ env.TAG }}-msix
+          path: out-msix/*.msix
+          retention-days: 90
+      - if: steps.want.outputs.go == 'true'
+        uses: microsoft/microsoft-store-apppublisher@v1.4   # puts msstore CLI on PATH
+      - name: Submit to the Store
+        if: steps.want.outputs.go == 'true'
+        env:
+          TENANT: ${{ secrets.STORE_TENANT_ID }}
+          SELLER: ${{ secrets.STORE_SELLER_ID }}
+          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
+          SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+        run: |
+          if (-not ($env:TENANT -and $env:SELLER -and $env:CLIENT -and $env:SECRET -and $env:PRODUCT)) {
+            'Not submitted: the STORE_* secrets or STORE_PRODUCT_ID are not set (the first submission is made by hand).'
+            return
+          }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          $msix = (Get-ChildItem out-msix/*.msix | Select-Object -First 1).FullName
+          msstore publish --inputFile $msix --appId $env:PRODUCT   # commits the submission (no --noCommit)
+          if ($LASTEXITCODE -ne 0) { throw 'msstore publish failed' }

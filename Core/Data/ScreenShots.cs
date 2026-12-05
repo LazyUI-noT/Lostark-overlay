@@ -13,7 +13,7 @@ public static class ScreenShots
     const long MaxPixels = 2L * 7680 * 4320;
 
     public static readonly string Dir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GaugeOverlay", "screens");
+        Path.Combine(AppPaths.Roaming, "screens");
 
     static readonly string[] Loadable = [".png", ".jpg", ".jpeg", ".bmp"];
 

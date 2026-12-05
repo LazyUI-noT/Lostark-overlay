@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -157,8 +157,11 @@ public partial class SettingsWindow
         skill.VerticalAlignment = VerticalAlignment.Center;
         skill.ItemsSource = SkillChoices(s => $"{SlotKeyName(s)} · {Name(s)}", SlotInfo.All.Where(used.Contains));
         skill.SelectedItem = skill.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (SlotId?)i.Tag == ClassProfiles.WindowsOf(_s, key).TimelineSkill) ?? skill.Items[0];
-        var exclude = new CheckBox { Content = "보스 타격 불가 제외", IsChecked = _s.Meter.SkillRateExcludes, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Block, 0),
-            ToolTip = "평균을 낼 때 보스 타격 불가 시간과 그 사이에 쓴 스킬을 뺍니다." };
+        var exclude = new CheckBox
+        {
+            Content = "보스 타격 불가 제외", IsChecked = _s.Meter.SkillRateExcludes, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Block, 0),
+            ToolTip = "평균을 낼 때 보스 타격 불가 시간과 그 사이에 쓴 스킬을 뺍니다."
+        };
         var rate = BarText("", bold: true);
         var sameClass = compared.Where(x => RecordCharacter.ClassOf(x.Record) == RecordCharacter.ClassOf(opened.Record)).ToList();   // a slot is another skill in another class
         void Update()
@@ -238,6 +241,9 @@ public partial class SettingsWindow
         }
         if (picked.Count == 1)
         {
+            var slots = PartySlotsView.Of(first.Record, _chars.Classes, StoreOf(first.File).Item1 is null ? null : (i, mate) => PickMate(first.File, i, mate), withMe: true);
+            slots.Margin = new(0, 0, Tokens.Space.Block, 0);
+            bar.Children.Add(slots);
             if (Timeline.AmsuGain(first.Record) is var (mine, all, share))   // 10.35% of the damage done while a bomb was up
                 bar.Children.Add(BarText($"암수 이득: 내 {AmountText.Damage(mine)} ({share * 100:0.0}%) · 전체 {AmountText.Damage(all)}"));
             if (!IsImported(first.File)) actions.Children.Add(KeepButton(first.File, first.Record.Kept, new(0, 0, 12, 0)));   // imported: kept for good, no 보관 (as in the list)

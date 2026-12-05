@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,7 @@ namespace GaugeOverlay.App.UI;
 public partial class SettingsWindow
 {
     const string AreaRaid = "레이드";
-    readonly CardStack _secRaid = new();
+    readonly CardStack _secRaid = new(), _secRaidRead = new();   // 관문 (줄 수 창, 디버프 창, each gate) and 인식
     static readonly IReadOnlyList<RaidGate> RaidGates = RaidData.Load(CharacterService.DefaultProfilesDir);
     static readonly BuffCapRules BuffCaps = RaidData.LoadBuffCaps(CharacterService.DefaultProfilesDir);
     string? _raidSeen;
@@ -25,10 +26,13 @@ public partial class SettingsWindow
     HashSet<string>? _raidOpen;   // the raid boxes open; null until first shown (then the recognised, else last recognised, raid)
     string? _raidLast;   // the gate recognised last (kept after the fight ends)
 
-    /// <summary>--demo --raid-open=name[,name] [--raid-scroll=px]: 레이드 with those raid boxes open, scrolled (for shot.ps1).</summary>
+    /// <summary>--demo --raid-open=name[,name] [--raid-scroll=px]: 레이드 with those raid boxes open, on the first one's tab, scrolled (for
+    /// shot.ps1; with --fold=관문별 창 the boxes show).</summary>
     internal void DemoRaidOpen(string raids, string? scroll)
     {
-        _raidOpen = [.. raids.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+        var open = raids.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        _raidOpen = [.. open];
+        _raidTab = open.Select(r => RaidGates.FirstOrDefault(g => g.Raid == r)?.TabName).FirstOrDefault(t => t is not null);
         FillRaid();
         if (!double.TryParse(scroll, NumberStyles.Float, CultureInfo.InvariantCulture, out double y)) return;
         _ = Dispatcher.InvokeAsync(async () =>
@@ -53,7 +57,22 @@ public partial class SettingsWindow
         });
     }
 
+    /// <summary>--demo --tab=… --fold=all|<section>: every folding page opens with every section folded, or only that one open (for shot.ps1).</summary>
+    internal void DemoFold(string fold) => _demoFold = fold;
+
+    string? _demoFold;
+
     const int DemoScrollTries = 20;   // 10 s, past shot.ps1's capture at 6 s
+
+    DungeonInfo? _dungeonSeen;   // the dungeon panel's raid and difficulty: 지금 인식 names them while no gate is recognised (before the boss bar shows)
+
+    /// <summary>The dungeon panel read changed (called with every snapshot; cheap when equal).</summary>
+    public void SetDungeonSeen(DungeonInfo? dungeon)
+    {
+        if (Equals(_dungeonSeen, dungeon)) return;
+        _dungeonSeen = dungeon;
+        if (_raidSeen is null && IsVisible) FillRaid();   // hidden: the next show fills the page
+    }
 
     /// <summary>What 자동 인식 recognises now (a gate id, null: none), shown under 보스 인식.</summary>
     public void SetRaidSeen(string? id, string? difficulty = null)
@@ -75,7 +94,7 @@ public partial class SettingsWindow
     {
         var r = _s.Raids;
         bool open = _raidOpen!.Contains(name);
-        string summary = r.CountEnabled ? "줄 수 창 켜짐" : "줄 수 읽기 꺼짐";
+        string summary = r.CountShown() ? "줄 수 창 켜짐" : r.CountRead ? "줄 수 창 표시 안 함" : "줄 수 읽기 꺼짐";
 
         var icons = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
         var chevron = new TextBlock { Text = open ? "" : "", FontFamily = icons, FontSize = Tokens.Font.Hint, Margin = new(0, 0, Tokens.Space.Block, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -124,50 +143,55 @@ public partial class SettingsWindow
         return box;
     }
 
-    /// <summary>The 줄 수 창 row's state line, under the 프로필 N 공통 badge (the switch is one per profile, user 2026-11-14).</summary>
-    UIElement CountState(bool on)
+    /// <summary>The 줄 수 창 row's state line, after a profile mark (the switch is one per profile, user 2026-11-14); the table has no
+    /// row for it, as every gate below has a 줄 수 창 row of its own, which is global.</summary>
+    UIElement CountState(RaidSettings r)
     {
-        var state = Label(on ? "켜짐 (빛나기와 모양은 내 오버레이 → 줄 수)" : "꺼짐: 아래 관문 설정은 남고 흐리게 보입니다", 0.7);
-        if (ProfileBadge.Of(AreaRaid, option: ProfileBadge.RaidCountNote) != BadgeAt.Option) return state;
-        var chip = ProfileBadgeChip(profileOnly: true);
-        ((FrameworkElement)chip).Margin = new(0, 0, 0, Tokens.Space.Tight);
-        return Stack(chip, state);
+        var state = Label(r.CountShown() ? "켜짐 (빛나기와 모양은 내 오버레이 → 줄 수)"
+            : r.CountRead ? "표시 안 함: 줄 수는 계속 읽습니다"
+            : "읽기 꺼짐: 아래 관문 설정은 남고 흐리게 보입니다", 0.7);
+        var mark = NewScopeMark(Scope.Profile, small: true);
+        mark.Margin = new(0, 0, Tokens.Space.Gap, 0);
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, state } };
     }
 
     void FillRaid()
     {
         var r = _s.Raids;
         void Again() => Dispatcher.BeginInvoke(FillRaid);
-        var p = Refill(_secRaid, "레이드", "보스 체력바 위의 이름으로 레이드·관문을 인식하고, 체력바 오른쪽 끝의 줄 수(예: X 494)를 줄 수 창에 따로 보여 줍니다. " +
+        var q = Refill(_secRaidRead, "보스 인식");
+        var p = Refill(_secRaid, "관문별 창", "보스 체력바 위의 이름으로 레이드·관문을 인식하고, 체력바 오른쪽 끝의 줄 수(예: X 494)를 줄 수 창에 따로 보여 줍니다. " +
             "정한 줄 수가 되면 창이 빛납니다. 인식하지 못한 보스에는 아무것도 띄우지 않습니다.");
 
         // The main 줄 수 switch gates every gate's own 줄 수 창 below; it lives with the window on 내 오버레이 (one per profile since
         // 2026-11-14), shown here with a way there, as 버프/디버프 shows the 디버프 창's state.
         var toCount = new Button { Content = "줄 수 창 열기", Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };
         toCount.Click += (_, _) => ShowRaidCount();
-        p.Children.Add(Row("줄 수 창", CountState(r.CountEnabled), toCount));
+        p.Children.Add(Row("줄 수 창", CountState(r), toCount));
         // One 디버프 창 switch for every raid (user, 2026-11-03); a raid turned on by hand is the tray's (표시할 창 → 디버프 창).
         p.Children.Add(DefaultedCheck(Check("디버프 창 자동 (모든 레이드)", r.DebuffsAuto, v => r.DebuffsAuto = v, () => { Changed(); Again(); FillBuffs(); },
             "켜면 디버프가 있는 레이드(3막 모르둠)에서 보스를 알아본 동안 디버프 창을 보여 줍니다. " +
             "보스를 못 알아봐도 보고 싶으면 트레이 메뉴 → 표시할 창 → 디버프 창을 켜세요. 레이드 안에서는 늘 보입니다. 마을·지옥·필드에서는 어느 쪽이든 보이지 않습니다."), s => s.Raids.DebuffsAuto, (s, v) => s.Raids.DebuffsAuto = v));
 
-        p.Children.Add(SubHeading("보스 인식"));
-        p.Children.Add(DefaultedCheck(Check("자동 인식", r.Auto, v => r.Auto = v, () => { Changed(); Again(); },
+        q.Children.Add(SubHeading("레이드·관문"));
+        q.Children.Add(DefaultedCheck(Check("자동 인식", r.Auto, v => r.Auto = v, () => { Changed(); Again(); },
             "보스 이름으로 관문을 알아봅니다. 끄면 아래에서 고른 관문을 씁니다. 트레이 메뉴의 레이드와 같습니다."), s => s.Raids.Auto, (s, v) => s.Raids.Auto = v));
-        if (r.Auto) p.Children.Add(RaidData.Find(RaidGates, _raidSeen) is { } seen
+        if (r.Auto) q.Children.Add(RaidData.Find(RaidGates, _raidSeen) is { } seen
             ? Row("지금 인식", RaidBadgeView.Of(seen.Raid, _raidSeenDifficulty), Value(RaidData.Label(seen)))
-            : Row("지금 인식", Value("인식 안 됨")));
-        else p.Children.Add(Row("관문", GateCombo()));
+            : _dungeonSeen is { Kind: not DungeonKind.Guardian } && (_dungeonSeen.Title is not null || _dungeonSeen.Difficulty is not null)
+                ? Row("지금 인식", RaidBadgeView.Of(_dungeonSeen.Title, _dungeonSeen.Difficulty), Value($"{_dungeonSeen.Title} · 관문 인식 전"))   // entrance: the raid and difficulty from the panel, the gate once its boss shows
+                : Row("지금 인식", Value("인식 안 됨")));
+        else q.Children.Add(Row("관문", GateCombo()));
 
-        // 기타 인식 (user, 2026-11-08): the boss bar's own reads, and 대난투 체력 as one switch for every raid with 대난투.
-        p.Children.Add(SubHeading("기타 인식"));
-        p.Children.Add(DefaultedCheck(Check("보스 체력 읽기", r.BossHpRead, v => r.BossHpRead = v, Changed,
+        // 보스 체력 (기타 인식 until 2026-11-24; user, 2026-11-08): the boss bar's own reads, and 대난투 체력 as one switch for every raid with 대난투.
+        q.Children.Add(SubHeading("보스 체력"));
+        q.Children.Add(DefaultedCheck(Check("보스 체력 읽기", r.BossHpRead, v => r.BossHpRead = v, Changed,
             "DPS 미터기가 꺼져 있어도 보스 체력바의 글자를 읽어 간소화와 대난투 체력에 씁니다. 끄면 미터기, 줄 수, 암수 중 하나가 켜져 있을 때만 읽습니다."), s => s.Raids.BossHpRead, (s, v) => s.Raids.BossHpRead = v));
-        p.Children.Add(WithExample(BossBarExample.EasyHp(), DefaultedCheck(Check("보스 체력 간소화", r.BossHpEasy, v => r.BossHpEasy = v, Changed,
+        q.Children.Add(WithExample(BossBarExample.EasyHp(), DefaultedCheck(Check("보스 체력 간소화", r.BossHpEasy, v => r.BossHpEasy = v, Changed,
             "보스 이름 옆에 남은 체력을 조 · 억으로 보여 줍니다 (예: [1조 5,392억]). 보호막이 있으면 +(1,200억)처럼 함께 보여 줍니다. " +
             "대난투 중에는 넣은 피해를 숫자 옆에 같은 방식으로 보여 줍니다."), s => s.Raids.BossHpEasy, (s, v) => s.Raids.BossHpEasy = v)));
         string daenantu = string.Join(", ", RaidGates.Where(g => g.IsShadow).Select(g => g.Raid).Distinct());
-        p.Children.Add(WithExample(BossBarExample.Daenantu(), DefaultedCheck(Check("대난투 체력 표시 (모든 대난투 레이드)", r.ShadowHpAll(RaidGates), v => r.SetShadowHp(v, RaidGates), Changed,
+        q.Children.Add(WithExample(BossBarExample.Daenantu(), DefaultedCheck(Check("대난투 체력 표시 (모든 대난투 레이드)", r.ShadowHpAll(RaidGates), v => r.SetShadowHp(v, RaidGates), Changed,
             "대난투(보스 체력바 대신 채우는 막대와 숫자가 나올 때) 동안, 마지막 체력에서 대난투 중 넣은 피해를 뺀 남은 줄과 체력을 체력바 자리에 보여 줍니다. " +
             "대난투 중에 보스가 죽으면 전투 기록을 클리어로 끝냅니다 (DPS 미터기가 켜져 있을 때만). " +
             "끄면 체력바 자리의 표시만 사라집니다. 대난투 숫자는 계속 읽으므로 전투 기록의 클리어와 숙제(보스 체력바 읽기)는 그대로 동작합니다. " +
@@ -213,10 +237,10 @@ public partial class SettingsWindow
         // Greyed, kept as set, while the main 줄 수 읽기 is off.
         var count = Row("줄 수 창",
             Check("자동", row.CountAuto, v => r.Gate(g.Id).CountAuto = v, Changed, "이 관문 보스를 알아본 동안만 보여 줍니다. 끄면 이 관문의 줄 수 창을 항상 보여 줍니다."));
-        count.IsEnabled = r.CountEnabled;
+        count.IsEnabled = r.CountRead;
         p.Children.Add(count);
         var alerts = Row(g.Hidden ? "빛날 HP %" : "빛날 줄 수", AlertChips(g, again));
-        alerts.IsEnabled = r.CountEnabled;
+        alerts.IsEnabled = r.CountRead;
         p.Children.Add(alerts);
         if (r.OffsetPerGate) p.Children.Add(OffsetRow("± 줄 (이 관문)", row.Offset, v => r.Gate(g.Id).Offset = v));
         if (g.Hidden) p.Children.Add(HiddenNote());
@@ -250,8 +274,11 @@ public partial class SettingsWindow
         var add = new Button { Content = "추가", Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Tight) };
         add.Click += (_, _) => Add();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Add(); };
-        var reset = new Button { Content = "기본값으로", Margin = new(0, 0, 0, Tokens.Space.Tight), IsEnabled = r.Gates.GetValueOrDefault(g.Id)?.Alerts is not null,
-            ToolTip = g.Alerts.Count == 0 ? "이 관문의 기본 빛남 기준은 아직 없습니다." : $"기본값: {string.Join(", ", g.Alerts)}" };
+        var reset = new Button
+        {
+            Content = "기본값으로", Margin = new(0, 0, 0, Tokens.Space.Tight), IsEnabled = r.Gates.GetValueOrDefault(g.Id)?.Alerts is not null,
+            ToolTip = g.Alerts.Count == 0 ? "이 관문의 기본 빛남 기준은 아직 없습니다." : $"기본값: {string.Join(", ", g.Alerts)}"
+        };
         reset.Click += (_, _) => Set(null);
         wrap.Children.Add(box);
         wrap.Children.Add(add);

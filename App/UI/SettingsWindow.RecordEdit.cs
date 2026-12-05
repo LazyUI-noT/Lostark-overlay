@@ -80,14 +80,17 @@ public partial class SettingsWindow
         {
             var edited = r with
             {
-                Gate = Text(dungeon), Difficulty = Text(difficulty),
+                Gate = Text(dungeon),
+                Difficulty = Text(difficulty),
                 Cleared = result.SelectedItem switch { Cleared => true, Failed => false, _ => null },
                 Character = who.Text.Trim() is { Length: > 0 } n && n != RecordCharacter.Unknown ? n : null,
             };
             if (character.SelectedIndex >= 0 && characters[character.SelectedIndex] is var (cls, sub))
                 edited = edited with
                 {
-                    MyClass = cls.Id, MyClassName = cls.Name, MySubclass = sub,
+                    MyClass = cls.Id,
+                    MyClassName = cls.Name,
+                    MySubclass = sub,
                     Members = [.. r.Members.Select(m => m.Name == r.Me ? m with { ClassId = cls.Id } : m)],
                 };
             var picks = unsure.Where(u => u.Box.SelectedIndex >= 0 && u.Box.SelectedIndex < u.Options.Count)

@@ -9,8 +9,11 @@ publish/
 reference/
 # Claude Code: the project's own rules are tracked; local settings and the ECC plugin's rule copies are not
 .claude/*
+!.claude/steps.json
+!.claude/sections.json
 !.claude/rules/
 !.claude/skills/
+!.claude/agents/
 !.claude/glossary.md
 !.claude/settings.json
 !.claude/hooks/
@@ -28,3 +31,6 @@ graphify-out/
 GaugeOverlay.code-workspace
 inven-post/
 __pycache__/
+
+# coverage runs (review.md)
+TestResults/

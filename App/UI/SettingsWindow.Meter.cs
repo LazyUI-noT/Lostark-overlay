@@ -34,38 +34,50 @@ public partial class SettingsWindow
         FillOrder();
     }
 
-    ComboBox BuffShareCombo(MeterSettings m, Action again)
+    IReadOnlyList<PlacedMember> _partyPlaced = [];
+
+    /// <summary>Who the game's panel placed (게임 순서 따르기), for 파티 → 순서: those members are shown as read, not movable.</summary>
+    public void SetPartyPlaced(IReadOnlyList<PlacedMember> placed)
     {
-        var c = Combo();
-        c.ItemsSource = m.BuffChoices().Select(v => new ComboBoxItem { Content = v == ThreeWay.표시안함 ? "표시 안 함" : v.ToString(), Tag = v }).ToList();
-        c.SelectedItem = c.Items.Cast<ComboBoxItem>().First(i => (ThreeWay)i.Tag == m.BuffShare());
-        c.SelectionChanged += (_, _) =>
-        {
-            if (c.SelectedItem is not ComboBoxItem { Tag: ThreeWay v } || v == m.BuffShare()) return;
-            m.SetBuffWish(v);
-            Changed();
-            again();
-        };
-        return c;
+        if (placed.Where(p => p.ByGame).SequenceEqual(_partyPlaced.Where(p => p.ByGame))) return;
+        _partyPlaced = [.. placed];
+        if (_partyHost) FillOrder();
     }
+
+    readonly CardStack _secMeterLook = new();
 
     void FillMeter()
     {
         var m = _s.Meter;
         var look = Target.Meter;   // 편집 중's look (MeterLooks, 막대 불투명도); the rest is global (m)
         void Again() => Dispatcher.BeginInvoke(FillMeter);
-        var p = Refill(_secMeter, AreaMeter, "보스가 받은 피해 중 각자의 몫(딜러 딜지분, 서포터 찬조)을 전분(전투 분석기)이 기록을 시작한 때부터 보여 줍니다. " +
+        var p = Refill(_secMeter, "미터기 읽기", "보스가 받은 피해 중 각자의 몫(딜러 딜지분, 서포터 찬조)을 전분(전투 분석기)이 기록을 시작한 때부터 보여 줍니다. " +
             "파티원 몫은 나와 그 파티원이 모두 '내 피해량 보내기'를 켜야 보입니다. 같은 보스 수치로 나누기 때문에 누구 화면에서나 숫자가 같습니다.");
-        p.Children.Add(CardBadge(LookGroup.미터기));
-        p.Children.Add(HelpRow("미터기", "끄기: 아무것도 읽지 않습니다 (미터기 창, 전투 기록, 보내기 모두 멈춤). 표시 안 함: 창만 숨기고 전투 기록과 보내기는 계속합니다.",
-            EnumCombo([(ThreeWay.끄기, "끄기"), (ThreeWay.표시안함, "표시 안 함"), (ThreeWay.켜기, "켜기")], m.Mode(), v => { m.SetMode(v); Again(); })));
-        if (m.Mode() == ThreeWay.켜기)
-        {
-            var who = BoxKey;
-            p.Children.Add(Row("", HideHere(who, ClassProfiles.WindowsOf(_s, who).Meter, v => ClassProfiles.EditWindows(_s, who).Meter = v)));
-        }
-        p.Children.Add(HelpRow("버프 적용률", "내 피해 중 공증 · 아덴 피증 · 초각스 피증이 켜져 있을 때 넣은 비율입니다(전분의 유효율과는 다른 값). 버프 줄을 읽어야 나옵니다. 표시 안 함: 미터기 창에는 없고 타임라인에만 나옵니다. 끄기: 둘 다 없습니다. 미터기를 끄거나 숨기면 고를 수 있는 값이 줄고, 다시 켜면 전에 고른 값으로 돌아옵니다.",
-            BuffShareCombo(m, Again)));
+        var q = Refill(_secMeterLook, "미터기 창");
+        // Two header switches (user, 2026-12-02): 미터기 읽기 is one for all and greys this section and 미터기 창 while 끄기
+        // (copy-merge.plan.md B); 미터기 창's 표시 is 편집 중's, per 직업각인 in the profile (MeterLooks.Show).
+        var read = EnumCombo([(ThreeWay.끄기, "끄기"), (ThreeWay.켜기, "켜기")], m.On ? ThreeWay.켜기 : ThreeWay.끄기,
+            v => { m.On = v == ThreeWay.켜기; Changed(); Again(); });
+        const string readHelp = "끄면 모든 프로필에서 전분을 읽지 않습니다. 미터기 창, 전투 기록, 보내기가 모두 멈춥니다.";
+        read.ToolTip = readHelp;
+        Report?.Invoke("미터기 읽기", readHelp, read, null);   // not in a row: 설정 검색 and ★ find it all the same
+        System.Windows.Automation.AutomationProperties.SetName(read, "미터기 읽기");
+        _secMeter.SetHeaderSwitch(read, () => m.On);
+        var show = EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], look.Show ? ThreeWay.켜기 : ThreeWay.표시안함,
+            v => { look.Show = v == ThreeWay.켜기; Changed(); Again(); });
+        const string showHelp = "표시 안 함: 이 프로필의 편집할 직업각인에서 창만 숨깁니다. 전투 기록과 보내기는 계속합니다.";
+        show.ToolTip = showHelp;
+        show.IsEnabled = m.On;   // dimmed while 미터기 읽기 is 끄기, as the 기능 맵 dims 단심's 표시
+        Report?.Invoke("미터기 창 표시", showHelp, show, null);
+        System.Windows.Automation.AutomationProperties.SetName(show, "미터기 창 표시");
+        _secMeterLook.SetHeaderSwitch(show, () => m.On);
+        // 계산 and 표시 apart (user, 2026-12-02), both one for all; the show choice keeps while 계산 is off.
+        p.Children.Add(HelpRow("버프 적용률", "내 피해 중 공증 · 아덴 피증 · 초각스 피증이 켜져 있을 때 넣은 비율입니다(전분의 유효율과는 다른 값). 버프 줄을 읽어야 나옵니다. 끄면 미터기 창과 타임라인 모두에서 빠집니다.",
+            EnumCombo([(ThreeWay.끄기, "끄기"), (ThreeWay.켜기, "켜기")], m.BuffShareOff ? ThreeWay.끄기 : ThreeWay.켜기, v => { m.BuffShareOff = v == ThreeWay.끄기; Changed(); Again(); })));
+        var buffShow = EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], m.BuffBars ? ThreeWay.켜기 : ThreeWay.표시안함,
+            v => { m.BuffBars = v == ThreeWay.켜기; Changed(); Again(); });
+        buffShow.IsEnabled = !m.BuffShareOff && look.Show;   // nothing to show without 계산, or with the 미터기 창 hidden
+        p.Children.Add(HelpRow("버프 적용률 표시", "표시 안 함: 미터기 창에는 없고 타임라인에만 나옵니다. 미터기 창을 표시 안 함으로 두면 고를 수 없습니다.", buffShow));
         if (m.BuffShare() == ThreeWay.켜기)   // the bars show only then (OverlayRenderer.BuffBarsShown)
             p.Children.Add(Defaulted(SliderRow("막대 불투명도", MeterSettings.MinOpacity, 1, look.BarOpacity ?? look.Opacity, 0.05, v => $"{v * 100:0}%", v => look.BarOpacity = v, Changed,
                 $"버프 적용률 막대 세 개의 불투명도입니다. 미터기 창의 불투명도와 따로 정합니다."),
@@ -76,39 +88,44 @@ public partial class SettingsWindow
             "켜면 1초마다 내 피해량(서포터는 조력 피해량)과 DPS를 파티원에게 보냅니다. 보내는 사람만 파티원의 수치를 받습니다. 파티 공유 → 보내기·받기에도 같은 스위치가 있습니다."), s => s.Meter.Send, (s, v) => s.Meter.Send = v));
         if (m.Send) p.Children.Add(DefaultedCheck(Check("파티원 피해량 받기", m.Receive, v => m.Receive = v, Changed,
             "끄면 파티원의 수치를 미터기와 타임라인에 쓰지 않고, 내 수치는 계속 보냅니다. 받으려면 내 피해량 보내기도 켜져 있어야 합니다."), s => s.Meter.Receive, (s, v) => s.Meter.Receive = v));
-        if (!m.On) return;
+        if (!m.On) q.Children.Add(Note("미터기 읽기가 끄기라 이 설정은 쓰이지 않습니다."));
 
-        p.Children.Add(SubHeading("보기"));
-        p.Children.Add(Defaulted(Row("범위", EnumCombo([(MeterScope.나, "나"), (MeterScope.파티, "파티 (4)"), (MeterScope.공대, "공대 (8)"), (MeterScope.파티별, "1·2파티")], m.Scope,
+        q.Children.Add(Defaulted(Row("범위", EnumCombo([(MeterScope.나, "나"), (MeterScope.파티, "파티 (4)"), (MeterScope.공대, "공대 (8)"), (MeterScope.파티별, "1·2파티")], m.Scope,
             v => { m.Scope = v; Again(); })), s => s.Meter.Scope, (s, v) => s.Meter.Scope = v));
-        p.Children.Add(Defaulted(Row("수치", EnumCombo([(MeterValue.지분, "딜지분 · 찬조 %"), (MeterValue.피해량, "피해량 (억)"), (MeterValue.DPS, "DPS (억)")], m.Value, v => m.Value = v)),
+        q.Children.Add(Defaulted(Row("수치", EnumCombo([(MeterValue.지분, "딜지분 · 찬조 %"), (MeterValue.피해량, "피해량 (억)"), (MeterValue.DPS, "DPS (억)")], m.Value, v => m.Value = v)),
             s => s.Meter.Value, (s, v) => s.Meter.Value = v));
-        p.Children.Add(Defaulted(Row("표시 방식", EnumCombo([(MeterLook.행, "행"), (MeterLook.세로막대, "세로 막대"), (MeterLook.선그래프, "선 그래프"), (MeterLook.한줄막대, "한 줄 막대"),
+        q.Children.Add(Defaulted(Row("표시 방식", EnumCombo([(MeterLook.행, "행"), (MeterLook.세로막대, "세로 막대"), (MeterLook.선그래프, "선 그래프"), (MeterLook.한줄막대, "한 줄 막대"),
             (MeterLook.파티비교, "파티 비교 (공대 · 1·2파티)")], look.Look, v => { look.Look = v; Again(); })), s => s.Meter.Look, (s, v) => s.Meter.Look = v, Target));
-        p.Children.Add(Defaulted(HelpRow("그래프 범위", "전체: 전분이 기록을 시작한 때부터 그립니다. 최근 1분: 전분 시간으로 마지막 1분만 그리고 지난 기록은 밀려납니다. 그래프만 바뀌고 행의 숫자는 그대로입니다.",
-            EnumCombo([(MeterRange.전체, "전체"), (MeterRange.최근1분, "최근 1분")], m.Range, v => m.Range = v)), s => s.Meter.Range, (s, v) => s.Meter.Range = v));
+        // The slider's last stop is 전체 (MeterSettings.SetRange(0)).
+        const int whole = MeterSettings.MaxRangeMinutes + 1;
+        q.Children.Add(Defaulted(SliderRow("그래프 범위", 1, whole, m.GraphSpan is { } span ? span.TotalMinutes : whole, 1, v => v >= whole ? "전체" : $"{v:0}분",
+            v => m.SetRange(v >= whole ? 0 : (int)Math.Round(v)), Changed,
+            $"전분 시간으로 마지막 몇 분을 그릴지 정합니다(1~{MeterSettings.MaxRangeMinutes}분). 끝까지 밀면 전체: 전분이 기록을 시작한 때부터 그립니다. 그래프만 바뀌고 행의 숫자는 그대로입니다."),
+            s => s.Meter.GraphSpan, (s, v) => s.Meter.SetRange(v is { } t ? (int)t.TotalMinutes : 0)));
         // DPS 그래프 is a look (편집 중's), 서포터 · 기타 are global: two rows, each with its own ↺.
-        p.Children.Add(DefaultedCheck(Check("DPS 그래프", look.Graph, v => look.Graph = v, Changed, "행 아래에 시간에 따른 DPS를 그립니다. 혼자여도 내 선이 그려집니다."),
+        q.Children.Add(DefaultedCheck(Check("DPS 그래프", look.Graph, v => look.Graph = v, Changed, "행 아래에 시간에 따른 DPS를 그립니다. 혼자여도 내 선이 그려집니다."),
             s => s.Meter.Graph, (s, v) => s.Meter.Graph = v, Target));
-        p.Children.Add(Defaulted(Row("",
+        q.Children.Add(Defaulted(Row("",
             Check("서포터 · 찬조", m.Support, v => m.Support = v, Changed),
             Check("기타", m.Other, v => m.Other = v, Changed, "보스가 받은 피해 중 보이는 딜러 몫이 아닌 나머지입니다.")),
             s => (s.Meter.Support, s.Meter.Other), (s, v) => (s.Meter.Support, s.Meter.Other) = v));
         if (look.Look == MeterLook.파티비교 && m.Scope is not (MeterScope.나 or MeterScope.파티))   // MeterSettings.ShownLook over both
-            p.Children.Add(DefaultedCheck(Check("% 로 비교", m.CompareAsShare, v => m.CompareAsShare = v, Changed, "끄면 피해량으로 비교합니다."), s => s.Meter.CompareAsShare, (s, v) => s.Meter.CompareAsShare = v));
+            q.Children.Add(DefaultedCheck(Check("% 로 비교", m.CompareAsShare, v => m.CompareAsShare = v, Changed, "끄면 피해량으로 비교합니다."), s => s.Meter.CompareAsShare, (s, v) => s.Meter.CompareAsShare = v));
 
         MeterSkillRows(p, m, Again);
 
-        p.Children.Add(SubHeading("색과 창"));
+        q.Children.Add(SubHeading("색과 창"));
         // A null colour is the default (the fallback shown here): ↺ puts the null back.
-        p.Children.Add(Defaulted(ColorRow(Label("내 막대"), look.MyColor ?? "#FFC83C", v => look.MyColor = v, swatch: false), s => s.Meter.MyColor, (s, v) => s.Meter.MyColor = v, Target));
-        p.Children.Add(Defaulted(ColorRow(Label("딜러"), look.DealerColor ?? "#5B8DEF", v => look.DealerColor = v, swatch: false), s => s.Meter.DealerColor, (s, v) => s.Meter.DealerColor = v, Target));
-        p.Children.Add(Defaulted(ColorRow(Label("서포터"), look.SupportColor ?? "#5BD18B", v => look.SupportColor = v, swatch: false), s => s.Meter.SupportColor, (s, v) => s.Meter.SupportColor = v, Target));
-        p.Children.Add(Defaulted(ColorRow(Label("기타"), look.OtherColor ?? "#6B7280", v => look.OtherColor = v, swatch: false), s => s.Meter.OtherColor, (s, v) => s.Meter.OtherColor = v, Target));
-        p.Children.Add(Defaulted(ColorRow(Label("배경"), look.Background, v => look.Background = v, swatch: false), s => s.Meter.Background, (s, v) => s.Meter.Background = v, Target));
-        p.Children.Add(Defaulted(SliderRow("불투명도", 0.1, 1, look.Opacity, 0.05, v => $"{v * 100:0}%", v => look.Opacity = v, Changed), s => s.Meter.Opacity, (s, v) => s.Meter.Opacity = v, Target));
-        p.Children.Add(Note("크기는 편집 모드에서 미터기 창의 오른쪽 아래 모서리를 끌어 바꿉니다."));
+        q.Children.Add(Defaulted(ColorRow(Label("내 막대"), look.MyColor ?? "#FFC83C", v => look.MyColor = v, swatch: false), s => s.Meter.MyColor, (s, v) => s.Meter.MyColor = v, Target));
+        q.Children.Add(Defaulted(ColorRow(Label("딜러"), look.DealerColor ?? "#5B8DEF", v => look.DealerColor = v, swatch: false), s => s.Meter.DealerColor, (s, v) => s.Meter.DealerColor = v, Target));
+        q.Children.Add(Defaulted(ColorRow(Label("서포터"), look.SupportColor ?? "#5BD18B", v => look.SupportColor = v, swatch: false), s => s.Meter.SupportColor, (s, v) => s.Meter.SupportColor = v, Target));
+        q.Children.Add(Defaulted(ColorRow(Label("기타"), look.OtherColor ?? "#6B7280", v => look.OtherColor = v, swatch: false), s => s.Meter.OtherColor, (s, v) => s.Meter.OtherColor = v, Target));
+        q.Children.Add(Defaulted(ColorRow(Label("배경"), look.Background, v => look.Background = v, swatch: false), s => s.Meter.Background, (s, v) => s.Meter.Background = v, Target));
+        q.Children.Add(Defaulted(SliderRow("불투명도", 0.1, 1, look.Opacity, 0.05, v => $"{v * 100:0}%", v => look.Opacity = v, Changed), s => s.Meter.Opacity, (s, v) => s.Meter.Opacity = v, Target));
+        q.Children.Add(Note("크기는 편집 모드에서 미터기 창의 오른쪽 아래 모서리를 끌어 바꿉니다."));
+        MeterFontRows(q, m);
 
+        _secMeter.EndSwitchScope();   // 보스 체력 읽기 and 전분 위치 serve more than the meter (raid reads, fight records): never greyed by it
         p.Children.Add(SubHeading("읽기"));
         p.Children.Add(Defaulted(SliderRow("보스 체력 읽기 주기", MeterSettings.MinHpEvery, MeterSettings.MaxHpEvery, m.HpEvery, 0.1, v => $"{v:0.0}초",
             v => m.HpEvery = MeterSettings.ClampHpEvery(v), Changed,
@@ -134,6 +151,23 @@ public partial class SettingsWindow
             Again();
         };
         p.Children.Add(Row($"{key} 화면", Label("x"), x, Label("y"), y, Label("너비"), w, Label("높이"), h, save));
+    }
+
+    /// <summary>글자 크기, folded at first: one slider per part of the window (MeterFonts); the text grows inside the window's size.</summary>
+    void MeterFontRows(Panel p, MeterSettings m)
+    {
+        var f = m.Fonts;
+        bool same = f == new MeterFonts();
+        var fold = new FoldGroup(p, _groupFolded, "미터기 글자 크기", "글자 크기", same ? "모두 100%" : "따로 정함", startFolded: true);
+        UIElement Size(string label, int value, Func<MeterFonts, int, MeterFonts> with, Func<MeterFonts, int> of, string? help = null) =>
+            Defaulted(SliderRow(label, MeterFonts.Min, MeterFonts.Max, value, MeterFonts.Step, v => $"{v:0}%", v => m.Fonts = with(m.Fonts, MeterFonts.Clamp((int)Math.Round(v))), Changed, help),
+                s => of(s.Meter.Fonts), (s, v) => s.Meter.Fonts = with(s.Meter.Fonts, v));
+        fold.Add(Size("헤더", f.Header, (x, v) => x with { Header = v }, x => x.Header, "맨 위의 전분 시간과 보스 · 내 지분입니다."));
+        fold.Add(Size("행", f.Rows, (x, v) => x with { Rows = v }, x => x.Rows, "파티원의 수치, DPS, 클래스, 서포터 · 기타 줄, 막대의 숫자입니다."));
+        fold.Add(Size("그래프", f.Graph, (x, v) => x with { Graph = v }, x => x.Graph, "DPS 그래프의 축 숫자와 선 이름입니다."));
+        fold.Add(Size("버프 적용률", f.Buff, (x, v) => x with { Buff = v }, x => x.Buff));
+        fold.Add(Size("전투 대기", f.Prep, (x, v) => x with { Prep = v }, x => x.Prep, "전분이 --:--일 때 보이는 레이드 · 난이도와 클래스 · 직업각인입니다."));
+        fold.Add(Note("글자만 커지고 창 크기는 그대로입니다. 넘치는 글자는 …로 줄입니다."));
     }
 
     /// <summary>스킬 사용 횟수 for the 편집 중 pick: the skill by its key, its name on the meter (empty: the key), what it counts over.</summary>
@@ -164,7 +198,10 @@ public partial class SettingsWindow
             Changed();
         };
         p.Children.Add(Row("표시 이름", name));
-        p.Children.Add(DefaultedCheck(Check("그래프 범위 따라 세기", m.SkillFollowsRange, v => m.SkillFollowsRange = v, Changed, "켜면 그래프가 최근 1분일 때 마지막 1분 동안 쓴 횟수를 보여 줍니다. 끄면 항상 전투 전체 평균입니다."), s => s.Meter.SkillFollowsRange, (s, v) => s.Meter.SkillFollowsRange = v));
+        // Per 직업각인 in the profile, with the skill (user, 2026-12-02); unset: today's one for all.
+        p.Children.Add(DefaultedCheck(Check("그래프 범위 따라 세기", ClassProfiles.SkillFollowsRange(_s, who), v => ClassProfiles.EditWindows(_s, who).SkillFollowsRange = v, Changed,
+            "켜면 그래프 범위가 몇 분일 때 그 몇 분 동안 쓴 횟수를 보여 줍니다. 끄면 항상 전투 전체 평균입니다."),
+            s => ClassProfiles.SkillFollowsRange(s, who), (s, v) => ClassProfiles.EditWindows(s, who).SkillFollowsRange = v));
         if (!_s.Overlay.SkillRead) p.Children.Add(Note("스킬창 읽기가 꺼져 있어 횟수를 셀 수 없습니다. 미터기 창에는 '—'로 보입니다."));
     }
 
@@ -179,8 +216,15 @@ public partial class SettingsWindow
     {
         if (!_partyHost || _partyMembers.Count < 2) return;
         p.Children.Add(SubHeading("1·2파티", "공대(8명)에서 파티원 창에는 내 파티만 보이고, DPS 미터기는 1·2파티를 나눠 보여 줍니다. 한 파티는 4명까지입니다."));
+        bool anyRead = false;
         foreach (var member in _partyMembers)
         {
+            if (_partyPlaced.FirstOrDefault(x => x.Id == member.Id) is { ByGame: true, Slot: { } slot } read)
+            {
+                anyRead = true;
+                p.Children.Add(Row(member.Name, Value($"{read.Party}파티 · {slot}번 (게임에서 읽음)")));
+                continue;
+            }
             var c = Combo();
             c.MinWidth = 90;
             c.ItemsSource = new[] { 1, 2 }.Select(n => new ComboBoxItem { Content = $"{n}파티", Tag = n }).ToList();
@@ -188,5 +232,6 @@ public partial class SettingsWindow
             c.SelectionChanged += (_, _) => { if (c.SelectedItem is ComboBoxItem { Tag: int n } && n != member.Party && PartyMove?.Invoke(member.Id, n) == false) Dispatcher.BeginInvoke(FillOrder); };
             p.Children.Add(Row(member.Name, c));
         }
+        if (anyRead) p.Children.Add(Note("게임에서 읽은 파티원은 게임의 순서를 따릅니다. 직접 옮기려면 연결 → 게임 순서 따르기를 끄세요."));
     }
 }

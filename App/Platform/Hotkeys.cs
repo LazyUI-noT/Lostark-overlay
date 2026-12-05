@@ -67,8 +67,10 @@ public sealed partial class Hotkeys : IDisposable
     private const int WM_HOTKEY = 0x312;
     private const uint MOD_NOREPEAT = 0x4000;
 
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool RegisterHotKey(IntPtr hwnd, int id, uint mods, uint vk);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool UnregisterHotKey(IntPtr hwnd, int id);
 }

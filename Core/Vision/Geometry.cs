@@ -179,19 +179,6 @@ public static class Geometry
         return new(x, y, b.Max(r => r.Timer.Right) - x, b.Max(r => r.Timer.Bottom) - y);
     }
 
-    // ── 단심's text (the white "심판" over the character) ─────────────────────────────────────────────────────────────
-    // The camera keeps the character at the screen's centre: at 1080p its HP bar sat near (923, 373) and the text under it,
-    // 75–300% (단심75%.mp4 … 단심300%.mp4), within 440×300 from (740, 320).
-    const double JudgmentBandLeft = 220, JudgmentBandUp = 220, JudgmentBandWidth = 440, JudgmentBandHeight = 300;
-
-    /// <summary>The rect round the character where "심판" is written, in screen pixels; it scales with the viewport only.</summary>
-    public static PixelRect JudgmentBand(Viewport vp)
-    {
-        double k = vp.Height / ReferenceHeight;
-        return new((int)Math.Round(vp.X + vp.Width / 2.0 - JudgmentBandLeft * k), (int)Math.Round(vp.Y + vp.Height / 2.0 - JudgmentBandUp * k),
-            (int)Math.Round(JudgmentBandWidth * k), (int)Math.Round(JudgmentBandHeight * k));
-    }
-
     // ── Debuff row and boss counts (PLAN §4 디버프) ───────────────────────────────────────────────────────────────────
     // The debuff row mirrors the buff row about the HUD's centre: its left edge is fixed and new debuffs are added on the
     // right, at the buff row's size and height (mordum.png: frames from 1074, pitch 35, at buff 120%).
@@ -348,6 +335,9 @@ public static class Geometry
             .Select(x => (new PixelRect(x, top, side, side), new PixelRect(x, top + side, side, text)))];
     }
 
+    /// <summary>The boss size whose mirrored first debuff starts where the last buff does at every size.</summary>
+    const int RefBossBuffSize = 110;
+
     /// <summary>The boss's own buffs' slots: <see cref="BossDebuffSlots"/> (icon and the timer box under it) mirrored about the slash,
     /// as the game grows them left from it, as many as <see cref="BossDebuffStrip"/> holds. The slash is <see cref="BossSlashX"/>.
     /// Only drawn (위치 조정 and the page's grid), not read: the 모르둠 count reads the boss buff zone itself; the timer row is
@@ -355,9 +345,11 @@ public static class Geometry
     public static IReadOnlyList<(PixelRect Icon, PixelRect Timer)> BossBuffSlots(Viewport vp, Fit fit, int bossSize)
     {
         var strip = BossDebuffStrip(vp, fit, bossSize);
-        double axis = BossSlashX(vp, fit);
+        // The last buff's left edge stays put at every size (x 881 at 80–120% on the 빛암 clips), where the 110% icon's mirror starts.
+        double first = 2 * BossSlashX(vp, fit) - FirstBossDebuffX(vp, fit) - DebuffReader.BossIconSize * BossScale(vp, fit, RefBossBuffSize);
+        double pitch = Math.Max(BossPitch(vp, fit, bossSize), DebuffReader.BossSlotPitch * BossScale(vp, fit, bossSize));
         return [.. BossDebuffSlots(vp, fit, bossSize)
-            .Select(s => (X: (int)Math.Round(2 * axis - s.Icon.Right), Slot: s))
+            .Select((s, i) => (X: (int)Math.Round(first - i * pitch), Slot: s))
             .TakeWhile(m => m.X >= strip.X)
             .Select(m => (m.Slot.Icon with { X = m.X }, m.Slot.Timer with { X = m.X }))];
     }
@@ -377,8 +369,10 @@ public static class Geometry
     // The boss bar gives way to the gimmick's fill bar and the boss debuff row moves under it: centred on the screen (its start
     // moves with the icon count), its icons the 100% size, 36 px apart (26 px frames, a 10 px gap), their top at 207. Measured
     // on serka-shadow (1080p, HUD 110, 타겟 UI 버프 크기 120: the usual row there has 33 px frames). Follows the HUD and the
-    // resolution from the top centre, as the boss row does.
-    // ponytail: one clip measured; other HUD sizes, 21:9 and whether it follows 타겟 UI 버프 크기 are unchecked (HANDOFF).
+    // resolution from the top centre. Not HUD 크기, unlike the boss row: 대난 hud100.mp4 (HUD 100) has the number, bar and row on
+    // the same pixels as HUD 110, so every 대난투 area takes DaenantuFit.
+    // Not 타겟 UI 버프 크기 either: the row is the 100% size at 120 (serka-shadow) and at 100 (대난 hud100.mp4, user 2026-11-22).
+    // ponytail: 21:9 is unchecked (HANDOFF).
 
     /// <summary>The boss debuff size 대난투's row shows at, whatever 타겟 UI 버프 크기 says (serka-shadow).</summary>
     public const int DaenantuBossSize = 100;
@@ -386,12 +380,18 @@ public static class Geometry
     const int DaenantuSlots = 14;
     const double RefDaenantuIconTop = 207, RefDaenantuCentreX = 958.5, RefDaenantuPitch = 36;
 
+    /// <summary>The fit 대난투's areas use: HUD 크기 pinned to the reference, since its UI ignores it (대난 hud100.mp4).</summary>
+    public static Fit DaenantuFit(Fit fit) => fit with { Hud = ReferenceHud };
+    /// <summary>The 대난투 number's glyph scale for <see cref="BossDigits.ReadNumber"/>: the resolution's alone.</summary>
+    public static double ShadowScale(Viewport vp, Fit fit) => Scale(vp, DaenantuFit(fit));
+
     static double DaenantuCentreX(Viewport vp, Fit fit) => vp.X + vp.Width / 2.0 + (RefDaenantuCentreX - RefCenterX) * Scale(vp, fit);
 
     /// <summary>대난투's boss debuff row and the timer text under it, <see cref="BossDebuffLine"/> px under the strip's top as
     /// <see cref="BossDebuffStrip"/>, as wide as the most slots centred on the screen.</summary>
     public static PixelRect DaenantuDebuffStrip(Viewport vp, Fit fit)
     {
+        fit = DaenantuFit(fit);
         double k = Scale(vp, fit), s = BossScale(vp, fit, DaenantuBossSize), cx = DaenantuCentreX(vp, fit);
         double half = DaenantuSlots / 2.0 * RefDaenantuPitch * k + SlotPad * s;
         int iconTop = (int)Math.Round(vp.Y + RefDaenantuIconTop * k) + fit.BossShift.Y;
@@ -405,6 +405,7 @@ public static class Geometry
     /// centre), the frames' gap in reference px.</summary>
     public static BossSlots DaenantuSlotsIn(Viewport vp, Fit fit)
     {
+        fit = DaenantuFit(fit);
         double s = BossScale(vp, fit, DaenantuBossSize);
         int centre = (int)Math.Round(DaenantuCentreX(vp, fit)) + fit.BossShift.X - DaenantuDebuffStrip(vp, fit).X;
         int gap = (int)Math.Round(RefDaenantuPitch * Scale(vp, fit) / s) - DebuffReader.BossIconSize;
@@ -454,17 +455,17 @@ public static class Geometry
     /// damage label (<see cref="RefShadowDealt"/>, x 1115): the app's own label, captured with 캡처 제외 off, failed every read in the
     /// area (2026-11-12, 체력 in ~3.5 s steps). 15 characters popped 1.5× end near x 1080.</summary>
     public static readonly PixelRect RefShadowNumber = new(760, 46, 352, 40);
-    public static PixelRect ShadowNumber(Viewport vp, Fit fit) => FromTop(RefShadowNumber, vp, fit);
+    public static PixelRect ShadowNumber(Viewport vp, Fit fit) => FromTop(RefShadowNumber, vp, DaenantuFit(fit));
     /// <summary>The gimmick's fill bar under its number, inside its frame (x 638–1282, y 101–121 at 1080p HUD 110, the same video at
     /// 9:05 empty and 9:30 filling): OverlayTextWindow draws the boss's HP and lines in it (user, 2026-11-05). Follows the HUD and the
     /// resolution from the top centre like the number; 21:9 and other HUD sizes untested on footage.</summary>
     public static readonly PixelRect RefShadowBar = new(638, 101, 645, 21);
-    public static PixelRect ShadowBar(Viewport vp, Fit fit) => FromTop(RefShadowBar, vp, fit);
+    public static PixelRect ShadowBar(Viewport vp, Fit fit) => FromTop(RefShadowBar, vp, DaenantuFit(fit));
     /// <summary>대난투's damage, easy to read ("[2,942억]"), at a fixed spot right of its number (user, 2026-11-05: fixed, never over it):
     /// past "10,000,000,000,000" popped 1.5× (18 characters ×10.7 px ×1.5 from x 960: x 1104 at 1080p HUD 110), on the number's
     /// line (y 56–86). Follows the HUD and the resolution from the top centre like the number.</summary>
     public static readonly PixelRect RefShadowDealt = new(1115, 56, 320, 30);
-    public static PixelRect ShadowDealt(Viewport vp, Fit fit) => FromTop(RefShadowDealt, vp, fit);
+    public static PixelRect ShadowDealt(Viewport vp, Fit fit) => FromTop(RefShadowDealt, vp, DaenantuFit(fit));
     /// <summary>The boss's HP, easy to read ("[1조 5,392억] +(1,200억)"), at a fixed spot right of its name (user, 2026-11-05): past the
     /// longest name raids.json has ("광신의 인도자, 아르세노스", 14 characters ×13.8 px centred on x 916: x 1013 at 1080p HUD 110), on
     /// the name's line (RefBossName's rows). Follows the HUD and the resolution from the top centre like the name.</summary>

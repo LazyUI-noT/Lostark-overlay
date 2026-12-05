@@ -50,7 +50,7 @@ public sealed partial class Engine
         }
         if (number is null) return null;
         var was = _shadow;
-        long? read = BossDigits.ReadNumber(number, Geometry.Scale(_vp, _fit!));
+        long? read = BossDigits.ReadNumber(number, Geometry.ShadowScale(_vp, _fit!));
         _shadow = _shadow is null ? ShadowHp.Resume(_shadowBefore, _lastBar, read) : ShadowHp.Step(_shadow, _lastBar, read);
         if (read is not null) (_shadowAt, _shadowBar, _shadowDealt) = (t, Geometry.ShadowBar(_vp, _fit!), Geometry.ShadowDealt(_vp, _fit!));
         else if (_shadow is not null && t - _shadowAt > ShadowHold) (_shadow, _shadowBefore) = (null, _shadow);   // the same number for a while is still it

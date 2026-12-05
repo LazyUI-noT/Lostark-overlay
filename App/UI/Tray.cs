@@ -15,8 +15,8 @@ public sealed class Tray : IDisposable
 {
     readonly NotifyIcon _icon;
     readonly ContextMenuStrip _menu = new();
-    readonly ToolStripMenuItem _overlay, _edit, _test, _character, _refit, _detectSubclass, _rereadIcons, _party, _host, _join, _copyToken, _leave;
-    readonly ToolStripMenuItem _profiles, _raid, _raidCount, _testFront, _testOff, _testReinforced, _parts, _hideCapture, _autoAsAlways;
+    readonly ToolStripMenuItem _overlay, _edit, _test, _character, _refit, _detectSubclass, _rereadIcons, _skillInfo, _party, _host, _join, _copyToken, _leave;
+    readonly ToolStripMenuItem _profiles, _raid, _raidCount, _testFront, _testOff, _parts, _hideCapture, _autoAsAlways, _guide, _statusCard;
     readonly Dictionary<OverlayPart, ToolStripMenuItem> _partItems = [];
 
     /// <summary>표시할 창 ▸'s names, in menu order (as 설정 → 기능 맵).</summary>
@@ -26,7 +26,7 @@ public sealed class Tray : IDisposable
     readonly ToolStripMenuItem[] _profileItems;
     bool _gameRunning = true, _partyActive;
 
-    public event Action? ToggleOverlay, ToggleEditMode, ToggleTestMode, HostParty, JoinParty, CopyToken, LeaveParty, Refit, DetectSubclass, SubmitSkills, RereadIcons, OpenSettings, OpenDiagnostics, Exit;
+    public event Action? ToggleOverlay, ToggleEditMode, ToggleTestMode, ToggleGuide, HostParty, JoinParty, CopyToken, LeaveParty, Refit, DetectSubclass, SubmitSkills, RereadIcons, SkillInfo, OpenSettings, OpenDiagnostics, Exit;
     /// <summary>직업군, 클래스, 직업각인 picked from the 캐릭터 menu.</summary>
     public event Action<string, string, string>? CharacterPicked;
     /// <summary>기본 (no class) picked from the 캐릭터 menu.</summary>
@@ -41,14 +41,14 @@ public sealed class Tray : IDisposable
     public event Action<IntPtr>? TestWindowPicked;
     /// <summary>테스트 모드 → 끄기.</summary>
     public event Action? TestOff;
-    /// <summary>테스트 모드 → 압축 영상 읽기 clicked: the new state.</summary>
-    public event Action<bool>? ReinforcedToggled;
     /// <summary>레이드 → 자동 인식 (null) or a gate picked by hand (its id).</summary>
     public event Action<string?>? RaidPicked;
     /// <summary>레이드 → 줄 수 읽기 (모든 레이드) turned on (true) or off.</summary>
     public event Action<bool>? CountToggled;
     /// <summary>방송·캡처에서 숨김 turned on (true) or off.</summary>
     public event Action<bool>? CaptureHiddenToggled;
+    /// <summary>상태 카드 turned on (true) or off.</summary>
+    public event Action<bool>? StatusCardToggled;
     /// <summary>자동을 항상으로 (수련장 테스트) turned on (true) or off.</summary>
     public event Action<bool>? AutoAsAlwaysToggled;
 
@@ -69,8 +69,6 @@ public sealed class Tray : IDisposable
         _test = new ToolStripMenuItem("테스트 모드");
         _testFront = Item("맨 앞 창 따라가기", () => ToggleTestMode?.Invoke());
         _testOff = Item("끄기", () => TestOff?.Invoke());
-        _testReinforced = Item("압축 영상 읽기", () => ReinforcedToggled?.Invoke(!_testReinforced!.Checked));
-        _testReinforced.ToolTipText = "스트림·720p처럼 압축된 영상의 버프, 디버프, 전분, 보스 체력, 암수를 더 잘 읽습니다. CPU를 더 씁니다. 테스트 모드에서만.";
         // The window list is filled each time the submenu opens (App answers TestMenuOpening with SetTestWindows).
         _test.DropDownItems.Add(_testFront);
         _test.DropDownOpening += (_, _) => TestMenuOpening?.Invoke();
@@ -96,10 +94,15 @@ public sealed class Tray : IDisposable
         _raidCount = Item("줄 수 읽기 (모든 레이드)", () => CountToggled?.Invoke(!_raidCount!.Checked));
         _raid.DropDownItems.AddRange([_raidCount, new ToolStripSeparator(), Item("자동 인식", () => RaidPicked?.Invoke(null))]);
         SetRaid(new RaidSettings(), [], null);
-        _refit = Item("스킬창 다시 맞추기 (직업 확인 포함)", () => Refit?.Invoke());
+        _refit = Item("자동 맞추기 (직업 확인 포함)", () => Refit?.Invoke());
+        _guide = Item("시작하기", () => ToggleGuide?.Invoke());
+        _guide.ToolTipText = "게임 화면 위에 처음 맞출 것을 차례로 보여 줍니다. 다시 누르면 닫습니다.";
+        _statusCard = Item("상태 카드", () => StatusCardToggled?.Invoke(!_statusCard!.Checked));
+        _statusCard.ToolTipText = "스킬창을 맞추거나 게임 설정과 값이 다르면 게임 화면 위에 8초 동안 알려 줍니다. 전투 중에는 나오지 않습니다.";
         _detectSubclass = Item("직업각인 다시 읽기", () => DetectSubclass?.Invoke());
         var submitSkills = Item("스킬 등록", () => SubmitSkills?.Invoke());
         _rereadIcons = Item("아이콘 다시 읽기", () => RereadIcons?.Invoke());
+        _skillInfo = Item("스킬 정보", () => SkillInfo?.Invoke());   // skill-info.plan.md: shows or hides it, checked while shown
         _host = Item("호스트 시작", () => HostParty?.Invoke());
         _join = Item("참가…", () => JoinParty?.Invoke());
         _copyToken = Item("참가 코드 복사", () => CopyToken?.Invoke());
@@ -130,6 +133,7 @@ public sealed class Tray : IDisposable
             _autoAsAlways,
             _edit,
             _test,
+            _skillInfo,
             _profiles,
             _parts,
             _hideCapture,
@@ -139,6 +143,8 @@ public sealed class Tray : IDisposable
             _party,
             new ToolStripSeparator(),
             _refit,
+            _guide,
+            _statusCard,
             tools,
             new ToolStripSeparator(),
             Item("종료", () => Exit?.Invoke()),
@@ -217,7 +223,7 @@ public sealed class Tray : IDisposable
     /// the gates are listed under 자동 인식 the first time they are known.</summary>
     public void SetRaid(RaidSettings raids, IReadOnlyList<RaidGate> gates, string? seen)
     {
-        _raidCount.Checked = raids.CountEnabled;
+        _raidCount.Checked = raids.CountRead;
         if (_raid.DropDownItems.Count == 3 && gates.Count > 0)
         {
             _raid.DropDownItems.Add(new ToolStripSeparator());
@@ -254,6 +260,12 @@ public sealed class Tray : IDisposable
     /// <summary>Checkmark on 자동을 항상으로 (수련장 테스트).</summary>
     public void SetAutoAsAlways(bool on) => _autoAsAlways.Checked = on;
 
+    /// <summary>Checkmark on 상태 카드.</summary>
+    public void SetStatusCard(bool on) => _statusCard.Checked = on;
+
+    /// <summary>Checkmark on 시작하기 while it is open.</summary>
+    public void SetGuide(bool open) => _guide.Checked = open;
+
     void KeepOpen(object? sender, ToolStripDropDownClosingEventArgs e)
     {
         var list = _parts.DropDown;
@@ -269,9 +281,6 @@ public sealed class Tray : IDisposable
         _test.Checked = on;
         _testFront.Checked = on && picked == 0;
     }
-
-    /// <summary>Checkmark on 테스트 모드 → 압축 영상 읽기.</summary>
-    public void SetReinforced(bool on) => _testReinforced.Checked = on;
 
     const int MaxTitle = 50;
 
@@ -290,10 +299,12 @@ public sealed class Tray : IDisposable
             _test.DropDownItems.Add(item);
         }
         _test.DropDownItems.Add(new ToolStripSeparator());
-        _test.DropDownItems.Add(_testReinforced);
         _testOff.Enabled = on;
         _test.DropDownItems.Add(_testOff);
     }
+
+    /// <summary>스킬 정보 shown (checked) or not.</summary>
+    public void SetSkillInfo(bool shown) => _skillInfo.Checked = shown;
 
     /// <summary>Shows the user's hotkeys next to the items.</summary>
     public void SetHotkeys(HotkeySettings keys)
@@ -303,6 +314,7 @@ public sealed class Tray : IDisposable
         _refit.ShortcutKeyDisplayString = KeyNames.Display(keys.DetectCharacter);   // 스킬창 다시 맞추기, which detects too
         _detectSubclass.ShortcutKeyDisplayString = keys.DetectSubclass == "" ? "" : KeyNames.Display(keys.DetectSubclass);
         _rereadIcons.ShortcutKeyDisplayString = keys.RereadIcons == "" ? "" : KeyNames.Display(keys.RereadIcons);
+        _skillInfo.ShortcutKeyDisplayString = keys.SkillInfo == "" ? "" : KeyNames.Display(keys.SkillInfo);
         _testFront.ShortcutKeyDisplayString = KeyNames.Display(keys.TestMode);
         string[] profiles = [keys.Profile1, keys.Profile2, keys.Profile3, keys.Profile4, keys.Profile5];
         for (int i = 0; i < _profileItems.Length; i++) _profileItems[i].ShortcutKeyDisplayString = profiles[i] == "" ? "" : KeyNames.Display(profiles[i]);

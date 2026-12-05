@@ -28,7 +28,7 @@ public sealed class RecordStore(string dir, bool isBin = false)
     readonly Dictionary<string, (long Length, DateTime Written, FightRecord Record)> _parsed = [];
 
     public static string DefaultDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GaugeOverlay", "records");
+        Path.Combine(AppPaths.Local, "records");
 
     long _edits;   // bumped by every write and delete here: the folder's write time can stay put across two quick edits
 
@@ -114,19 +114,6 @@ public sealed class RecordStore(string dir, bool isBin = false)
     {
         lock (_gate)
             foreach (var character in List().Select(x => RecordCharacter.Of(x.Record)).Distinct().ToList()) Prune(character, Clamped(keep));
-    }
-
-    /// <summary>Once, after the update from 0.19 (N counted only unkept fights, 보관 ones extra): every fight the new count would
-    /// bin turns 보관, so the update moves nothing (user, 2026-11-10). Returns how many.</summary>
-    public int KeepOverflow(int keep)
-    {
-        lock (_gate)
-        {
-            var past = List().Where(x => !IsHeld(x.File)).GroupBy(x => RecordCharacter.Of(x.Record))
-                .SelectMany(g => Overflow(g.ToList(), _ => false, x => x.Record.Kept, keep)).ToList();
-            foreach (var (file, r) in past) Write(file, r with { Kept = true });
-            return past.Count;
-        }
     }
 
     /// <summary>How many fights <see cref="PruneAll"/> with <paramref name="keep"/> would move: asked before, to warn.</summary>
@@ -340,10 +327,7 @@ public sealed class RecordStore(string dir, bool isBin = false)
     void Write(string file, FightRecord r)
     {
         Interlocked.Increment(ref _edits);
-        string path = Path.Combine(dir, file), tmp = path + ".tmp";
-        using (var gz = new GZipStream(File.Create(tmp), CompressionLevel.Optimal))
-            JsonSerializer.Serialize(gz, r, SettingsStore.Json);
-        File.Move(tmp, path, overwrite: true);
+        AtomicFile.Write(Path.Combine(dir, file), s => { using var gz = new GZipStream(s, CompressionLevel.Optimal); JsonSerializer.Serialize(gz, r, SettingsStore.Json); });
     }
 
     FightRecord? Cached(string file)

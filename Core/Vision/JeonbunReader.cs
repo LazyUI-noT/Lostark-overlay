@@ -55,7 +55,9 @@ public static class JeonbunReader
     /// is narrow (under half the line's height: only '1' and ':' are, which keeps a '4' from matching a '1' by its stem).</summary>
     public readonly record struct Glyph(char? Mark, float[]? Grid, bool Narrow = false);
 
-    static readonly (char Ch, float[] Grid)[] TimerTemplates = Load(JeonbunTemplates.Timer);
+    // The 1080p means and, beside them, 1440p ones: the panel drawn 1.333× resamples differently ('3' ~0.62 and a '4' 0.55 against
+    // the 1080p means; 구원의 종탑 at 3440x1440, 2026-12-04). Each glyph takes its best of both.
+    static readonly (char Ch, float[] Grid)[] TimerTemplates = [.. Load(JeonbunTemplates.Timer), .. Load(JeonbunTimer1440.Timer)];
     static readonly (char Ch, float[] Grid)[] ValueTemplates = Load(JeonbunTemplates.Value);
     static readonly (JeonbunColumn Kind, float[] Grid)[] TitleTemplates =
         [.. JeonbunTitles.All.Select(t => (KindOf(t.Name), t.Rows.SelectMany(r => r.Select(c => (float)DigitReader.GreyRamp.IndexOf(c) * 28.3f)).ToArray()))];
@@ -153,10 +155,35 @@ public static class JeonbunReader
         long? damage = damageAt >= 0 && cells[damageAt] is { } d ? amount(d) : null;
         long? dps = dpsAt >= 0 && cells[dpsAt] is { } p ? amount(p) : null;
         if (damageAt >= 0 && damage is null || dpsAt >= 0 && dps is null) return null;
+        // Both shown: the DPS is the damage over the timer, so a read where they disagree misread a digit (a 조력 피해량 isn't).
+        // With the clock's hinted timer, one side only: the clock runs on through a pause the panel's DPS doesn't
+        // (JeonbunSoftReader's stop logic), so a damage below DPS × timer passes; a low misread is left to Step's fall check.
+        if (damage is { } shownDamage && dps is { } shownDps && kinds[damageAt] == JeonbunColumn.피해량
+            && !Fits(shownDamage, shownDps, timer, hinted)) return null;
         damage ??= dps!.Value * timer;
         dps ??= timer > 0 ? damage.Value / timer : 0;
         return new(damage.Value, dps.Value, timer, damageAt >= 0 && kinds[damageAt] == JeonbunColumn.조력피해량);
     }
+
+    /// <summary>The 피해량 is about the DPS times the timer, as the game computes it: every saved record agrees within 0.4 s
+    /// (thousands of seconds, live and replayed, 2026-11-28). Allowed: 2 s of DPS (the timer read a second off), 1 % and 1천만
+    /// for the shown rounding (억 / 만 with two decimals). Nothing to compare (no DPS yet, the timer at 0) agrees. A digit
+    /// misread in either figure is off by far more (v2_3막_wipe: 274.00억 for 91.74억, 3×).</summary>
+    internal static bool Agrees(long damage, long dps, int timer) =>
+        dps <= 0 || timer <= 0 || Math.Abs(damage - (double)dps * timer) <= Allowed(damage, dps);
+
+    /// <summary>The check a read with both figures passes: <see cref="NotAbove"/> when its timer is the clock's hint, else
+    /// <see cref="Agrees"/>.</summary>
+    internal static bool Fits(long damage, long dps, int timer, bool hinted) =>
+        hinted ? NotAbove(damage, dps, timer) : Agrees(damage, dps, timer);
+
+    /// <summary><see cref="Agrees"/> on one side, for 강화 with the clock's timer: a pause runs the clock past the panel, so a damage
+    /// under the DPS times it is no misread, but one over it is (80,149.57억 for 1,472.56억, partypanel_ingame_test replayed at
+    /// 0.56 scale: taken, it refused every true read after it as a fall).</summary>
+    internal static bool NotAbove(long damage, long dps, int timer) =>
+        dps <= 0 || timer <= 0 || damage - (double)dps * timer <= Allowed(damage, dps);
+
+    static double Allowed(long damage, long dps) => 2.0 * dps + damage / 100.0 + 10_000_000;
 
     /// <summary>Each column's kind by its title (기타 when the title isn't one read or isn't read at all).</summary>
     public static JeonbunColumn[] Columns(Image panel) => Columns(panel, Scale(panel));
@@ -239,6 +266,7 @@ public static class JeonbunReader
                 levels[ink[y * w + x - bx0] = WhiteInk(b, g, r)]++;
             }
         int threshold = Math.Max(110, KthOfCounts(levels, h * (to - from) / 2) + 60);
+        ClearEdgeBands(ink, w, h, threshold, MinLine * s / 2);   // a flash behind the see-through title strip (jeonbun_1440_flash_titles)
         Span<int> columns = w <= 512 ? stackalloc int[w] : new int[w];   // the inked pixels per column
         int on = 0;
         for (int y = 0; y < h; y++)
@@ -326,6 +354,8 @@ public static class JeonbunReader
 
     internal static List<Glyph>? TimerGlyphs(Image panel) => TimerGlyphs(panel, LayoutOrFixed(panel, Scale(panel)));
 
+    internal static List<Glyph>? TimerGlyphs(Image panel, double scale) => TimerGlyphs(panel, LayoutOrFixed(panel, scale));
+
     static List<Glyph>? TimerGlyphs(Image panel, JeonbunLayout layout)
     {
         double s = layout.Scale, right = layout.Edges[^1];
@@ -409,6 +439,7 @@ public static class JeonbunReader
         // noise stays under it (reading-place-fixes item 3).
         floor = Math.Max(floor / 2, Math.Min(floor, (int)(DimFloor * sorted[(int)(sorted.Length * InkPeak)])));
         int threshold = Math.Max(floor, sorted[sorted.Length / 2] + margin);   // the box's own background, whatever shows through
+        ClearEdgeBands(ink, w, h, threshold, MinLine * s / 2);
         bool On(int x, int y) => ink[y * w + x] > threshold;
 
         var runs = new List<(int X0, int X1, int Top, int Bottom)>();
@@ -448,6 +479,26 @@ public static class JeonbunReader
                 r.X1 - r.X0 < 0.5 * line));
         }
         return glyphs;
+    }
+
+    /// <summary>Ink in a band of rows on the box's top or bottom edge, a blank row apart from the rest and shorter than half a
+    /// line, cleared: the panel is see-through, so a flash behind it lights the edge row of a cell (3440x1440, 구원의 종탑:
+    /// jeonbun_1440_flash_*), which read as a speck (the cell dropped) or joined the digit under it. Text never touches the
+    /// box's edge apart from the line: it sits mid-box, and a band as tall as text is kept. The titles' box too.</summary>
+    static void ClearEdgeBands(int[] ink, int w, int h, int threshold, double maxBand)
+    {
+        bool Inked(int y)
+        {
+            for (int x = 0; x < w; x++)
+                if (ink[y * w + x] > threshold) return true;
+            return false;
+        }
+        int top = 0;
+        while (top < h && Inked(top)) top++;
+        if (top > 0 && top < h && top < maxBand) Array.Clear(ink, 0, top * w);
+        int bottom = h;
+        while (bottom > 0 && Inked(bottom - 1)) bottom--;
+        if (bottom < h && bottom > 0 && h - bottom < maxBand) Array.Clear(ink, bottom * w, (h - bottom) * w);
     }
 
     /// <summary>The glyphs as text: grids by their best template, a dash as '–', and (with <paramref name="marks"/>) the low
@@ -490,8 +541,20 @@ public static class JeonbunReader
     {
         if (r.X1 - r.X0 <= MaxGlyphWidth * line) { yield return r; yield break; }
         int lo = r.X0 + (r.X1 - r.X0) / 3, hi = r.X1 - (r.X1 - r.X0) / 3;
-        int cut = Enumerable.Range(lo, Math.Max(1, hi - lo)).MinBy(x => Enumerable.Range(r.Top, r.Bottom - r.Top).Count(y => on(x, y)));
-        foreach (var part in new[] { (r.X0, cut), (cut, r.X1) })
+        int Count(int x) => Enumerable.Range(r.Top, r.Bottom - r.Top).Count(y => on(x, y));
+        int cut = Enumerable.Range(lo, Math.Max(1, hi - lo)).MinBy(Count);
+        // Joined by a faint stroke (the timer's '4' reaches the next digit with its bar at 3440x1440, jeonbun_1440_touching):
+        // the faint columns around the cut belong to neither glyph, or the next one keeps the stub and misreads (0.40).
+        // Only a hairline (one pixel at the cut), and a couple of columns each side at most, so a thin bar of the next glyph (a
+        // '7''s top, review) is never taken for the joint.
+        int min = Count(cut), reach = Math.Max(1, (int)Math.Round(0.15 * line)), left = cut, right = cut;
+        if (min <= 1)
+        {
+            right = cut + 1;
+            while (cut - left < reach && left - 1 > r.X0 && Count(left - 1) <= 2) left--;
+            while (right - cut <= reach && right < r.X1 - 1 && Count(right) <= 2) right++;
+        }
+        foreach (var part in new[] { (r.X0, left), (right, r.X1) })
         {
             var rows = Enumerable.Range(r.Top, r.Bottom - r.Top).Where(y => Enumerable.Range(part.Item1, part.Item2 - part.Item1).Any(x => on(x, y))).ToList();
             if (rows.Count == 0) continue;
@@ -507,7 +570,7 @@ public static class JeonbunReader
         return counts.Length - 1;
     }
 
-    static int Median(IEnumerable<int> values)
+    internal static int Median(IEnumerable<int> values)
     {
         var v = values.Order().ToArray();
         return v.Length % 2 == 1 ? v[v.Length / 2] : (v[v.Length / 2 - 1] + v[v.Length / 2]) / 2;

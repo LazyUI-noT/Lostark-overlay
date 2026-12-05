@@ -40,7 +40,7 @@ public partial class SettingsWindow
         var copy = ApiButton("복사");
         copy.Click += (_, _) =>
         {
-            try { Clipboard.SetText(pcCode);_buffLockStatus = "PC 코드를 복사했습니다."; }
+            try { Clipboard.SetText(pcCode); _buffLockStatus = "PC 코드를 복사했습니다."; }
             catch (System.Runtime.InteropServices.COMException) { _buffLockStatus = "다른 프로그램이 클립보드를 쓰고 있습니다. 잠시 뒤 다시 누르세요."; }
             FillBuffLock();
         };

@@ -74,9 +74,6 @@ public static partial class CredentialVault
     public static bool Saved => _saved ??= Has();
     static bool? _saved;
 
-    /// <summary>--demo --no-key: <see cref="Saved"/> reads false until a Save or Delete, for screenshots of the gate.</summary>
-    internal static void PretendNoKey() => _saved = false;
-
     [StructLayout(LayoutKind.Sequential)]
     struct Credential
     {

@@ -12,13 +12,15 @@ public sealed partial class Engine
     public event Action? PictureNotFound;
 
     bool _pictureNoticed;   // engine thread only: PictureNotFound told in this test session
+    string? _pictureLog;    // engine thread only: the last look's outcome written to the log (each change once, not every 2 s)
 
     /// <summary>Candidates tried with the fit solver per look: the best few (each is one FitSolver.Solve on a band).</summary>
     const int PictureTries = 4;
 
     /// <summary>The game area in <paramref name="client"/>: the kept picture when a fit locked it or it isn't time to look
-    /// again; else looked for on a capture of the window, keeping the first candidate the skill bar is found on (locked) or
-    /// the best one (tentative). Between looks or on a failed capture with nothing kept, the whole window for now (tentative,
+    /// again; else looked for on a capture of the window, keeping the first candidate the skill bar is found on, locked when
+    /// the picture was found with a game's shape or the 각성기 frame matched there too (the HP bar alone fits crops of any width
+    /// alike, so a guess on it stays tentative, user 2026-12-05: control resistant), else the best one (tentative). Between looks or on a failed capture with nothing kept, the whole window for now (tentative,
     /// unsaved): reading never pauses for the look.</summary>
     Viewport TestArea(PixelRect client, TimeSpan now, bool fitting)
     {
@@ -33,8 +35,8 @@ public sealed partial class Engine
         if (!_source!.TryCapture([client], [img], TimeSpan.FromMilliseconds(200), out _)) return kept is { } t ? TestFits.Area(client, t.Rel) : wholeArea;
         // ponytail: the finder runs on a half-size copy (thresholds measured at 1/4 of 1080p); a full-size pass if edges matter.
         var half = ImageOps.Resample(img, new(0, 0, img.Width, img.Height), 0.5);
-        var found = PictureFinder.Candidates(half)
-            .Select(r => Clamp(new PixelRect(r.X * 2, r.Y * 2, r.Width * 2, r.Height * 2), client)).ToList();
+        var found = PictureFinder.Find(half)
+            .Select(c => (Rel: Clamp(new PixelRect(c.Rect.X * 2, c.Rect.Y * 2, c.Rect.Width * 2, c.Rect.Height * 2), client), c.Shaped)).ToList();
         if (found.Count == 0)
         {
             if (!_pictureNoticed) { _pictureNoticed = true; PictureNotFound?.Invoke(); }
@@ -42,18 +44,23 @@ public sealed partial class Engine
             _testFits.SetPicture(size, whole, locked: false);
             return TestFits.Area(client, whole);
         }
-        foreach (var rel in found.Take(PictureTries))
+        PixelRect? guess = null;   // the first candidate the HP bar fits without the frame: used, but looked for again
+        foreach (var (rel, shaped) in found.Take(PictureTries))
         {
             var vp = TestFits.Area(client, rel);
             var band = FitSolver.Band(vp);
             var inImage = new PixelRect(band.X - client.X, band.Y - client.Y, band.Width, band.Height);
             if (inImage.X < 0 || inImage.Y < 0 || inImage.Right > img.Width || inImage.Bottom > img.Height) continue;
-            if (FitSolver.Solve(img.Crop(inImage), band, vp, video: true) is null) continue;
+            if (FitSolver.Solve(img.Crop(inImage), band, vp, video: true, out bool framed) is null) continue;
+            if (!shaped && !framed) { guess ??= rel; continue; }
             _testFits.SetPicture(size, rel, locked: true);
+            LogPicture($"picture {rel} in the {client.Width}x{client.Height} window, locked ({(shaped ? "a game's shape" : "the frame matched")})");
             return vp;
         }
-        _testFits.SetPicture(size, found[0], locked: false);
-        return TestFits.Area(client, found[0]);
+        var pick = guess ?? found[0].Rel;
+        _testFits.SetPicture(size, pick, locked: false);
+        LogPicture($"picture {pick} in the {client.Width}x{client.Height} window, tentative ({(guess is null ? "no skill bar on the first " + PictureTries : "the HP bar only")}); looked for again in {TestFits.Retry.TotalSeconds:0} s");
+        return TestFits.Area(client, pick);
     }
 
     /// <summary>테스트 모드 settled the video's own 버프 크기 (BuffSizeFinder): the rows are read at it from now on.</summary>
@@ -74,6 +81,13 @@ public sealed partial class Engine
         if (BuffSizeFinder.Find(img, rect, _vp, _fit!) is not { Matched: >= 2 } found || !_testFits.NoteBuffSize(found.Size)) return;
         Trace.WriteLine($"[engine] 테스트 모드: the video's 버프 크기 is {found.Size}% ({found.Matched} buffs)");
         TestBuffSizeFound?.Invoke(found.Size);
+    }
+
+    void LogPicture(string line)
+    {
+        if (line == _pictureLog) return;
+        _pictureLog = line;
+        Trace.WriteLine("[engine] test mode: " + line);
     }
 
     /// <summary><paramref name="r"/> (doubled from the half-size copy) kept inside the window.</summary>

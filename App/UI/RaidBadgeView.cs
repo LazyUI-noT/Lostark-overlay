@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -42,12 +43,6 @@ public static class RaidBadgeView
     static readonly Typeface Face = new(new FontFamily("Malgun Gothic"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     static readonly Dictionary<(string, double, double, Color), FormattedText> Texts = [];   // UI thread only, like Logos; a few difficulties × sizes
 
-    static Brush Frozen(Color c)
-    {
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
 
     /// <summary>The logo's image (App/Assets/raids), null for a raid without one or an image that won't load.</summary>
     static ImageSource? Logo(string? raid)

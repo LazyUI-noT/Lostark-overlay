@@ -36,7 +36,10 @@ public static class KeyNames
         {
             var m = p.ToLowerInvariant() switch
             {
-                "ctrl" => ModifierKeys.Control, "shift" => ModifierKeys.Shift, "alt" => ModifierKeys.Alt, "win" => ModifierKeys.Windows,
+                "ctrl" => ModifierKeys.Control,
+                "shift" => ModifierKeys.Shift,
+                "alt" => ModifierKeys.Alt,
+                "win" => ModifierKeys.Windows,
                 _ => ModifierKeys.None,
             };
             if (m == ModifierKeys.None) return false;
@@ -55,10 +58,23 @@ public static class KeyNames
         {
             >= Key.D0 and <= Key.D9 => ((int)(k - Key.D0)).ToString(),
             >= Key.NumPad0 and <= Key.NumPad9 => "Num " + (int)(k - Key.NumPad0),
-            Key.Oem3 => "`", Key.OemMinus => "-", Key.OemPlus => "=", Key.Oem4 => "[", Key.Oem6 => "]", Key.Oem5 => "\\",
-            Key.Oem1 => ";", Key.Oem7 => "'", Key.OemComma => ",", Key.OemPeriod => ".", Key.Oem2 => "/",
-            Key.Capital => "CapsLock", Key.Return => "Enter", Key.Back => "Backspace", Key.Escape => "Esc",
-            Key.Prior => "PageUp", Key.Next => "PageDown",
+            Key.Oem3 => "`",
+            Key.OemMinus => "-",
+            Key.OemPlus => "=",
+            Key.Oem4 => "[",
+            Key.Oem6 => "]",
+            Key.Oem5 => "\\",
+            Key.Oem1 => ";",
+            Key.Oem7 => "'",
+            Key.OemComma => ",",
+            Key.OemPeriod => ".",
+            Key.Oem2 => "/",
+            Key.Capital => "CapsLock",
+            Key.Return => "Enter",
+            Key.Back => "Backspace",
+            Key.Escape => "Esc",
+            Key.Prior => "PageUp",
+            Key.Next => "PageDown",
             _ => part,
         };
     }

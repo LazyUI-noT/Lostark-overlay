@@ -14,11 +14,15 @@ public static class ImageOps
         return dst;
     }
 
+    /// <summary>The size <see cref="Resample"/> gives <paramref name="r"/> scaled by <paramref name="f"/> (1 px at least).</summary>
+    public static (int W, int H) ResampledSize(PixelRect r, double f) =>
+        (Math.Max(1, (int)Math.Round(r.Width * f)), Math.Max(1, (int)Math.Round(r.Height * f)));
+
     /// <summary><paramref name="r"/> of <paramref name="img"/> scaled by <paramref name="f"/> (bilinear; pixels past the
     /// edge repeat it). Written into <paramref name="into"/> when it has the result's size (every byte is written), else a new image.</summary>
     public static Image Resample(Image img, PixelRect r, double f, Image? into = null)
     {
-        int w = Math.Max(1, (int)Math.Round(r.Width * f)), h = Math.Max(1, (int)Math.Round(r.Height * f));
+        var (w, h) = ResampledSize(r, f);
         var dst = into is not null && into.Width == w && into.Height == h ? into : new Image(w, h);
         // Each column's source pixels and weight once (the same values the per-pixel sum used: the picture is unchanged).
         var x0s = new int[w];

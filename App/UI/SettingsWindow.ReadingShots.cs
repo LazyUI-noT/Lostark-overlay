@@ -27,10 +27,21 @@ public partial class SettingsWindow
     }
 
     readonly WrapPanel _readingBar = new();
-    readonly TextBlock _readingNote = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock _readingNote = HiddenWhenEmpty(new() { TextWrapping = TextWrapping.Wrap });
+
+    /// <summary>A note that takes no row while it says nothing (with no game it stayed an empty row under 보이는 화면).</summary>
+    static TextBlock HiddenWhenEmpty(TextBlock note)
+    {
+        void Follow() => note.Visibility = string.IsNullOrEmpty(note.Text) ? Visibility.Collapsed : Visibility.Visible;
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(note, (_, _) => Follow());
+        Follow();
+        return note;
+    }
     Button? _readingClear;   // 지우기: on while a picture is shown
     ReadingShot? _readingShown;   // the picture behind the boxes; null: none (the boxes on the plain game area)
     Viewport _readingListedFor;   // the game area the picker was listed and the picture placed for
+    string? _readingFlash;   // the file 화면 찍기 just saved: its button flashes once when the picker is drawn
+    string _readingDrawn = "";   // what the picker shows: a store change that changes nothing keeps the buttons (and a running flash)
 
     /// <summary>The take buttons and the picker, at the top of 읽는 자리.</summary>
     void ReadingRows(StackPanel p)
@@ -51,9 +62,12 @@ public partial class SettingsWindow
     /// <summary>The picker: 없음, then the pictures saved for this game-area size, then 지우기 for the one shown.</summary>
     void DrawReadingBar()
     {
+        var shots = _readingStore is { } store && _detectView.Width > 0 ? store.List(_detectView) : [];
+        var drawn = $"{_detectView}|{_readingShown?.File}|{string.Join(",", shots.Select(s => $"{s.File}{s.At:O}"))}";
+        if (drawn == _readingDrawn && _readingFlash is null && _readingBar.Children.Count > 0) return;
+        _readingDrawn = drawn;
         _readingBar.Children.Clear();
         _readingListedFor = _detectView;
-        var shots = _readingStore is { } store && _detectView.Width > 0 ? store.List(_detectView) : [];
         if (_readingShown is { } shown && !shots.Contains(shown)) ShowReading(null);   // deleted, or another game-area size
         if (shots.Count == 0)   // nothing to pick: plain text, not a lit 없음 button as the loudest thing on the page (ui-audit P3)
         {
@@ -68,10 +82,14 @@ public partial class SettingsWindow
         int raidNo = 0;
         foreach (var shot in shots)
         {
-            string label = shot.Kind == ReadingShotKind.Select ? "캐릭터 선택" : $"레이드 {++raidNo} ({shot.At:HH:mm})";
-            var pick = Toggle(label, "reading-shot", shot == _readingShown);
+            var pick = Toggle(ReadingShots.Label(shot, shot.Kind == ReadingShotKind.Raid ? ++raidNo : 0, DateTime.Now), "reading-shot", shot == _readingShown);
+            pick.ToolTip = shot.Kind == ReadingShotKind.Select
+                ? "캐릭터 선택 화면 찍기를 다시 누르면 이 화면을 바꿉니다."
+                : $"레이드 화면은 최근 {ReadingShots.RaidKept}장만 남습니다. 새 화면을 저장하면 가장 오래된 화면을 지웁니다."
+                    + (shot.Auto ? "\n자동: 전분이나 암수가 !가 될 때 앱이 저장했습니다." : "");
             pick.Checked += (_, _) => ShowReading(shot);
             _readingBar.Children.Add(pick);
+            if (shot.File == _readingFlash) { _readingFlash = null; UiMotion.Flash(pick); }
         }
         var clear = _readingClear = UiBuild.Danger(WhyTip(new Button { Content = "지우기", IsEnabled = _readingShown is not null, Margin = new(0, 0, 0, Tokens.Space.Gap) }, "지울 화면을 먼저 고르세요."));
         clear.Click += (_, _) => DeleteReading();
@@ -110,12 +128,16 @@ public partial class SettingsWindow
             _readingNote.Text = "게임 화면이 다 찍히지 않았습니다. 게임 창 전체가 모니터 안에 보이게 하고 다시 찍으세요.";
             return;
         }
-        var failed = await Task.Run(() => kind == ReadingShotKind.Select ? store.SaveSelect(vp, game) : store.SaveRaid(vp, game, DateTime.Now));
+        int before = store.List(vp).Count(s => s.Kind == kind);
+        var at = DateTime.Now;
+        var failed = await Task.Run(() => kind == ReadingShotKind.Select ? store.SaveSelect(vp, game) : store.SaveRaid(vp, game, at));
         if (failed is not null) { _readingNote.Text = failed; return; }
         if (vp != _detectView) { DrawReadingBar(); return; }   // the game area changed meanwhile: the picture is under its old size
         _readingShown = store.List(vp).FirstOrDefault(s => s.Kind == kind);   // a raid list is newest first
+        _readingFlash = _readingShown?.File;
         ShowReading(_readingShown);
         DrawReadingBar();
+        _readingNote.Text = ReadingShots.SavedNote(kind, at, before);   // after ShowReading, which clears the note
     }
 
     void DeleteReading()
@@ -158,13 +180,17 @@ public partial class SettingsWindow
             ["boss"] = Geometry.BossTextRow(vp, fit),
             ["amsu"] = Geometry.BossDebuffStrip(vp, fit, bossSize),
             ["g-jeonbun"] = panel,
-            ["judg"] = Geometry.JudgmentBand(vp),
+            ["judg"] = Geometry.BuffArea(vp, fit, buffSize, Geometry.JudgmentBoxCount),
+            ["dungeon"] = Geometry.DungeonPanel(vp, fit),
+            ["char"] = Geometry.MenuArea(vp, Geometry.RefMenuPanel),
+            ["partypanel"] = new(8, 350, 360, 370),   // the sample picture's 1번 파티
         }.ToImmutableDictionary();
         var grid = areas.Keys.ToImmutableDictionary(id => id, id => ReadingGrid.Of(id, vp, fit, buffSize, buffCount, bossSize, panel));
         var store = ReadingStore = new ReadingShotStore(Path.Combine(Path.GetTempPath(), "GaugeOverlay-reading-demo"));
         if (ReadingShotStore.Load(png, vp) is var (_, pixels))
         {
             store.SaveSelect(vp, pixels);
+            store.SaveRaid(vp, pixels, DateTime.Now.AddMinutes(-1), auto: true);   // one saved by itself, so the picker shows 자동
             store.SaveRaid(vp, pixels, DateTime.Now);
         }
         (_detectAreas, _detectView, _detectGrid) = (areas, vp, grid);
@@ -181,6 +207,8 @@ public partial class SettingsWindow
         {
             await Task.Delay(TimeSpan.FromSeconds(2));
             _detectPicked = open;
+            DrawDetect();
+            if (DetectPlace.PartOf(open) is null) return;   // a box nothing moves: its panel on the page, not the zoom window
             OpenPlace();
             if (!sample) return;
             PlaceStarted(0, vp, fit, buffSize, false, buffCount, bossSize, panel);   // the demo has no engine to start the session

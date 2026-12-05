@@ -20,6 +20,7 @@ public static class RecordExport
         r.Members.Count <= MaxMembers && r.Phases.Count <= MaxPhases && r.Samples.Count <= MaxSamples && r.Events.Count <= MaxEvents && r.Boss.Count <= MaxBoss
         && new[] { r.Me, r.Gate, r.Difficulty, r.MyClassName, r.MySubclass, r.ProposedClass }.All(s => s is null || s.Length <= MaxText)
         && r.Members.All(m => m.Name.Length <= MaxText)
+        && (r.Mates is null || r.Mates.Count <= PartyMates.Count && r.Mates.All(m => m?.Subclass is null || m.Subclass.Length <= MaxText))
         && (r.Skills ?? new Dictionary<SlotId, RecordSkill>()).Values.All(s => s.Name.Length <= MaxText)
         && (r.Unsure ?? new Dictionary<SlotId, IReadOnlyList<RecordSkill>>()).Values.All(c => c.Count <= MaxCandidates && c.All(s => s.Name.Length <= MaxText));
 
@@ -36,7 +37,9 @@ public static class RecordExport
         foreach (var n in r.Samples.Select(s => s.Name).Concat(r.Events.Select(e => e.Name))) names.TryAdd(n, $"파티원 {names.Count}");
         return r with
         {
-            Me = MeName, Character = null, Kept = false,
+            Me = MeName,
+            Character = null,
+            Kept = false,
             Members = [.. r.Members.Select(m => m with { Name = names[m.Name] })],
             Samples = [.. r.Samples.Select(s => s with { Name = names[s.Name] })],
             Events = [.. r.Events.Select(e => e with { Name = names[e.Name] })],

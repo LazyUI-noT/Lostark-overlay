@@ -8,15 +8,11 @@ namespace GaugeOverlay.App.Services;
 /// <summary>DPS 미터기 (project C): once a second while it is on, the boss HP text ("current/max") and the 전분 panel at its spot
 /// for this game-area size; <see cref="MeterTracker"/> keeps the record and the boss damage. Nothing while it is off.
 /// 전분 위치 찾기: with no spot, or one that stopped reading (the panel moved, a first run), and in a dungeon or with a boss bar read lately
-/// (<see cref="PanelSearch"/>), the whole game area is captured with the step's other reads every <see cref="SearchEvery"/> and
+/// (<see cref="PanelSearch"/>), the whole game area is captured with the step's other reads every <see cref="MeterAreas.SearchEvery"/> and
 /// searched (<see cref="JeonbunFinder"/>); a spot found is used from the next read and handed to the app to keep
 /// (<see cref="MeterPanelFound"/>).</summary>
 public sealed partial class Engine
 {
-    static readonly TimeSpan MeterEvery = TimeSpan.FromSeconds(1);   // 전분 updates once a second
-    // The boss HP text more often (Config.BossHpEvery: 보스 체력 읽기 주기, 0.5 s unless the user turns the dial), so the last HP
-    // before the bar goes is fresh (a kill reads as one under 500억: FightRecorder).
-    static readonly TimeSpan SearchEvery = TimeSpan.FromSeconds(3);
     MeterStatus _meter = MeterStatus.None;
     bool _meterOn, _meterFull, _meterChanged;   // _meterFull: this step reads the 전분 panel too, not the boss HP alone
     TimeSpan _lastMeter = TimeSpan.MinValue, _lastBossHp = TimeSpan.MinValue, _lastSearch = TimeSpan.MinValue;
@@ -25,6 +21,7 @@ public sealed partial class Engine
     bool _panelNoColumn;   // ...and the panel has none of the columns the meter reads (감지 중's pick-a-column why)
     (string Key, PixelRect Rect)? _foundPanel;   // found here, until the settings carry it
     const int AnySizeEvery = 4;   // 테스트 모드: the measuring search on every 4th search that misses (12 s)
+    bool _frameTried;   // 테스트 모드: a 전분 frame match ran the measuring search and found nothing (until a panel is found)
     int _searches;
     double? _measuredScale;   // 테스트 모드: the panel's size last found, tried first next time
 
@@ -33,8 +30,9 @@ public sealed partial class Engine
 
     /// <summary>What to capture for the meter this step: the HP text and the 전분 panel (null: no spot for this size), the dungeon
     /// panel when its read is due, and the whole game area when a 전분 search is due.</summary>
-    (PixelRect? Hp, PixelRect? Panel, PixelRect? Dungeon, PixelRect? Search) MeterRects(Config config, TimeSpan now)
+    (PixelRect? Hp, PixelRect? Panel, PixelRect? Dungeon, PixelRect? Search) MeterRects(Config config, in StepView v)
     {
+        var now = v.Due;
         if (config.MeterOn != _meterOn)
         {
             (_meterOn, _meter, _panelMisses, _panelSeen, _panelNoColumn) = (config.MeterOn, MeterStatus.None, 0, false, false);
@@ -43,14 +41,18 @@ public sealed partial class Engine
         // The dungeon panel: for the meter's records, and for 자동 인식 (the boss name is read as text only in a raid it names).
         bool dungeonOn = _meterOn || _raidWaits;
         if (dungeonOn && DungeonChanged(now)) Publish(now);
-        var dungeon = dungeonOn ? DungeonRect(now) : null;
+        var dungeon = dungeonOn ? DungeonRect(v) : null;
         if (!_meterOn) return (null, null, dungeon, null);
-        _meterFull = Elapsed(now, _lastMeter, MeterEvery);
-        if (!_meterFull) return Elapsed(now, _lastBossHp, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery))) ? (Geometry.BossTextRow(_vp, _fit!), null, dungeon, null) : (null, null, dungeon, null);
+        _meterFull = MeterAreas.Full(v, _lastMeter);
+        if (MeterAreas.Paused(v))   // the HUD hidden: nothing captured or read, the meter steps as a read that found nothing
+        {
+            if (_meterFull && StepPaused(now)) Publish(now);
+            return (null, null, dungeon, null);
+        }
+        var hp = MeterAreas.Hp(v, _meterFull, _lastBossHp, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery)));
+        if (!_meterFull) return (hp, null, dungeon, null);
         var panel = PanelSpot(config);
-        bool search = PanelSearch.Due(panel is not null, _panelMisses, _presence.BossSeen, _dungeon is not null || _presence.InDungeon(now), now) && Elapsed(now, _lastSearch, SearchEvery);
-        // the bar's whole text row: the HP wherever 21:9 or the HUD puts it
-        return (Geometry.BossTextRow(_vp, _fit!), panel, dungeon, search ? new PixelRect(_vp.X, _vp.Y, _vp.Width, _vp.Height) : null);
+        return (hp, panel, dungeon, MeterAreas.Search(v, panel is not null, _panelMisses, _dungeon is not null, _lastSearch));
     }
 
     /// <summary>The spot for this game-area size: one just found, else the saved one. A spot outside the game area would fail
@@ -75,20 +77,42 @@ public sealed partial class Engine
         // AnySizeEvery-th search that misses only.
         double?[] sizes = [1.0, _vp.Height / 1080.0, _testMode ? _measuredScale : null];
         var found = sizes.OfType<double>().Distinct().Select(s => JeonbunFinder.Find(img, s)).FirstOrDefault(r => r is not null);
-        if (found is null && _testMode && _searches++ % AnySizeEvery == 0)
+        // A compressed video's frame that shows the panel but not its digits measures at once (JeonbunFinder.FrameShows), only
+        // while no spot was found yet: once found, a re-search (after a hidden HUD) measuring a frame half covered took a wrong
+        // size (belgardin-party: 1.02, its digits unread, the fight cut at 41 s).
+        bool every = _testMode && _searches++ % AnySizeEvery == 0;
+        bool frame = !every && found is null && _testMode && _foundPanel is null && !_frameTried
+            && sizes.OfType<double>().Distinct().Any(s => JeonbunFinder.FrameShows(img, s));
+        if (found is null && (every || frame))
+        {
             found = JeonbunFinder.FindAnySize(img);
+            if (frame && found is null) _frameTried = true;   // a frame match that measured nothing: back to every 4th miss
+        }
         if (found is { } r)
         {
             var spot = new PixelRect(area.X + r.X, area.Y + r.Y, r.Width, r.Height);
             double scale = Geometry.PanelScale(spot, _vp);
             if (_testMode) _measuredScale = scale;
             string key = Geometry.ViewportKey(_vp);
-            (_foundPanel, _panelMisses) = ((key, spot), 0);
+            (_foundPanel, _panelMisses, _frameTried) = ((key, spot), 0, false);
             Trace.WriteLine($"[meter] 전분 found at {spot} ({key}, scale {scale:0.##})");
             MeterPanelFound?.Invoke(key, spot);
             return;
         }
         Trace.WriteLine($"[meter] 전분 search: not on screen ({area})");
+    }
+
+    /// <summary>The meter's once-a-second step while <see cref="MeterAreas.Paused"/>: as <see cref="ReadMeter"/> with no HP and no
+    /// panel read, so the last figures hold for <see cref="MeterTracker.Hold"/> and then clear as before (the party sees me as not
+    /// read). A hidden panel is no miss: it starts no search when the HUD comes back. True: publish.</summary>
+    bool StepPaused(TimeSpan t)
+    {
+        (_lastMeter, _lastBossHp, _panelSeen, _panelNoColumn) = (t, t, false, false);
+        var next = MeterTracker.Step(_meter, null, null, false, t) with { TintAt = _tintAt, TintLast = _tintLast };
+        if (FightClock.Restarted(_meter.Clock, next.Clock)) NewGate();
+        bool changed = _meterChanged | next != _meter;
+        (_meter, _meterChanged) = (next, false);
+        return changed;
     }
 
     readonly JeonbunSoftReader _jeonbunSoft = new();   // 테스트 모드 강화 읽기: the panel checked against the fight's clock

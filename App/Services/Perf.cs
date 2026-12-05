@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.App.Services;
@@ -11,7 +12,10 @@ namespace GaugeOverlay.App.Services;
 /// it per scheduler tick, so it is right over a minute, not per call). <see cref="Count"/> adds events, shown per second.</summary>
 public static partial class Perf
 {
-    static readonly TimeSpan Every = TimeSpan.FromSeconds(60);
+    /// <summary>Once a minute; dev (GAUGE_PERF_EVERY=&lt;seconds&gt;, never set by the app, user 2026-12-03): shorter, so a replay's
+    /// CPU peak shows which parts it was (each line's 프로세스 CPU says which lines are the peak).</summary>
+    static readonly TimeSpan Every = TimeSpan.FromSeconds(
+        double.TryParse(Environment.GetEnvironmentVariable("GAUGE_PERF_EVERY"), System.Globalization.CultureInfo.InvariantCulture, out var s) && s >= 1 ? s : 60);
     static readonly object Gate = new();
     static readonly Dictionary<string, long> Ticks = [];
     static readonly Dictionary<string, long> Counts = [];
@@ -67,6 +71,47 @@ public static partial class Perf
             }
         }
         if (line is not null) Trace.WriteLine(line);
+    }
+
+    // [mem] (memory_trend.py judges it, the Stop hook's memory check): what piles up shows as a floor that keeps rising. Once a
+    // minute; every 10 s in a dev run (GAUGE_DATA_DIR: replays), so a 3-minute clip gives enough points. On a timer of its own, never
+    // in an engine step: a refused process query only costs the line. Started with Perf's first use (the engine's first step).
+    static readonly TimeSpan MemEvery = TimeSpan.FromSeconds(AppPaths.DataDir is null ? 60 : 10);
+    static readonly long _memStart = Environment.TickCount64;   // "up": a steady clock, not the wall clock (a clock change would split the run)
+    static readonly Timer MemTimer = new(_ => WriteMemory(), null, MemEvery, MemEvery);
+
+    static void WriteMemory()
+    {
+        try { Trace.WriteLine(MemoryLine()); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Trace.WriteLine($"[mem] not read: {e.GetType().Name} {e.Message}"); }
+    }
+
+    /// <summary>The heap after the last collection (a leak raises it; garbage doesn't), the large-object heap, the process's private
+    /// memory, and its handles, GDI and USER objects and threads (native piles the heap doesn't show), with seconds since the start.</summary>
+    static string MemoryLine()
+    {
+        var gc = GC.GetGCMemoryInfo();
+        using var p = Process.GetCurrentProcess();
+        int threads = 0;
+        foreach (ProcessThread t in p.Threads) { threads++; t.Dispose(); }   // each is a Component: not left to the finalizer
+        const double Mb = 1048576.0;
+        return FormattableString.Invariant(
+            $"[mem] up {(Environment.TickCount64 - _memStart) / 1000.0 + StartedBefore:0} s, heap {gc.HeapSizeBytes / Mb:0.0} MB, LOH {gc.GenerationInfo[3].SizeAfterBytes / Mb:0.0} MB, ")
+            + FormattableString.Invariant(
+            $"private {p.PrivateMemorySize64 / Mb:0.0} MB, handles {p.HandleCount}, GDI {Gui(0)}, USER {Gui(1)}, threads {threads}");
+    }
+
+    // GetGuiResources gives 0 when it fails, which would read as a healthy count: -1 then (memory_trend.py skips it).
+    static long Gui(uint kind) => GetGuiResources(CurrentProcess, kind) is var n and > 0 ? n : Marshal.GetLastPInvokeError() == 0 ? 0 : -1;
+    static readonly IntPtr CurrentProcess = GetCurrentProcess();
+
+    // Seconds the process ran before Perf's first use (read once; the wall clock isn't read again).
+    static readonly double StartedBefore = StartedSeconds();
+
+    static double StartedSeconds()
+    {
+        try { using var p = Process.GetCurrentProcess(); return Math.Max(0, (DateTime.Now - p.StartTime).TotalSeconds); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return 0; }
     }
 
     // The whole process since the last line (under Gate): its CPU and the runtime's garbage collection.
@@ -161,6 +206,9 @@ public static partial class Perf
     }
 
     [LibraryImport("kernel32.dll")] private static partial IntPtr GetCurrentThread();
-    [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll", SetLastError = true)] private static partial uint GetGuiResources(IntPtr process, uint flags);   // 0: GDI objects, 1: USER objects
+    [LibraryImport("kernel32.dll")] private static partial IntPtr GetCurrentProcess();
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetThreadTimes(IntPtr thread, out long creation, out long exit, out long kernel, out long user);
 }

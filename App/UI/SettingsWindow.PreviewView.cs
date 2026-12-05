@@ -22,7 +22,7 @@ public partial class SettingsWindow
     CheckBox? _previewMovesCheck, _previewOthersCheck;
     readonly Rectangle _minimapBox = new() { Stroke = Brushes.White, StrokeThickness = 1.5, Fill = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), IsHitTestVisible = false };
     readonly TextBlock _previewZoomText = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 44, TextAlignment = TextAlignment.Center };
-    readonly TextBlock _previewAreaNote = Note("모니터와 모양이 다른 그림: 배경으로만 보여 주며 확대하거나 옮길 수 없습니다.");
+    readonly TextBlock _previewAreaNote = Note("모니터와 모양이 다른 그림: 배경으로만 보이며 확대·이동할 수 없습니다.");
     UIElement? _previewViewRow;
     Point? _minimapAt;   // while the box is dragged: the pointer's offset from the box's centre
 

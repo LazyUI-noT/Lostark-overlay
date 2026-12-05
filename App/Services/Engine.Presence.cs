@@ -11,7 +11,7 @@ namespace GaugeOverlay.App.Services;
 /// green cell at its saved spot once a second while 자동 인식 waits for the dungeon.</summary>
 public sealed partial class Engine
 {
-    static readonly TimeSpan MeterProbeEvery = TimeSpan.FromSeconds(1);   // the boss probe follows the dial (Config.BossHpEvery)
+    // The meter probe once a second (RaidPresence.MeterProbeDue); the boss probe follows the dial (Config.BossHpEvery).
     RaidPresence _presence = RaidPresence.None;
     TimeSpan _lastBossProbe = TimeSpan.MinValue, _lastMeterProbe = TimeSpan.MinValue;
 
@@ -36,14 +36,11 @@ public sealed partial class Engine
     public event Action<bool>? InDungeonChanged;
 
     // The loading screen (meter-gating.plan.md phase 2): its bar read 4/s while the HUD is hidden or not yet known (the app
-    // started on a loading screen) and presence matters.
-    static readonly TimeSpan LoadingEvery = TimeSpan.FromMilliseconds(250);
+    // started on a loading screen) and presence matters (LoadingWatch.Area).
     LoadingWatch _loading = LoadingWatch.None;
     TimeSpan _lastLoading = TimeSpan.MinValue;
 
-    PixelRect? LoadingRect(Config config, TimeSpan now) =>
-        _hud.Visible != true && (_meterOn || RaidReadsOn(config)) && Elapsed(now, _lastLoading, LoadingEvery)
-        && Geometry.LoadingBar(_vp) is var r && r.Inside(_vp) ? r : null;
+    PixelRect? LoadingRect(in StepView v) => LoadingWatch.Area(v, _lastLoading);
 
     void ReadLoading(Image strip, TimeSpan t)
     {
@@ -56,15 +53,12 @@ public sealed partial class Engine
     }
 
     // The channel box's gold arrow (channel-cue.plan.md): read once a second in a dungeon, and on while it keeps showing (no
-    // stale read starts a stay meanwhile); two in a row, a second apart (ChannelBox.Hits), end the stay at once.
-    static readonly TimeSpan ChannelEvery = TimeSpan.FromSeconds(1);
+    // stale read starts a stay meanwhile; ChannelBox.Area); two in a row, a second apart (ChannelBox.Hits), end the stay at once.
     const int ChannelInARow = 2;
     TimeSpan _lastChannel = TimeSpan.MinValue;
     int _channelHits;
 
-    PixelRect? ChannelRect(Config config, TimeSpan now) =>
-        _hud.Visible == true && (_meterOn || RaidReadsOn(config)) && (_presence.InDungeon(now) || _channelHits > 0)
-        && Elapsed(now, _lastChannel, ChannelEvery) && Geometry.ChannelCorner(_vp) is var r && r.Inside(_vp) ? r : null;
+    PixelRect? ChannelRect(in StepView v) => ChannelBox.Area(v, _lastChannel, _channelHits);
 
     void ReadChannel(Image corner, TimeSpan t)
     {
@@ -125,19 +119,24 @@ public sealed partial class Engine
             (_amsuWatch, _bar, _raid, _bossHp, _lastBossMax) = (new AmsuWatch(), BarCountState.None, null, BossHpLabel.None, null);
             ShadowReset();
             _bossFight.Reset();
-            Ocr = NewOcr();   // the OCR engine is let go until the next dungeon, which starts with a fresh one (user, 2026-11-03)
+            ResetPartyPanel();
+            _ = RenewOcr();   // the OCR engine is let go until the next dungeon, which starts with a fresh one (user, 2026-11-03); released once no read uses it
             Trace.WriteLine("[presence] left the dungeon: 줄 수 and 암수 cleared, OCR closed");
             Publish(now);
         }
-        if (inside != _wasInDungeon) InDungeonChanged?.Invoke(inside);
+        if (inside != _wasInDungeon)
+        {
+            _raidShotThisStay = false;   // entering or leaving: a fail seen before the dungeon was known doesn't use up the stay's picture (review)
+            InDungeonChanged?.Invoke(inside);
+        }
         _wasInDungeon = inside;
     }
 
     /// <summary>The boss text row, when a raid read is on and a probe is due (twice a second; it is how a boss bar is seen
     /// when the overlay's meter is off; faster during 대난투).</summary>
-    PixelRect? BossProbeRect(Config config, TimeSpan now) =>
-        (RaidReadsOn(config) || !_meterOn && BossHpPlan.Wanted(config.Raids, config.RaidGates ?? [], config.HomeworkRead)) && Elapsed(now, _lastBossProbe, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery)))
-            ? Geometry.BossTextRow(_vp, _fit!) : null;
+    PixelRect? BossProbeRect(Config config, in StepView v) =>
+        RaidPresence.BossProbeArea(v, !v.RaidReadsOn && !v.MeterOn && BossHpPlan.Wanted(config.Raids, config.RaidGates ?? [], config.HomeworkRead),
+            _lastBossProbe, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery)));
 
     /// <summary>With the meter off this is the boss HP's read, the 그림자 number's too; with it on, the meter's step does both.</summary>
     /// <returns>Publish: the gimmick changed, which nothing else would tell with the meter off.</returns>
@@ -238,8 +237,7 @@ public sealed partial class Engine
     }
 
     /// <summary>The meter's saved spot, with the overlay's meter off while a raid read is on and a probe is due.</summary>
-    PixelRect? MeterProbeRect(Config config, TimeSpan now) =>
-        !_meterOn && RaidReadsOn(config) && Elapsed(now, _lastMeterProbe, MeterProbeEvery) ? PanelSpot(config) : null;
+    PixelRect? MeterProbeRect(Config config, in StepView v) => RaidPresence.MeterProbeDue(v, _lastMeterProbe) ? PanelSpot(config) : null;
 
     void ReadMeterProbe(Image spot, double scale, TimeSpan t)
     {

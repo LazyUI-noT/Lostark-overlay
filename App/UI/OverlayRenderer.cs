@@ -6,9 +6,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
-
 
 /// <summary>Draws one player's overlay (plate, boxes, sweeps, timers, gauge; a party member's also emblem and name) in one OnRender.
 /// Reads only the snapshots and <see cref="Settings"/>; slot times are on <see cref="Clock"/>. See OVERLAY_DESIGN.md.</summary>
@@ -60,7 +60,7 @@ public sealed partial class OverlayRenderer : FrameworkElement
     static readonly Typeface Face = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     // ─────────────────────────────────────────────────────────────────────────────────
 
-    static readonly Brush TextBrush = NewSolid(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+    static readonly Brush TextBrush = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
     static readonly Pen DottedPen = Frozen(new Pen(new SolidColorBrush(EstimatedOutline), 1) { DashStyle = new DashStyle([2, 2], 0) });
     static readonly Pen OutlinePen = Frozen(new Pen(new SolidColorBrush(TextOutline), 2) { LineJoin = PenLineJoin.Round });
     static readonly Pen LightOutlinePen = Frozen(new Pen(Brushes.White, 2) { LineJoin = PenLineJoin.Round });
@@ -108,17 +108,10 @@ public sealed partial class OverlayRenderer : FrameworkElement
 
     readonly Dictionary<SlotId, ImageSource> _icons = [], _targetIcons = [];
 
-    internal static BitmapSource ToBitmap(Image icon)   // also 인게임 설정's saved skills
-    {
-        var bmp = BitmapSource.Create(icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra, icon.Stride);
-        bmp.Freeze();
-        return bmp;
-    }
-
     /// <summary>아이콘으로 표시: the skill's icon as the skill bar last showed it ready (Engine.IconSeen).</summary>
     public void SetIcon(SlotId slot, Image icon)
     {
-        _icons[slot] = ToBitmap(icon);
+        _icons[slot] = icon.ToBitmap();
         InvalidateVisual();
     }
 
@@ -129,7 +122,7 @@ public sealed partial class OverlayRenderer : FrameworkElement
     {
         Target = target;
         _targetIcons.Clear();
-        foreach (var (slot, icon) in icons ?? new Dictionary<SlotId, Image>()) _targetIcons[slot] = ToBitmap(icon);
+        foreach (var (slot, icon) in icons ?? new Dictionary<SlotId, Image>()) _targetIcons[slot] = icon.ToBitmap();
         Refresh();
     }
 
@@ -181,6 +174,7 @@ public sealed partial class OverlayRenderer : FrameworkElement
     /// Windows without a check (yours, 버프, 게이지, party) draw every new snapshot. status/decisions.md, "Overlay redraws".</summary>
     bool SameDrawn(Snapshot a, Snapshot b) =>
         MeterOnly ? ReferenceEquals(a.MeterView, b.MeterView)
+        : SupportOnly ? ReferenceEquals(a.SupportBars, b.SupportBars)
         : DebuffsOnly ? Equals(a.Debuffs, b.Debuffs)
         : JudgmentOnly ? Equals(a.Judgment, b.Judgment) && (!Settings.Judgment.RaidOnly || SameAutoShown(a, b))
         : AmsuOnly ? Equals(a.Amsu, b.Amsu) && a.AmsuTimed == b.AmsuTimed
@@ -204,13 +198,13 @@ public sealed partial class OverlayRenderer : FrameworkElement
         var d = new DrawingGroup();
         using (var dc = d.Open())
         {
-            dc.DrawRoundedRectangle(NewSolid(PlateColor), null, new Rect(0, 0, 64, 34), PlateRadius, PlateRadius);
+            dc.DrawRoundedRectangle(Frozen(PlateColor), null, new Rect(0, 0, 64, 34), PlateRadius, PlateRadius);
             var a = new Rect(4, 4, 26, 26);
             var b = new Rect(34, 4, 26, 26);
-            dc.DrawRoundedRectangle(NewSolid(color), null, a, BoxRadius, BoxRadius);
-            dc.DrawRoundedRectangle(NewSolid(Level(color, CooldownLevel)), null, b, BoxRadius, BoxRadius);
+            dc.DrawRoundedRectangle(Frozen(color), null, a, BoxRadius, BoxRadius);
+            dc.DrawRoundedRectangle(Frozen(Level(color, CooldownLevel)), null, b, BoxRadius, BoxRadius);
             dc.PushClip(new RectangleGeometry(b, BoxRadius, BoxRadius));
-            dc.DrawGeometry(NewSolid(Level(color, SweepLevel)), null, Pie(b, 0.4));
+            dc.DrawGeometry(Frozen(Level(color, SweepLevel)), null, Pie(b, 0.4));
             dc.Pop();
         }
         var img = new DrawingImage(d);
@@ -222,9 +216,9 @@ public sealed partial class OverlayRenderer : FrameworkElement
 
     /// <summary>Width/Height settings after dragging the corner handle by (<paramref name="dx"/>, <paramref name="dy"/>)
     /// from a plate of <paramref name="plate"/> DIPs drawn at <paramref name="start"/>: each scales with its axis.</summary>
-    public static (double W, double H) Resized((double W, double H) start, (double W, double H) plate, double dx, double dy) =>
-        (Math.Round(Math.Clamp(start.W * (plate.W + dx) / plate.W, MinScale, MaxScale), 2),
-         Math.Round(Math.Clamp(start.H * (plate.H + dy) / plate.H, MinScale, MaxScale), 2));
+    public static (double W, double H) Resized((double W, double H) start, (double W, double H) plate, double dx, double dy, double min = MinScale) =>
+        (Math.Round(Math.Clamp(start.W * (plate.W + dx) / plate.W, min, MaxScale), 2),
+         Math.Round(Math.Clamp(start.H * (plate.H + dy) / plate.H, min, MaxScale), 2));
 
     /// <summary>A box edge in DIPs for a Width/Height setting.</summary>
     /// <param name="min">Lowest scale drawn: a party member's received size or layout may be fitted below the setting's.</param>
@@ -331,11 +325,12 @@ public sealed partial class OverlayRenderer : FrameworkElement
         else if (RaidOnly) DrawRaid(dc, ms, reduced);
         else if (MeterOnly) DrawMeterFrame(dc, ms);
         else if (RingOnly) DrawRing(dc, now, ms, reduced);
+        else if (SupportOnly) DrawSupportHp(dc, now, reduced);
         else if (_layout is { } l) DrawPlayer(dc, l, now, ms, reduced);
         // 초당 그리기 횟수: one rate for every moving part; a slow fade alone at most 15 (DrawSteps).
         _frameMs = Math.Max(MinFrameMs, DrawSteps.FrameMs(Settings.DrawsPerSecond, fadeOnly: !_animating && !_moving));
         SetLoop(_moving || _animating || _blinking);
-        string part = RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창"
+        string part = SupportOnly ? "그리기: 서포터 창" : RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창"
             : BuffsOnly ? "그리기: 버프 창" : GaugeOnly ? "그리기: 게이지 창" : Peer >= 0 ? "그리기: 파티 창" : "그리기: 스킬 창";
         Services.Perf.AddCpu(part, Stopwatch.GetTimestamp() - (long)(ms * Stopwatch.Frequency / 1000.0), Services.Perf.ThreadCpu() - cpu0);
         Services.Perf.Count(part);   // draws a second, per window (perf-trace)
@@ -597,86 +592,6 @@ public sealed partial class OverlayRenderer : FrameworkElement
         }
     }
 
-    /// <summary>The icon filling <paramref name="r"/> (centred, cropped to the box's shape), inside <paramref name="shape"/>,
-    /// darkened to <paramref name="level"/> as a colour box would be.</summary>
-    static void DrawIcon(DrawingContext dc, Geometry shape, Rect r, ImageSource icon, double level)
-    {
-        double s = Math.Max(r.Width / icon.Width, r.Height / icon.Height), w = icon.Width * s, h = icon.Height * s;
-        dc.PushClip(shape);
-        dc.DrawImage(icon, new Rect(r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h));
-        if (level < 1)
-        {
-            dc.PushOpacity(1 - level);
-            dc.DrawRectangle(Brushes.Black, null, r);
-            dc.Pop();
-        }
-        dc.Pop();
-    }
-
-    /// <summary>A stack skill with no use left: its icon in greys, as the game shows it (made once per icon).</summary>
-    static ImageSource GreyIcon(ImageSource icon) =>
-        icon is BitmapSource b ? GreyIcons.GetValue(b, k => Frozen(new FormatConvertedBitmap(k, PixelFormats.Gray8, null, 0))) : icon;
-    static readonly ConditionalWeakTable<BitmapSource, BitmapSource> GreyIcons = new();
-
-    /// <summary>Time gone by, <paramref name="p"/> of the cooldown, as the 쿨타임 표시 setting draws it: a sweep or a fill
-    /// in the refill colour (slashed if the look says so), or only a white line at the progress edge (a stack skill with
-    /// a use left): the clock hand of the sweep, or the fill's edge.</summary>
-    void DrawProgress(DrawingContext dc, Rect r, Color c, Color? dim, CooldownLook look, CooldownView o, double p, double unit, ImageSource? icon)
-    {
-        bool sweep = o.Style == CooldownStyle.Sweep;
-        var (x, y, w, h) = CooldownLook.FillRect(r.X, r.Y, r.Width, r.Height, p, o.From);
-        var fill = new Rect(x, y, w, h);
-        dc.PushClip(BoxClip(r));
-        if (look.Refill is { } refill)
-        {
-            Geometry part = sweep ? Pie(r, p) : new RectangleGeometry(fill);
-            if (icon is not null) DrawIcon(dc, part, r, icon, refill);
-            else dc.DrawGeometry(Solid(Shade(c, dim, refill)), null, part);
-            if (look.Hatched) dc.DrawGeometry(HatchFor(unit, dark: true), null, part);
-        }
-        else
-        {
-            double t = Math.Max(1, Math.Round(LineWidth * unit / Box * 2) / 2);   // half-pixel steps keep _linePens small
-            if (sweep)
-            {
-                var centre = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
-                double rad = Math.Sqrt(r.Width * r.Width + r.Height * r.Height) / 2, ang = p * 2 * Math.PI;
-                dc.DrawLine(LinePen(t), centre, new Point(centre.X + rad * Math.Sin(ang), centre.Y - rad * Math.Cos(ang)));
-            }
-            else
-            {
-                // The fill's moving edge.
-                var edge = o.From switch
-                {
-                    FillFrom.Bottom => new Rect(r.X, y, r.Width, t),
-                    FillFrom.Top => new Rect(r.X, y + h - t, r.Width, t),
-                    FillFrom.Left => new Rect(x + w - t, r.Y, t, r.Height),
-                    _ => new Rect(x, r.Y, t, r.Height),
-                };
-                dc.DrawRectangle(Brushes.White, null, edge);
-            }
-        }
-        dc.Pop();
-    }
-
-    /// <summary>The game's gold frame on this skill: a band of the user's colour and width inside the box edge (so the
-    /// layout never moves), at most half the box.</summary>
-    void DrawGold(DrawingContext dc, Rect r)
-    {
-        double t = Math.Min(Settings.Overlay.GoldThickness, Math.Min(r.Width, r.Height) / 2);
-        if (t <= 0) return;
-        var brush = Solid(Parse(Settings.Overlay.GoldColor));
-        dc.PushClip(BoxClip(r));   // follow the box's rounded corners
-        dc.DrawRectangle(brush, null, new Rect(r.X, r.Y, r.Width, t));
-        dc.DrawRectangle(brush, null, new Rect(r.X, r.Bottom - t, r.Width, t));
-        dc.DrawRectangle(brush, null, new Rect(r.X, r.Y + t, t, r.Height - 2 * t));
-        dc.DrawRectangle(brush, null, new Rect(r.Right - t, r.Y + t, t, r.Height - 2 * t));
-        // A dark line inside the band, so the frame stays visible on a box colour close to the gold (a member's own too).
-        if (r.Width > 2 * t + GoldEdge && r.Height > 2 * t + GoldEdge)
-            dc.DrawRectangle(null, GoldEdgePen, new Rect(r.X + t + GoldEdge / 2, r.Y + t + GoldEdge / 2, r.Width - 2 * t - GoldEdge, r.Height - 2 * t - GoldEdge));
-        dc.Pop();
-    }
-
     /// <summary>The largest timer font (DIP, in TimerFontStep steps) whose "88" fits a self box at the Width/Height
     /// settings. The drawn font is Settings.Overlay.TimerFont capped at this, so the setting survives a shrink and grow
     /// in edit mode and is clamped only when edit mode ends (OverlayWindow).</summary>
@@ -795,14 +710,10 @@ public sealed partial class OverlayRenderer : FrameworkElement
     static double Linear(byte v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
     static byte Encode(double x) => (byte)Math.Round(255 * Math.Clamp(x <= 0.0031308 ? 12.92 * x : 1.055 * Math.Pow(x, 1 / 2.4) - 0.055, 0, 1));
 
-    static SolidColorBrush NewSolid(Color c) => Frozen(new SolidColorBrush(c));
-
     FormattedText Text(string s, double size) =>
         new(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, TextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
     /// <summary>A peer name's text, kept per name and size (drawn every frame).</summary>
     static double NameFont(double unit) => Math.Max(MinNameFont, unit * PeerNameShare);
-
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
 }

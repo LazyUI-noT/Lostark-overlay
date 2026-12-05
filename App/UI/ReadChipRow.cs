@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using System.Windows.Media;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -56,7 +57,7 @@ sealed class ReadChipRow : WrapPanel
     /// <summary>The marks from the engine; the chips are rebuilt only when one changed.</summary>
     public void Set(IReadOnlyDictionary<string, Detection> board)
     {
-        var drawn = string.Join(",", DetectPlace.Chips.Select(c => board.GetValueOrDefault(c.Id)?.Mark));
+        var drawn = string.Join(",", DetectPlace.Chips.Select(c => board.GetValueOrDefault(c.Id) is { } d ? $"{d.Mark}{d.Past}" : ""));
         if (drawn == _drawn) return;
         _drawn = drawn;
         Children.Clear();
@@ -87,12 +88,6 @@ sealed class ReadChipRow : WrapPanel
         return glow;
     }
 
-    static Brush Frozen(Color c)
-    {
-        var brush = new SolidColorBrush(c);
-        brush.Freeze();
-        return brush;
-    }
 
     UIElement Chip(string id, string name, Detection? d)
     {

@@ -36,9 +36,10 @@ internal sealed partial class FeatureMapView
     };
     static readonly Color RingInk = Color.FromRgb(0x1B, 0x1C, 0x20), HoverRing = Color.FromRgb(0xE9, 0xEA, 0xEE);
 
-    sealed record Drawn(MetroLink Link, Path Line, Path Casing, Ellipse[] Stations, TextBlock? Tag);
+    sealed record Drawn(MetroLink Link, Path Line, Path Casing, Ellipse[] Stations, TextBlock? Tag, IReadOnlyList<MetroPoint> Corners);
     readonly List<Drawn> _lines = [];
     readonly List<UIElement> _rings = [];
+    readonly Dictionary<string, UIElement[]> _ringParts = [];   // the same rings by box, to fade all but a focus line's source
     string? _ringsFor;   // the box whose needs _rings show
 
     /// <summary>Whether a key is saved (설정 → 로아 API), for what a box needs; off without one.</summary>
@@ -90,7 +91,8 @@ internal sealed partial class FeatureMapView
         Ellipse[] stations = [Station(corners[0], colour), Station(corners[^1], colour)];
         var labels = edges.Select(e => e.Label).OfType<string>().Distinct().ToList();
         TextBlock? tag = labels.Count == 0 ? null : LineTag(string.Join(" · ", labels), corners, taken);
-        _lines.Add(new Drawn(link, line, casing, stations, tag));
+        var drawn = new Drawn(link, line, casing, stations, tag, [.. corners.Select(p => new MetroPoint(p.X, p.Y))]);
+        _lines.Add(drawn);
         if (live && edges.Any(e => FeatureMap.Lit(e, _detect))) Lights(geometry, Colors.White, colour, LightSpeed);   // a reader that works (감지 중 ✓)
         if (edges.Any(e => FeatureMap.FlowsBack(e, _detect)))
         {
@@ -110,7 +112,7 @@ internal sealed partial class FeatureMapView
 
     Ellipse Station(Point at, Color colour)
     {
-        var station = new Ellipse { Width = StationSize, Height = StationSize, Stroke = new SolidColorBrush(colour), StrokeThickness = 2, IsHitTestVisible = false };
+        var station = new Ellipse { Width = StationSize, Height = StationSize, Stroke = new SolidColorBrush(colour), StrokeThickness = 2, IsHitTestVisible = false, RenderTransformOrigin = new(0.5, 0.5) };
         station.SetResourceReference(Shape.FillProperty, Themes.BackgroundBrushKey);
         SetLeft(station, at.X - StationSize / 2);
         SetTop(station, at.Y - StationSize / 2);
@@ -250,7 +252,7 @@ internal sealed partial class FeatureMapView
         foreach (var d in _lines)
         {
             bool mine = need is { } n ? n.Boxes.ContainsKey(d.Link.From) && (d.Link.To == _hover || n.Boxes.ContainsKey(d.Link.To))
-                : !anyFocus || focus is not null && (d.Link.From == focus || d.Link.To == focus);
+                : !anyFocus || focus is not null && OfGroup(d, focus);
             d.Line.StrokeThickness = mine && focus is not null ? FocusWidth : LineWidth;
             d.Line.Opacity = mine ? 1 : FadedLine;
             d.Casing.Opacity = mine ? 1 : FadedCasing;
@@ -280,15 +282,17 @@ internal sealed partial class FeatureMapView
         {
             foreach (var ring in _rings) Children.Remove(ring);
             _rings.Clear();
+            _ringParts.Clear();
             _ringsFor = ringsFor;
         }
         if (need is { } needs && _rings.Count == 0)
         {
-            Ring(_hover!, HoverRing, false, FeatureMap.Satisfied(_s, _hover!, HasKey()) ? "켜짐" : "꺼짐");
+            NeedRing(_hover!, HoverRing, false, FeatureMap.Satisfied(_s, _hover!, HasKey()) ? "켜짐" : "꺼짐");
             bool oneWay = !needs.Sections.Any(s => s.Role == MapNeedRole.Main);
             foreach (var (id, (role, off, optional)) in needs.Boxes)
-                Ring(id, RoleColour[role], optional, $"{(role == MapNeedRole.Common && oneWay ? "필수" : RoleName(role))} {(off ? "· 꺼짐" : "✓")}");
+                NeedRing(id, RoleColour[role], optional, $"{(role == MapNeedRole.Common && oneWay ? "필수" : RoleName(role))} {(off ? "· 꺼짐" : "✓")}");
         }
+        HighlightLine();
         Services.Perf.Add("지도 선 강조", System.Diagnostics.Stopwatch.GetTimestamp() - started);
     }
 
@@ -296,11 +300,21 @@ internal sealed partial class FeatureMapView
 
     internal static string RoleName(MapNeedRole role) => role switch
     {
-        MapNeedRole.Common => "공통", MapNeedRole.Main => "기본", MapNeedRole.Fallback => "대체", _ => "선택",
+        MapNeedRole.Common => "공통",
+        MapNeedRole.Main => "기본",
+        MapNeedRole.Fallback => "대체",
+        _ => "선택",
     };
 
-    /// <summary>A ring round box <paramref name="id"/> with its label on the top edge, right.</summary>
-    void Ring(string id, Color colour, bool dashed, string label)
+    void NeedRing(string id, Color colour, bool dashed, string label)
+    {
+        var parts = Ring(id, colour, dashed, label);
+        _rings.AddRange(parts);
+        _ringParts[id] = parts;
+    }
+
+    /// <summary>A ring round box <paramref name="id"/> with its label (if any) on the top edge, right.</summary>
+    UIElement[] Ring(string id, Color colour, bool dashed, string? label)
     {
         var r = _at[id];
         var ring = new Rectangle
@@ -310,6 +324,9 @@ internal sealed partial class FeatureMapView
         };
         SetLeft(ring, r.Left - 4);
         SetTop(ring, r.Top - 4);
+        Panel.SetZIndex(ring, 5);
+        Children.Add(ring);
+        if (label is null) return [ring];
         var pill = new Border
         {
             Background = new SolidColorBrush(colour), CornerRadius = new(8), Padding = new(6, 0, 6, 0), IsHitTestVisible = false,
@@ -318,12 +335,8 @@ internal sealed partial class FeatureMapView
         pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         SetLeft(pill, r.Right - pill.DesiredSize.Width);
         SetTop(pill, r.Top - pill.DesiredSize.Height + 3);
-        Panel.SetZIndex(ring, 5);
         Panel.SetZIndex(pill, 6);   // over the ring of the box above
-        foreach (var part in new UIElement[] { ring, pill })
-        {
-            Children.Add(part);
-            _rings.Add(part);
-        }
+        Children.Add(pill);
+        return [ring, pill];
     }
 }

@@ -14,7 +14,6 @@
         </Grid.RowDefinitions>
         <!-- Never wider than the overlay: the label is trimmed (full text in its tooltip) so it doesn't widen the window. -->
         <Border x:Name="EditLabel" Grid.Row="0" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                MaxWidth="{Binding ActualWidth, ElementName=Renderer}"
                 Margin="4,0,0,1" Padding="6,1,6,2" CornerRadius="2" Background="#E60C0D10">
             <TextBlock x:Name="EditLabelText" Foreground="White" FontSize="11" TextTrimming="CharacterEllipsis" />
         </Border>

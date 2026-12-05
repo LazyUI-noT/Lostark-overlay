@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Domain;
 using GaugeOverlay.Core.Vision;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -24,13 +25,7 @@ public sealed partial class OverlayRenderer
         reduced ? 1 : low + (1 - low) * (0.5 + 0.5 * Math.Cos(2 * Math.PI * hz * ms / 1000));
     static readonly ImageSource?[] BombIcons = [.. Enum.GetValues<Bomb>().Select(b => BombImage(AmsuReader.IconOf(b)))];
 
-    static ImageSource? BombImage(Core.Domain.Image? icon)
-    {
-        if (icon is null) return null;
-        var bmp = BitmapSource.Create(icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra, icon.Stride);
-        bmp.Freeze();
-        return bmp;
-    }
+    static ImageSource? BombImage(Core.Domain.Image? icon) => icon?.ToBitmap();
 
     /// <summary>The 암수 창: the bombs on the boss alone.</summary>
     public bool AmsuOnly { get; set; }
@@ -84,24 +79,24 @@ public sealed partial class OverlayRenderer
         dc.PushOpacity(Math.Clamp(a.Opacity, AmsuSettings.MinOpacity, 1) * (seen ? 1 : AmsuUnseen) * blink);
         if (a.Look == AmsuLook.세로막대) DrawUprightBomb(dc, side!.Value, timed ? share : 1, colour, timed && a.ShowSeconds ? left : null);
         else switch (timed ? a.Look : (AmsuLook?)null)
-        {
-            case null:   // untimed: the bomb is up, no time to show
-                if (image is not null) dc.DrawImage(image, icon);
-                break;
-            case AmsuLook.원:
-                DrawDisc(dc, icon, share, colour, image);
-                break;
-            case AmsuLook.막대:
-                if (image is not null) dc.DrawImage(image, icon);
-                DrawAmsuBar(dc, side!.Value, share, colour, a.Direction);
-                break;
-            default:
-                if (image is not null) dc.DrawImage(image, icon);
-                var text = side ?? icon;
-                DrawOutlined(dc, text, Math.Ceiling(left).ToString(CultureInfo.InvariantCulture),
-                    Math.Round(text.Height * AmsuText / TimerFontStep) * TimerFontStep, warn || side is not null ? colour : null);
-                break;
-        }
+            {
+                case null:   // untimed: the bomb is up, no time to show
+                    if (image is not null) dc.DrawImage(image, icon);
+                    break;
+                case AmsuLook.원:
+                    DrawDisc(dc, icon, share, colour, image);
+                    break;
+                case AmsuLook.막대:
+                    if (image is not null) dc.DrawImage(image, icon);
+                    DrawAmsuBar(dc, side!.Value, share, colour, a.Direction);
+                    break;
+                default:
+                    if (image is not null) dc.DrawImage(image, icon);
+                    var text = side ?? icon;
+                    DrawOutlined(dc, text, Math.Ceiling(left).ToString(CultureInfo.InvariantCulture),
+                        Math.Round(text.Height * AmsuText / TimerFontStep) * TimerFontStep, warn || side is not null ? colour : null);
+                    break;
+            }
         dc.Pop();
         if (_frozenAt is null) _moving = true;   // the countdown runs (and the blink)
     }

@@ -14,7 +14,8 @@ public sealed partial class OverlayRenderer
     const double MeterWidth = 6.2, MeterRow = 0.5, MeterGraph = 1.4;   // × a skill box, × the window's 너비 / 높이
     const double MeterSkillRow = 0.7;   // × a row
     static readonly Color MeterMine = Color.FromRgb(0xFF, 0xC8, 0x3C), MeterDealer = Color.FromRgb(0x5B, 0x8D, 0xEF),
-        MeterSupport = Color.FromRgb(0x5B, 0xD1, 0x8B), MeterOtherColor = Color.FromRgb(0x6B, 0x72, 0x80);
+        MeterSupport = Color.FromRgb(0x5B, 0xD1, 0x8B), MeterOtherColor = Color.FromRgb(0x6B, 0x72, 0x80),
+        MeterParty1 = MeterSupport, MeterParty2 = Color.FromRgb(0xA7, 0x8B, 0xFA);   // 게임 순서 따르기: 1파티 green, 2파티 purple (user, 2026-11-22)
 
     /// <summary>The DPS 미터기 alone.</summary>
     public bool MeterOnly { get; set; }
@@ -38,8 +39,12 @@ public sealed partial class OverlayRenderer
             _ => row * (MeterRows + (m.Support ? 1 : 0) + (m.Other ? 1 : 0)),
         };
         double graph = m.Graph && m.ShownLook == MeterLook.행 ? BoxSize(m.Height, MeterGraph) : 0;
-        return new(w + 2 * Bleed, row + MeterSkillHeight(row) + body + graph + BuffBarsHeight(row) + 2 * Bleed);
+        return new(w + 2 * Bleed, MeterHeadHeight(row) + MeterSkillHeight(row) + body + graph + BuffBarsHeight(row) + 2 * Bleed);
     }
+
+    /// <summary>The header's two rows (user, 2026-12-03): the timer and my share, then the boss and its difficulty, a smaller row.</summary>
+    static double MeterHeadHeight(double row) => row * (1 + MeterNameRow);
+    const double MeterNameRow = 0.62;
 
     /// <summary>스킬 사용 횟수 has a skill picked for the character played.</summary>
     double MeterSkillHeight(double row) => _player?.Snapshot.MeterView?.Skill is null ? 0 : row * MeterSkillRow;
@@ -48,8 +53,9 @@ public sealed partial class OverlayRenderer
     void MeterSkillDraw(MeterScene dc, Rect r, MeterSkillLine skill)
     {
         string rate = skill.PerMinute is { } n ? $"{n:0.0}회/분" : "—";
-        MeterText(dc, new(r.X, r.Y), skill.Name, r.Height * 0.68, 0.85);
-        MeterTextRight(dc, new(r.Right, r.Y), rate, r.Height * 0.68, skill.PerMinute is null ? 0.45 : 1);
+        double size = r.Height * 0.68 * FontRows;
+        MeterTextRight(dc, new(r.Right, r.Y), rate, size, skill.PerMinute is null ? 0.45 : 1);
+        MeterTextFit(dc, new(r.X, r.Y), skill.Name, size, r.Width - Text(rate, size).Width - size * 0.6, 0.85);   // a big 글자 크기 cuts the name, never the rate
     }
 
     /// <summary>The meter as it was drawn once a draw, recorded (<see cref="MeterScene"/>): null until the next draw records it.</summary>
@@ -103,9 +109,12 @@ public sealed partial class OverlayRenderer
         var view = _player?.Snapshot.MeterView;
         _ghostShown = null;
         double bars = BuffBarsHeight(row), skill = MeterSkillHeight(row);
-        if (view?.Skill is { } line) MeterSkillDraw(dc, new Rect(panel.X + 6, panel.Y + row, w - 12, skill), line);
-        var body = new Rect(panel.X + 6, panel.Y + row + skill, w - 12, panel.Height - row - skill - 4 - bars);
-        if (view is null || !view.PanelFound && view.Rows.Count == 0)
+        double head = MeterHeadHeight(row);
+        if (view is { Waiting: false, Skill: { } line }) MeterSkillDraw(dc, new Rect(panel.X + 6, panel.Y + head, w - 12, skill), line);
+        var body = new Rect(panel.X + 6, panel.Y + head + skill, w - 12, panel.Height - head - skill - 4 - bars);
+        if (view is { Waiting: true })   // the entrance, before the first hit: no figures yet (support-hp.plan.md item 9)
+            MeterPrepDraw(dc, body, view, row);
+        else if (view is null || !view.PanelFound && view.Rows.Count == 0)
             MeterText(dc, body.TopLeft, "전분 없음 · 전투 중에 전분 창을 찾습니다", row * 0.42, 0.75);
         else
             switch (m.ShownLook)
@@ -117,56 +126,120 @@ public sealed partial class OverlayRenderer
                 default: MeterRowsDraw(dc, body, view, row); break;
             }
         // Lost for now: the last figures stay, marked; else the line graph drew a 비교 line (known only once the body is drawn).
-        string? note = view is { PanelFound: false, Rows.Count: > 0 } ? "전분 가려짐" : _ghostShown is { } how ? MeterCompare.Label(how) : null;
-        double noteX = panel.X + w * 0.32, noteSize = row * 0.4;
-        if (note is not null) MeterText(dc, new(noteX, panel.Y + row * 0.25), note, noteSize, 0.7);
-        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, row), view, note is null || noteSize < MinTimerFont ? null : noteX + Text(note, noteSize).Width);
-        if (bars <= 0) return;
+        string? note = view is { Waiting: true } ? null : view is { PanelFound: false, Rows.Count: > 0 } ? "전분 가려짐" : _ghostShown is { } how ? MeterCompare.Label(how) : null;
+        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note);
+        if (bars <= 0 || view is { Waiting: true }) return;   // waiting: the buff shares held are an earlier fight's too
         // Their own 투명도 (profile-looks.plan.md), outside the panel's; on the panel's background, under none of the body.
         dc.Section(MeterSettings.ClampOpacity(m.BarOpacity ?? m.Opacity));
         MeterBuffBars(dc, new Rect(body.X, body.Bottom + 2, body.Width, bars - 2), view);
     }
 
+    /// <summary>글자 크기 (MeterFonts): each part's text size as a factor.</summary>
+    double FontHeader => MeterFonts.Scale(Settings.Meter.Fonts?.Header ?? MeterFonts.Default);
+    double FontRows => MeterFonts.Scale(Settings.Meter.Fonts?.Rows ?? MeterFonts.Default);
+    double FontGraph => MeterFonts.Scale(Settings.Meter.Fonts?.Graph ?? MeterFonts.Default);
+    double FontBuff => MeterFonts.Scale(Settings.Meter.Fonts?.Buff ?? MeterFonts.Default);
+    double FontPrep => MeterFonts.Scale(Settings.Meter.Fonts?.Prep ?? MeterFonts.Default);
+
+    /// <summary>The entrance, before the first hit (전분 at --:--): no figures, which would be an earlier fight's; the raid ·
+    /// difficulty and the class · 직업각인 to check before the pull (MeterPrep), each cut with "…" to the window's width.</summary>
+    void MeterPrepDraw(MeterScene dc, Rect body, MeterView view, double row)
+    {
+        double f = FontPrep, note = row * 0.38 * f, big = row * 0.6 * f;
+        MeterText(dc, body.TopLeft, view.PanelFound ? "전투 대기 중 · 전분 찾음" : "전투 대기 중 · 전분 못 찾음", note, 0.65);
+        if (view.Prep is not { } prep) return;
+        double y = body.Y + note * 1.6;
+        // A line that would run past the body (a short window, a big 글자 크기) is left out, the class first.
+        if (y + big * 1.2 > body.Bottom) return;
+        MeterTextFit(dc, new(body.X, y), prep.Raid, big, body.Width, prep.Raid.StartsWith(MeterPrep.Reading, StringComparison.Ordinal) || prep.GateGuess ? 0.6 : 1);   // a guessed gate: dimmed
+        y += big * 1.3;
+        // The difficulty on its own row in its capsule colour, as the game's dungeon panel ("[나메]" in purple; user, 2026-12-02).
+        if (prep.DifficultyText is { } level)
+        {
+            double small = big * 0.75;
+            if (y + small * 1.2 > body.Bottom) return;
+            if (small >= MinTimerFont)
+            {
+                var t = Text(level, small);
+                t.SetForegroundBrush(RaidBadgeView.Fill(RaidBadge.Tier(prep.Difficulty)));
+                (t.MaxTextWidth, t.MaxLineCount, t.Trimming) = (body.Width, 1, TextTrimming.CharacterEllipsis);
+                dc.DrawText(t, new(body.X, y));
+                y += small * 1.45;
+            }
+            else y += big * 0.15;
+        }
+        else y += big * 0.15;
+        if (y + big * 0.85 * 1.2 > body.Bottom) return;
+        MeterTextFit(dc, new(body.X, y), prep.Character, big * 0.85, body.Width, prep.Guess ? 0.55 : 0.85);   // a guess or unknown: dimmed
+    }
+
     /// <summary>How the 비교 line drawn this frame was picked; null when none was drawn.</summary>
     MeterCompare.Kind? _ghostShown;
 
-    /// <summary>The timer at the left; the boss and my share at the right, the name shortened with "…" so it ends before the
-    /// timer or the note (<paramref name="noteEnd"/>: 전분 가려짐, 비교) and the figure after it stays whole.</summary>
-    void MeterHeader(MeterScene dc, Rect r, MeterView? v, double? noteEnd)
+    /// <summary>Two rows (user, 2026-12-03): the boss · gate and its difficulty ("[나메]" in its capsule colour, as on the waiting
+    /// screen), the note (전분 가려짐, 비교) at the right; under them the timer, my character and my share (else the boss damage). The
+    /// boss and the character are cut with "…" so the difficulty and the figure stay whole. <paramref name="r"/> is both rows.</summary>
+    void MeterHeader(MeterScene dc, Rect r, MeterView? v, string? note)
     {
+        double row = r.Height / (1 + MeterNameRow), top = r.Y + row * MeterNameRow;
         string timer = v?.Timer is { } t ? $"{t / 60:00}:{t % 60:00}" : "--:--";
         string state = v is null ? "" : v.Running ? "▶" : "■";
         string left = $"{state} {timer}";
-        double y = r.Y + r.Height * 0.2, timerSize = r.Height * 0.5, size = r.Height * 0.45;
+        double y = top + row * 0.2, timerSize = row * 0.5 * FontHeader, size = row * 0.45 * FontHeader;
         MeterText(dc, new(r.X, y), left, timerSize, 1);
-        if (v?.Header(MeterMe, d => AmountText.Damage(d)) is not var (name, after) || size < MinTimerFont) return;
-        double from = Math.Max(r.X + Text(left, timerSize).Width, noteEnd ?? 0) + size * 0.6;
-        var tail = Text(after, size);
-        double room = r.Right - tail.Width - from;
-        dc.PushOpacity(0.8);
-        dc.DrawText(tail, new(r.Right - tail.Width, y));
-        if (room >= Text("…", size).Width)   // no room even for "…": the figure alone
+        if (v is null) return;
+        double small = row * MeterNameRow * 0.66 * FontHeader, y1 = r.Y + row * MeterNameRow * 0.12;
+        if (small >= MinTimerFont) MeterTitle(dc, new Rect(r.X, y1, r.Width, small * 1.3), v, note, small);
+        if (v.Header(MeterMe, d => AmountText.Damage(d)) is not var (_, after) || size < MinTimerFont) return;
+        double afterWidth = Text(after, size).Width;
+        MeterTextRight(dc, new(r.Right, y), after, size, 1);
+        double from = r.X + Text(left, timerSize).Width + size * 0.6, room = r.Right - afterWidth - size * 0.6 - from;
+        if (v.Character is { Length: > 0 } who && room >= Text("…", size).Width) MeterTextFit(dc, new(from, y), who, size, room, 0.75);
+    }
+
+    /// <summary>The header's title row: the boss · gate (dimmed a little), its difficulty in colour, the note at the right.</summary>
+    void MeterTitle(MeterScene dc, Rect r, MeterView v, string? note, double size)
+    {
+        // user, 2026-12-03: the boss, gate and difficulty sit at the right; the note (비교 · 자동, 전분 가려짐) at the left
+        double gap = size * 0.5, left = r.X;
+        if (note is not null)   // never dropped: 전분 가려짐 says the figures are stale; a wide one is cut to half the row
         {
-            var boss = Text(name, size);
-            (boss.MaxTextWidth, boss.MaxLineCount, boss.Trimming) = (room, 1, TextTrimming.CharacterEllipsis);
-            dc.DrawText(boss, new(r.Right - tail.Width - boss.Width, y));
+            double nw = Math.Min(Text(note, size).Width, r.Width / 2 - gap);
+            MeterTextFit(dc, new(r.X, r.Y), note, size, nw, 0.7);
+            left += nw + gap;
         }
+        var level = v.LevelText is { } lt ? Text(lt, size) : null;
+        double levelRoom = level is null ? 0 : level.Width + size * 0.4;
+        double room = r.Right - left - levelRoom;
+        if (room < Text("…", size).Width) (room, level, levelRoom) = (r.Right - left, null, 0);   // too narrow for both: the boss alone
+        var boss = Text(v.Title, size);
+        (boss.MaxTextWidth, boss.MaxLineCount, boss.Trimming) = (Math.Max(1, room), 1, TextTrimming.CharacterEllipsis);
+        double x = r.Right - levelRoom - Math.Min(boss.Width, room);
+        dc.PushOpacity(0.85);
+        dc.DrawText(boss, new(x, r.Y));
         dc.Pop();
+        if (level is null) return;
+        level.SetForegroundBrush(RaidBadgeView.Fill(RaidBadge.Tier(v.BossLevel)));
+        dc.DrawText(level, new(r.Right - level.Width, r.Y));
     }
 
     /// <summary>The 선그래프's colours for the other players, apart from each other and from gold (mine).</summary>
     static readonly Color[] GraphColors =
     [
         Color.FromRgb(0x4C, 0x8D, 0xFF), Color.FromRgb(0x2E, 0xC4, 0xB6), Color.FromRgb(0xE0, 0x5F, 0xD0), Color.FromRgb(0xFF, 0x7A, 0x45),
-        Color.FromRgb(0x7B, 0xD3, 0x4F), Color.FromRgb(0xFF, 0x5A, 0x6E), Color.FromRgb(0xA7, 0x8B, 0xFA),
+        Color.FromRgb(0x7B, 0xD3, 0x4F), Color.FromRgb(0xFF, 0x5A, 0x6E), Color.FromRgb(0xD0, 0xD5, 0xDD),   // not 2파티's purple (A78BFA), which the followed order uses
     ];
 
-    Color MeterColor(MeterRow r)
+    /// <param name="ordered">The meter follows the game's party order (<see cref="MeterView.Order"/>): party colours.</param>
+    Color MeterColor(MeterRow r, bool ordered)
     {
         var m = Settings.Meter;
         if (r.Id == MeterMe) return UiColor.TryParse(m.MyColor) ?? MeterMine;
+        if (ordered) return PartyColor(r.Party);
         return r.Role == MeterRole.서포터 ? UiColor.TryParse(m.SupportColor) ?? MeterSupport : UiColor.TryParse(m.DealerColor) ?? MeterDealer;
     }
+
+    static Color PartyColor(int party) => party == 2 ? MeterParty2 : MeterParty1;
 
     void MeterRowsDraw(MeterScene dc, Rect body, MeterView v, double row)
     {
@@ -176,20 +249,20 @@ public sealed partial class OverlayRenderer
         int slot = 0;
         foreach (var r in v.Rows.Where(r => r.Role == MeterRole.딜러).Take(MeterRows))
         {
-            MeterRowDraw(dc, new Rect(body.X, y, body.Width, row - 2), r, row, slot++);
+            MeterRowDraw(dc, new Rect(body.X, y, body.Width, row - 2), r, row, slot++, v.Order?.SlotOf(r.Id), v.Order is not null);
             y += row;
         }
         if (m.Support && supports.Count > 0)
         {
-            MeterText(dc, new(body.X, y + row * 0.15), "서포터 · 찬조", row * 0.38, 0.6);
+            MeterText(dc, new(body.X, y + row * 0.15), "서포터 · 찬조", row * 0.38 * FontRows, 0.6);
             double each = body.Width * 0.62 / supports.Count;
             for (int i = 0; i < supports.Count; i++)
             {
                 var s = supports[i];
                 var cell = new Rect(body.X + body.Width * 0.38 + i * each, y + row * 0.15, each - 4, row * 0.7);
                 dc.DrawRectangle(Solid(Color.FromArgb(0x60, 0, 0, 0)), null, cell);
-                if (s.Share is { } sh) dc.Add(("서포터", i), sh, v => cell with { Width = cell.Width * Math.Clamp(v, 0, 1) }, Solid(MeterColor(s)));
-                MeterText(dc, new(cell.X + 3, cell.Y), Value(s), row * 0.36, 1);
+                if (s.Share is { } sh) dc.Add(("서포터", i), sh, v => cell with { Width = cell.Width * Math.Clamp(v, 0, 1) }, Solid(MeterColor(s, v.Order is not null)));
+                MeterText(dc, new(cell.X + 3, cell.Y), Value(s), row * 0.36 * FontRows, 1);
             }
             y += row;
         }
@@ -197,26 +270,43 @@ public sealed partial class OverlayRenderer
         {
             var cell = new Rect(body.X, y, body.Width, row - 2);
             dc.Add("기타", o, v => cell with { Width = cell.Width * Math.Clamp(v, 0, 1) }, Solid(UiColor.TryParse(m.OtherColor) ?? MeterOtherColor));
-            MeterText(dc, new(cell.X + 4, cell.Y + row * 0.18), "기타", row * 0.45, 0.85);
-            MeterTextRight(dc, new(cell.Right - 4, cell.Y + row * 0.18), $"{o * 100:0.0}%", row * 0.45, 0.85);
+            MeterText(dc, new(cell.X + 4, cell.Y + row * 0.18), "기타", row * 0.45 * FontRows, 0.85);
+            MeterTextRight(dc, new(cell.Right - 4, cell.Y + row * 0.18), $"{o * 100:0.0}%", row * 0.45 * FontRows, 0.85);
             y += row;
         }
         if (m.Graph) MeterLines(dc, new Rect(body.X, y + 2, body.Width, Math.Max(0, body.Bottom - y - 2)), v);
     }
 
     /// <param name="slot">The row's place from the top: its bar's key (an id can repeat; a rank change eases the slot's bar).</param>
-    void MeterRowDraw(MeterScene dc, Rect cell, MeterRow r, double row, int slot)
+    /// <param name="gameSlot">The game's slot number when the order is followed and it was read; drawn small at the left.</param>
+    void MeterRowDraw(MeterScene dc, Rect cell, MeterRow r, double row, int slot, int? gameSlot, bool ordered)
     {
-        var c = MeterColor(r);
+        var c = MeterColor(r, ordered);
         dc.DrawRectangle(Solid(Color.FromArgb(0x50, 0, 0, 0)), null, cell);
         if (r.Share is { } s) dc.Add(("행", slot), s, v => cell with { Width = cell.Width * Math.Clamp(v, 0, 1) }, Solid(Color.FromArgb(0xB0, c.R, c.G, c.B)));
-        string party = r.Party == 2 && Settings.Meter.Scope == MeterScope.파티별 ? "2 · " : "";
-        MeterText(dc, new(cell.X + 4, cell.Y + row * 0.16), party, row * 0.46, 1);   // no names (user, 2026-11-13): colour and class tell rows apart
-        if (Emblems.Class(r.ClassId)?.Name is { } cls) MeterText(dc, new(cell.X + cell.Width * 0.36, cell.Y + row * 0.24), cls, row * 0.34, 0.6);
+        // No names (user, 2026-11-13): colour and class tell rows apart.
+        if (ordered) MeterRowWho(dc, cell, r, row, gameSlot);
+        else
+        {
+            string party = r.Party == 2 && Settings.Meter.Scope == MeterScope.파티별 ? "2 · " : "";
+            MeterText(dc, new(cell.X + 4, cell.Y + row * 0.16), party, row * 0.46 * FontRows, 1);
+            if (Emblems.Class(r.ClassId)?.Name is { } cls) MeterText(dc, new(cell.X + cell.Width * 0.36, cell.Y + row * 0.24), cls, row * 0.34 * FontRows, 0.6);
+        }
         string arrow = r.Trend > 0 ? "▲ " : r.Trend < 0 ? "▼ " : "";
-        MeterTextRight(dc, new(cell.Right - 4, cell.Y + row * 0.1), arrow + Value(r), row * 0.55, 1);
+        MeterTextRight(dc, new(cell.Right - 4, cell.Y + row * 0.1), arrow + Value(r), row * 0.55 * FontRows, 1);
         if (r.Damage >= MeterMath.DashUnder)
-            MeterTextRight(dc, new(cell.Right - cell.Width * 0.3, cell.Y + row * 0.24), $"{AmountText.Dps(r.Dps)}/초", row * 0.32, 0.65);
+            MeterTextRight(dc, new(cell.Right - cell.Width * 0.3, cell.Y + row * 0.24), $"{AmountText.Dps(r.Dps)}/초", row * 0.32 * FontRows, 0.65);
+    }
+
+    /// <summary>The followed order's left side: the game slot, then the class icon (the class name where it has no emblem).</summary>
+    void MeterRowWho(MeterScene dc, Rect cell, MeterRow r, double row, int? gameSlot)
+    {
+        double x = cell.X + 4;
+        if (gameSlot is { } n) MeterText(dc, new(x, cell.Y + row * 0.2), n.ToString(System.Globalization.CultureInfo.InvariantCulture), row * 0.36 * FontRows, 0.6);
+        x += row * 0.3;
+        double icon = cell.Height * 0.8;
+        if (Emblems.For(r.ClassId) is { } emblem) dc.DrawImage(emblem, new Rect(x, cell.Y + (cell.Height - icon) / 2, icon, icon));
+        else if (Emblems.Class(r.ClassId)?.Name is { } cls) MeterText(dc, new(x, cell.Y + row * 0.24), cls, row * 0.34 * FontRows, 0.6);
     }
 
     /// <summary>The row's number as 수치 says: % with one decimal, or 피해량 / DPS in 억; "–" under the dash rule.</summary>
@@ -240,9 +330,25 @@ public sealed partial class OverlayRenderer
             {
                 double h = (body.Height - label) * Math.Clamp(v, 0, 1);
                 return new Rect(body.X + at * each + 2, body.Bottom - label - h, Math.Max(0, each - 4), h);
-            }, Solid(MeterColor(r)));
-            MeterText(dc, new(body.X + i * each + 2, body.Bottom - label * 0.5), Value(r), label * 0.38, 0.8);
+            }, Solid(MeterColor(r, v.Order is not null)));
+            MeterText(dc, new(body.X + i * each + 2, body.Bottom - label * 0.5), Value(r), label * 0.38 * FontRows, 0.8);
+            if (v.Order is not null) MeterColumnMark(dc, body, each, label, i, r, v.Order?.SlotOf(r.Id));
         }
+    }
+
+    /// <summary>Over a bar of the followed order: its game slot, or the green + the game's party window gives a support
+    /// (user, 2026-11-22: a support takes its party's colour and shows the +).</summary>
+    void MeterColumnMark(MeterScene dc, Rect body, double each, double label, int at, MeterRow r, int? gameSlot)
+    {
+        string mark = r.Role == MeterRole.서포터 ? "+" : gameSlot?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        if (mark.Length == 0) return;
+        double size = label * 0.5 * FontRows, top = body.Bottom - label - (body.Height - label) * Math.Clamp(r.Share ?? 0, 0, 1);
+        var text = Text(mark, size);
+        double x = body.X + at * each + (each - text.Width) / 2, y = Math.Max(body.Y, top - size * 1.3);
+        if (r.Role == MeterRole.서포터) text.SetForegroundBrush(Solid(MeterSupport));
+        dc.PushOpacity(r.Role == MeterRole.서포터 ? 1 : 0.7);
+        dc.DrawText(text, new(x, y));
+        dc.Pop();
     }
 
     void MeterStrip(MeterScene dc, Rect body, MeterView v)
@@ -251,8 +357,8 @@ public sealed partial class OverlayRenderer
         foreach (var r in v.Rows.Where(r => r.Role == MeterRole.딜러 && r.Share is not null))
         {
             double w = body.Width * Math.Clamp(r.Share!.Value, 0, 1);
-            dc.DrawRectangle(Solid(MeterColor(r)), new Pen(Solid(Colors.Black), 1), new Rect(x, body.Y, w, h));
-            if (w > h * 2) MeterText(dc, new(x + 3, body.Y + h * 0.2), Value(r), h * 0.4, 1);
+            dc.DrawRectangle(Solid(MeterColor(r, v.Order is not null)), new Pen(Solid(Colors.Black), 1), new Rect(x, body.Y, w, h));
+            if (w > h * 2) MeterText(dc, new(x + 3, body.Y + h * 0.2), Value(r), h * 0.4 * FontRows, 1);
             x += w;
         }
         if (v.Other is { } o)
@@ -267,11 +373,11 @@ public sealed partial class OverlayRenderer
         double a = Sum(1), b = Sum(2), total = a + b, h = body.Height * 0.45;
         if (total <= 0) return;
         double split = body.Width * a / total;
-        dc.DrawRectangle(Solid(MeterDealer), null, new Rect(body.X, body.Y, split, h));
-        dc.DrawRectangle(Solid(MeterSupport), null, new Rect(body.X + split, body.Y, body.Width - split, h));
+        dc.DrawRectangle(Solid(v.Order is not null ? MeterParty1 : MeterDealer), null, new Rect(body.X, body.Y, split, h));
+        dc.DrawRectangle(Solid(v.Order is not null ? MeterParty2 : MeterSupport), null, new Rect(body.X + split, body.Y, body.Width - split, h));
         string Fmt(double x) => Settings.Meter.CompareAsShare ? $"{x * 100:0.0}%" : AmountText.Damage(x);
-        MeterText(dc, new(body.X + 4, body.Y + h * 0.2), $"1파티 {Fmt(a)}", h * 0.42, 1);
-        MeterTextRight(dc, new(body.Right - 4, body.Y + h * 0.2), $"{Fmt(b)} 2파티", h * 0.42, 1);
+        MeterText(dc, new(body.X + 4, body.Y + h * 0.2), $"1파티 {Fmt(a)}", h * 0.42 * FontRows, 1);
+        MeterTextRight(dc, new(body.Right - 4, body.Y + h * 0.2), $"{Fmt(b)} 2파티", h * 0.42 * FontRows, 1);
     }
 
     /// <summary>Each dealer's DPS over this 전분 record (그래프 범위: or its last minute), one line each, and always mine (alone, or as a support). The scale is a
@@ -283,17 +389,17 @@ public sealed partial class OverlayRenderer
         dc.DrawRectangle(Solid(Color.FromArgb(0x40, 0, 0, 0)), null, area);
         var lines = v.Lines(MeterMe, MeterRows).Select(r => (Row: r, Points: v.History.Series(r.Id))).ToList();
         var latest = lines.Where(s => s.Points.Count > 0).Select(s => s.Points[^1].At).DefaultIfEmpty().Max();
-        var series = lines.Select(s => (s.Row, Points: MeterHistory.Shown(s.Points, Settings.Meter.Range, latest))).Where(s => s.Points.Count > 1).ToList();
-        if (series.Count == 0) { MeterText(dc, new(area.X + 4, area.Y + 4), "DPS 그래프: 전투가 시작되면 그립니다", Math.Min(area.Height * 0.3, 14), 0.6); return; }
+        var series = lines.Select(s => (s.Row, Points: MeterHistory.Shown(s.Points, Settings.Meter.GraphSpan, latest))).Where(s => s.Points.Count > 1).ToList();
+        if (series.Count == 0) { MeterText(dc, new(area.X + 4, area.Y + 4), "DPS 그래프: 전투가 시작되면 그립니다", Math.Min(area.Height * 0.3, 14) * FontGraph, 0.6); return; }
         var t0 = series.Min(s => s.Points[0].At);
         var tEnd = series.Max(s => s.Points[^1].At);
         double span = Math.Max(1, (tEnd - t0).TotalSeconds);
-        double font = Math.Min(area.Height / (series.Count * 1.3 + 0.5), 12);   // the names fit the graph's height
+        double font = Math.Min(area.Height / (series.Count * 1.3 + 0.5), 12) * FontGraph;   // the names fit the graph's height
         // 비교 (lostark-api.plan.md phase 6): the saved fight's my-DPS on the seconds shown, the scale fitting it too.
         var ghost = v.Ghost?.Points.Where(p => p.At >= t0 && p.At <= tEnd).ToList() ?? [];
         // 최근 1분 (user, 2026-11-11): the scale sits around my own line's lowest and highest, so its swing shows instead of
         // lying flat on a scale from 0; the other lines are cut at the plot's edge.
-        var around = Settings.Meter.Range == MeterRange.최근1분 ? series.FirstOrDefault(s => s.Row.Id == MeterMe).Points : null;
+        var around = Settings.Meter.GraphSpan is not null ? series.FirstOrDefault(s => s.Row.Id == MeterMe).Points : null;
         bool zoomed = around is { Count: > 1 };
         double step, bottom = 0, top;
         if (zoomed) (step, bottom, top) = GridScale.Around(around!.Min(p => (double)p.Dps), around!.Max(p => (double)p.Dps));
@@ -337,7 +443,7 @@ public sealed partial class OverlayRenderer
                     foreach (var p in ghost.Skip(1)) g.LineTo(Held(p.At, p.Dps), true, false);
                 }
                 var mine = series.FirstOrDefault(s => s.Row.Id == MeterMe).Row;
-                var color = mine is null ? Colors.White : MeterColor(mine);
+                var color = mine is null ? Colors.White : MeterColor(mine, v.Order is not null);
                 dc.DrawGeometry(null, new Pen(Solid(Color.FromArgb(0xB0, color.R, color.G, color.B)), 1.2) { DashStyle = DashStyles.Dash }, geo);
                 _ghostShown = compare.How;   // its label goes in the header (DrawMeter): the plot's corners hold the scale and the names
             }
@@ -347,7 +453,7 @@ public sealed partial class OverlayRenderer
         // (not only the lines drawn), so it stays put while ranks change or a line comes and goes. Mine keeps my colour. Only
         // the graph: the rows keep the role colours.
         var others = v.Rows.Select(r => r.Id).Concat(series.Select(s => s.Row.Id)).Where(id => id != MeterMe).Distinct().Order().ToList();
-        Color LineColor(MeterRow r) => r.Id == MeterMe ? MeterColor(r) : GraphColors[others.IndexOf(r.Id) % GraphColors.Length];
+        Color LineColor(MeterRow r) => r.Id == MeterMe ? MeterColor(r, v.Order is not null) : GraphColors[others.IndexOf(r.Id) % GraphColors.Length];
         foreach (var (r, points) in series)
         {
             var geo = new StreamGeometry();
@@ -404,7 +510,7 @@ public sealed partial class OverlayRenderer
     /// figure and bar capped at the fight's cap (BuffLock.CapFor).</summary>
     void MeterBuffBars(MeterScene dc, Rect r, MeterView? v)
     {
-        double each = r.Height / BuffBarCount, font = each * 0.75, label = r.Width * 0.3;
+        double each = r.Height / BuffBarCount, font = each * 0.75 * FontBuff, label = r.Width * 0.3;
         double? cap = v?.BuffCap;
         if (v?.BuffSplit is { } split) { MeterBuffSplit(dc, r, v, split, each, font, label); return; }
         // A 4-man raid: the party's share (boss HP lost under the buff) in brackets after mine; a support sees the party's alone.
@@ -446,7 +552,7 @@ public sealed partial class OverlayRenderer
             foreach (var (id, who, share) in split[i])
             {
                 double w = bar.Width * share;
-                var c = v.Rows.FirstOrDefault(row => row.Id == id) is { } row ? MeterColor(row) : MeterDealer;
+                var c = v.Rows.FirstOrDefault(row => row.Id == id) is { } row ? MeterColor(row, v.Order is not null) : MeterDealer;
                 dc.DrawRectangle(Solid(c), new Pen(Solid(Color.FromArgb(0xC0, 0, 0, 0)), 1), new Rect(x, bar.Y, w, bar.Height));
                 string text = $"{who} {share * 100:0}%";
                 if (w > font * text.Length * 0.6) MeterText(dc, new(x + 2, y + each * 0.05), text, font * 0.9, 1);
@@ -461,6 +567,17 @@ public sealed partial class OverlayRenderer
         if (size < MinTimerFont) return;
         dc.PushOpacity(opacity);
         dc.DrawText(Text(s, size), at);
+        dc.Pop();
+    }
+
+    /// <summary>Text cut with "…" to <paramref name="width"/>.</summary>
+    void MeterTextFit(MeterScene dc, Point at, string s, double size, double width, double opacity)
+    {
+        if (size < MinTimerFont || width <= 0) return;
+        var t = Text(s, size);
+        (t.MaxTextWidth, t.MaxLineCount, t.Trimming) = (width, 1, TextTrimming.CharacterEllipsis);
+        dc.PushOpacity(opacity);
+        dc.DrawText(t, at);
         dc.Pop();
     }
 

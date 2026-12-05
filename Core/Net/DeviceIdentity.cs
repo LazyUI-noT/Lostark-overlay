@@ -36,7 +36,7 @@ public sealed class DeviceIdentity : IDisposable
             key.ImportPkcs8PrivateKey(pkcs8, out _);
             if (key.ExportParameters(false).Curve.Oid?.Value == P256) return new DeviceIdentity(key);
         }
-        catch (CryptographicException) { }
+        catch (CryptographicException) { }   // not a PKCS#8 key: null, as the summary says
         key.Dispose();
         return null;
     }

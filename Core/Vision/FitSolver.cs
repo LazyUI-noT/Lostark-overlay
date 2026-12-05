@@ -14,11 +14,16 @@ public static partial class FitSolver
     private const int WideRadius = 40;     // 직접 입력's second search, in pixels at 1080p (ManualFitTests: a bar 30 px off is found)
 
     // The HP bar's top row over its left end (filled until HP is low, and clear of the HP numbers), at reference scale (HUD 110, 1080 high):
-    // the same for every class, 1.21 × HUD px above the bottom (80percent–110percent.png: rows 983, 971, 953, 947).
-    private static readonly PixelRect RefHpBar = new(590, 947, 60, 1);
+    // the same for every class, 1.21 × HUD px above the bottom (80percent–110percent.png: rows 983, 971, 953, 947). x 598–624: the
+    // numbers are centred, and a shield's "(+N)" brings them left to x 623 ("487206/504946(+102816)", v6, where x 590–650 lost the
+    // edge on every shielded second: band_v6_shield). It starts 8 px in from the bar's end (589.8): the size is searched with the
+    // row, and a blurred edge read a row high (HUD ~2 % over) put a row starting at the end off the bar (v6 at 1600×900: 45 of 45
+    // seconds with 598–624, 37 with 590–620, 14 with 590–650; no read outside HUD 99–103 with this one). A measured limit (review):
+    // a longer line (a 7-digit shield, or 10-digit HP and a shield) reaches the window again and loses the edge on those seconds.
+    private static readonly PixelRect RefHpBar = new(598, 947, 26, 1);
     private const double MinHpEdge = 1.2;  // of 2: the red share of the edge row and the one below, less the two above
     private const double EdgeTie = 0.15;   // rows scoring this close to the best are the same blurred edge
-    private const int MinHpWidth = 8;      // pixels of the row the capture must hold
+    private const int MinHpWidth = 5;      // pixels of the row the capture must hold (the 26 px window is 8 px at a 360p picture)
 
     /// <summary>The area to capture for <see cref="Solve"/>: the bottom 40% of the game area, which contains the
     /// HP bar and the 각성기 frame at every HUD size.</summary>
@@ -34,12 +39,22 @@ public static partial class FitSolver
     /// the size it gives.</summary>
     /// <param name="video">테스트 모드 on a stream or video: compression blurs the frame's thin ring below <see cref="MinScore"/>
     /// (0.23–0.35 on a Discord stream where the bar sat within 3 px of the HP-bar spot), so the HP bar alone gives the size.</param>
-    public static Fit? Solve(Image bottomBand, PixelRect bandRect, Viewport vp, bool video = false)
+    public static Fit? Solve(Image bottomBand, PixelRect bandRect, Viewport vp, bool video = false) =>
+        Solve(bottomBand, bandRect, vp, video, out _);
+
+    /// <summary><see cref="Solve(Image, PixelRect, Viewport, bool)"/>; <paramref name="framed"/>: the 각성기 frame was found at the
+    /// size read. Only then does the fit say where the picture's edges are: the HP bar's edge gives about the same size in any
+    /// crop of the same height (테스트 모드 locks a guessed picture on it only when the frame matched).</summary>
+    public static Fit? Solve(Image bottomBand, PixelRect bandRect, Viewport vp, bool video, out bool framed)
     {
+        framed = false;
         if (HudFromHpBar(bottomBand, bandRect, vp) is not { } size) return null;
         var m = Match(bottomBand, bandRect, vp, size, NearRadius(vp));
-        if (m.Score < MinScore) return video ? new Fit(size) : null;   // a red edge with no skill bar under it: not the HUD
-        if (m.Score < Good) return new Fit(size);   // a charged or covered frame places nothing
+        framed = m.Score >= MinScore;
+        if (!framed) return video ? new Fit(size) : null;   // a red edge with no skill bar under it: not the HUD
+        // A charged or covered frame places nothing; nor does a match that puts the HP bar's top edge (which set the size, and so the
+        // bar's height) elsewhere: 4k_down's charged frame scaled down matched 0.63–0.74 two to four px off it (band_down, band_down900).
+        if (m.Score < Good || !HpEdgeAt(bottomBand, bandRect, vp, size, m.Dx, m.Dy)) return new Fit(size);
         double k = Geometry.Scale(vp, new Fit(size));
         return new Fit(size, m.Dx / k, m.Dy / k);
     }

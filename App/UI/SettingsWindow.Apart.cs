@@ -21,7 +21,6 @@ public partial class SettingsWindow
     void FillApart()
     {
         var p = Refill(_secApart, "창 구성");
-        p.Children.Add(SwitchBadge());
         p.Children.Add(ApartRow());
         var o = Target.Overlay;   // 편집 중's 스킬칸 look (BoxLooks), one per profile
         p.Children.Add(Check("빈 칸 줄이기", o.CloseGaps, v => o.CloseGaps = v, Changed, CloseGapsHelp));
@@ -33,9 +32,6 @@ public partial class SettingsWindow
     UIElement ApartRow() => Defaulted(HelpRow("합쳐서 / 따로", ApartHelp,
             EnumCombo([(Split.합쳐서, "합쳐서"), (Split.따로, "따로")], _s.Apart ? Split.따로 : Split.합쳐서, v => { _s.Apart = v == Split.따로; Dispatcher.BeginInvoke(RefillApart); })),
         s => s.Apart, (s, v) => s.Apart = v);
-
-    /// <summary>The chip for the switch (one per profile, like all of 버프 막대) on the 스킬창 page; hidden in the inspector, whose tab chip covers it.</summary>
-    UIElement SwitchBadge() => new Border { Child = ProfileBadgeChip(profileOnly: true), Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Tight), Tag = CardBadgeTag };
 
     /// <summary>A change of the switch: every panel that shows it (and what depends on it) is built again.</summary>
     void RefillApart()

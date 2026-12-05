@@ -12,9 +12,9 @@ using Shapes = System.Windows.Shapes;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>새 캡처 (preview-images.plan.md §4): the button beside the image chips shows how many instant captures wait and glows
-/// while any is unseen; its popup puts the new shots next to the 5 slots, compares a pick of each large (the shot shows the
-/// slot's number, the slot a red dashed outline) and 바꾸기 puts the shot in the slot, 모두 버리기 empties the list.</summary>
+/// <summary>새 캡처 (preview-images.plan.md §4): the button in the image row shows how many instant captures wait and glows
+/// while any is unseen; its popup compares a picked shot large with this profile's picture (base-image.plan.md: one picture
+/// per profile), 이 프로필에 넣기 makes it the profile's, 모두 버리기 empties the list.</summary>
 public partial class SettingsWindow
 {
     const int NewThumbWidth = 120, CompareWidth = 360;
@@ -64,32 +64,28 @@ public partial class SettingsWindow
         var popup = new Popup { PlacementTarget = _newShotsButton, Placement = PlacementMode.Top, StaysOpen = false, AllowsTransparency = true, VerticalOffset = -Tokens.Space.Gap };
         var accent = TryFindResource("AccentFillColorDefaultBrush") as Brush ?? Brushes.DodgerBlue;
         var stroke = TryFindResource(StrokeBrushKey) as Brush ?? Brushes.Gray;
-        var pick = new ReplacePick();
+        int profile = _s.ActiveProfile;
+        int? picked = null;
 
         var shotCells = new Border[shots.Count];
-        var slotCells = new Border[OverlayProfileCount];
-        var slotDash = new Shapes.Rectangle[OverlayProfileCount];
         var shotLarge = new System.Windows.Controls.Image { Width = CompareWidth, Height = CompareWidth * 9 / 16, Stretch = Stretch.Uniform };
-        var slotLarge = new System.Windows.Controls.Image { Width = CompareWidth, Height = CompareWidth * 9 / 16, Stretch = Stretch.Uniform };
-        var number = new TextBlock { FontSize = 72, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 8, Color = Colors.Black } };
+        var mineLarge = new System.Windows.Controls.Image { Width = CompareWidth, Height = CompareWidth * 9 / 16, Stretch = Stretch.Uniform };
         var shotNote = UiBuild.Muted(new TextBlock { Text = "새 캡처를 고르세요.", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        var slotNote = UiBuild.Muted(new TextBlock { Text = "바꿀 이미지를 고르세요.", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        var slotLargeDash = new Shapes.Rectangle { Stroke = Brushes.Red, StrokeThickness = 3, StrokeDashArray = [4, 3], Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-        var replace = new Button { Content = "바꾸기", IsEnabled = false, Margin = new(0, 0, Tokens.Space.Gap, 0) };
+        var mineNote = UiBuild.Muted(new TextBlock { Text = "기본 화면", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        if (ProfilePictures.ShownPath(ScreenShots.Dir, _s, profile) is { } mine)
+        {
+            mineLarge.Source = Thumbnail(mine, CompareWidth * 2);
+            mineNote.Visibility = Visibility.Collapsed;
+        }
+        var replace = new Button { Content = "이 프로필에 넣기", IsEnabled = false, Margin = new(0, 0, Tokens.Space.Gap, 0) };
         Themes.Primary(replace);
-        var discard = new Button { Content = "모두 버리기", ToolTip = "새 캡처를 모두 지웁니다. 이미지 1–5는 그대로입니다." };
+        var discard = new Button { Content = "모두 버리기", ToolTip = "새 캡처를 모두 지웁니다. 프로필 이미지는 그대로입니다." };
 
         void Outline(Border cell, bool on) { cell.BorderBrush = on ? accent : stroke; cell.BorderThickness = new(on ? 3 : 1); }
         void Refresh()
         {
-            for (int i = 0; i < shotCells.Length; i++) Outline(shotCells[i], i == pick.Shot);
-            for (int i = 0; i < slotCells.Length; i++) Outline(slotCells[i], i == pick.Slot);
-            for (int i = 0; i < slotDash.Length; i++) slotDash[i].Visibility = i == pick.DashedSlot ? Visibility.Visible : Visibility.Collapsed;
-            slotLargeDash.Visibility = pick.DashedSlot is null ? Visibility.Collapsed : Visibility.Visible;
-            number.Text = pick.NumberOnShot?.ToString() ?? "";
-            number.Visibility = pick.NumberOnShot is null ? Visibility.Collapsed : Visibility.Visible;
-            replace.IsEnabled = pick.Ready;
-            replace.Content = pick.Ready ? $"이미지 {pick.Slot + 1} 바꾸기" : "바꾸기";
+            for (int i = 0; i < shotCells.Length; i++) Outline(shotCells[i], i == picked);
+            replace.IsEnabled = picked is not null;
         }
 
         var grid = new WrapPanel { MaxWidth = 5 * (NewThumbWidth + 2 * Tokens.Space.Gap + 4) };
@@ -101,7 +97,7 @@ public partial class SettingsWindow
             System.Windows.Automation.AutomationProperties.SetName(button, $"새 캡처 {i + 1}");
             button.Click += (_, _) =>
             {
-                pick = pick with { Shot = index };
+                picked = index;
                 shotLarge.Source = Thumbnail(list.PathOf(shots[index]), CompareWidth * 2);
                 shotNote.Visibility = Visibility.Collapsed;
                 Refresh();
@@ -109,34 +105,10 @@ public partial class SettingsWindow
             grid.Children.Add(shotCells[i] = new Border { Child = button, CornerRadius = new(Tokens.Radius.Card), Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Gap) });
         }
 
-        var slots = new StackPanel { Orientation = Orientation.Horizontal };
-        for (int i = 0; i < slotCells.Length; i++)
-        {
-            int slot = i;
-            var path = ScreenShots.PathOf(ScreenShots.Dir, slot);
-            bool filled = File.Exists(path);
-            var image = new System.Windows.Controls.Image { Width = NewThumbWidth, Height = NewThumbWidth * 9 / 16, Stretch = Stretch.Uniform, Source = Thumbnail(path, NewThumbWidth * 2) };
-            var label = new TextBlock { Text = $"이미지 {slot + 1}" + (filled ? "" : " · 비어 있음"), HorizontalAlignment = HorizontalAlignment.Center };
-            slotDash[i] = new Shapes.Rectangle { Stroke = Brushes.Red, StrokeThickness = 2, StrokeDashArray = [4, 3], Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var content = new Grid { Children = { new StackPanel { Children = { image, label } }, slotDash[i] } };
-            var button = new Button { Content = content, Padding = new(Tokens.Space.Hair), Background = Brushes.Transparent, BorderThickness = new(0) };
-            System.Windows.Automation.AutomationProperties.SetName(button, $"이미지 {slot + 1}" + (filled ? "" : ", 비어 있음"));
-            button.Click += (_, _) =>
-            {
-                pick = pick with { Slot = slot };
-                slotLarge.Source = Thumbnail(path, CompareWidth * 2);
-                slotNote.Text = $"이미지 {slot + 1}: 비어 있습니다.";
-                slotNote.Visibility = filled ? Visibility.Collapsed : Visibility.Visible;
-                Refresh();
-            };
-            slotCells[i] = new Border { Child = button, CornerRadius = new(Tokens.Radius.Card), Margin = new(0, 0, Tokens.Space.Gap, 0) };
-            slots.Children.Add(slotCells[i]);
-        }
-
         replace.Click += (_, _) =>
         {
             popup.IsOpen = false;
-            if (pick is { Shot: { } s, Slot: { } t }) ReplaceWithShot(shots[s], t);
+            if (picked is { } s && profile == _s.ActiveProfile) ReplaceWithShot(shots[s], profile);
         };
         discard.Click += (_, _) =>
         {
@@ -149,8 +121,8 @@ public partial class SettingsWindow
             Orientation = Orientation.Horizontal, Margin = new(0, Tokens.Space.Gap, 0, 0),
             Children =
             {
-                new Grid { Margin = new(0, 0, Tokens.Space.Card, 0), Children = { shotNote, shotLarge, number } },
-                new Grid { Children = { slotNote, slotLarge, slotLargeDash } },
+                new StackPanel { Margin = new(0, 0, Tokens.Space.Card, 0), Children = { new Grid { Children = { shotNote, shotLarge } }, UiBuild.Muted(new TextBlock { Text = "새 캡처", HorizontalAlignment = HorizontalAlignment.Center }) } },
+                new StackPanel { Children = { new Grid { Children = { mineNote, mineLarge } }, UiBuild.Muted(new TextBlock { Text = $"지금 프로필 {profile + 1} 이미지", HorizontalAlignment = HorizontalAlignment.Center }) } },
             },
         };
         var body = new StackPanel
@@ -159,8 +131,6 @@ public partial class SettingsWindow
             {
                 new TextBlock { Text = "새 캡처", FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, Tokens.Space.Gap) },
                 new ScrollViewer { MaxHeight = 2 * (NewThumbWidth * 9 / 16 + 2 * Tokens.Space.Gap) + 8, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = grid },
-                new TextBlock { Text = "바꿀 이미지", FontWeight = FontWeights.SemiBold, Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Gap) },
-                slots,
                 compare,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, Tokens.Space.Gap, 0, 0), Children = { replace, discard } },
             },
@@ -170,21 +140,36 @@ public partial class SettingsWindow
         popup.IsOpen = true;
     }
 
-    /// <summary>바꾸기: the shot becomes image <paramref name="slot"/> with its area; every profile on that slot shows it, so
-    /// they are named first. A file is no undo step.</summary>
-    void ReplaceWithShot(NewShot shot, int slot)
+    /// <summary>이 프로필에 넣기: the shot becomes profile <paramref name="profile"/>'s picture with its area. A file is no undo step.</summary>
+    void ReplaceWithShot(NewShot shot, int profile)
     {
         if (_newShotList is not { } list) return;
-        var users = File.Exists(ScreenShots.PathOf(ScreenShots.Dir, slot)) ? _s.ProfilesOnSlot(slot).Select(p => p + 1).ToArray() : [];
-        if (users.Length > 0 && MessageBox.Show(this, $"이미지 {slot + 1}을 쓰는 프로필: {string.Join(", ", users)}. 바꿀까요?", "이미지 바꾸기", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        if (!list.PutInSlot(shot, slot, ScreenShots.Dir, _s))
+        if (!list.PutInProfile(shot, profile, ScreenShots.Dir, _s))
         {
             _canvasNote.Text = "새 캡처를 넣지 못했습니다. 파일이 없거나 저장할 수 없습니다.";
             return;
         }
-        ResetBaseline();
-        SettingsChanged?.Invoke();
-        ShowCanvasShot();
-        PreviewChanged();
+        PictureChanged();
+    }
+
+    const int OverlayProfileCount = Core.Domain.OverlayProfile.Count;
+
+    /// <summary>A small copy of a picture file for the popup; null when missing or unreadable.</summary>
+    static BitmapSource? Thumbnail(string path, int decodeWidth = CompareWidth * 2)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            (image.UriSource, image.CacheOption, image.CreateOptions, image.DecodePixelWidth) = (new Uri(path), BitmapCacheOption.OnLoad, BitmapCreateOptions.IgnoreImageCache, decodeWidth);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
     }
 }

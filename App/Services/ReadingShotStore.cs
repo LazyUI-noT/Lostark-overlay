@@ -18,7 +18,8 @@ public sealed class ReadingShotStore(string dir)
     public IReadOnlyList<ReadingShot> List(Viewport vp)
     {
         var folder = ReadingShots.FolderOf(dir, vp);
-        return Directory.Exists(folder) ? ReadingShots.List(Names(folder)) : [];
+        if (!Directory.Exists(folder)) return [];
+        return [.. ReadingShots.List(Names(folder)).Select(s => s.Kind == ReadingShotKind.Select ? s with { At = File.GetLastWriteTime(Path.Combine(folder, s.File)) } : s)];
     }
 
     public string PathOf(Viewport vp, ReadingShot shot) => Path.Combine(ReadingShots.FolderOf(dir, vp), shot.File);
@@ -31,10 +32,11 @@ public sealed class ReadingShotStore(string dir)
         return failed;
     }
 
-    /// <summary>A raid picture taken at <paramref name="at"/>; the oldest past <see cref="ReadingShots.RaidKept"/> goes.</summary>
-    public string? SaveRaid(Viewport vp, Image game, DateTime at)
+    /// <summary>A raid picture taken at <paramref name="at"/> (<paramref name="auto"/>: saved by itself on a !); the oldest past
+    /// <see cref="ReadingShots.RaidKept"/> goes.</summary>
+    public string? SaveRaid(Viewport vp, Image game, DateTime at, bool auto = false)
     {
-        var failed = Save(vp, ReadingShots.RaidName(at), game);
+        var failed = Save(vp, ReadingShots.RaidName(at, auto), game);
         if (failed is null)
         {
             var folder = ReadingShots.FolderOf(dir, vp);
@@ -68,11 +70,9 @@ public sealed class ReadingShotStore(string dir)
         try
         {
             Directory.CreateDirectory(folder);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(game.Width, game.Height, 96, 96, PixelFormats.Bgra32, null, game.Bgra, game.Stride)));
             try
             {
-                using (var stream = File.Create(temp)) encoder.Save(stream);
+                File.WriteAllBytes(temp, Platform.Png.Encode(game));
                 File.Move(temp, path, overwrite: true);
             }
             finally { File.Delete(temp); }   // gone after the move; a half-written one after a failure

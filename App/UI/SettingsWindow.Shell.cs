@@ -16,8 +16,8 @@ namespace GaugeOverlay.App.UI;
 /// buttons over one section's form. The Fill methods fill the sections' panels.</summary>
 public partial class SettingsWindow
 {
-    internal const string AreaOverlay = "내 오버레이", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
-    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaApi = "로아 API", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
+    internal const string AreaApi = "로아 API", AreaOverlay = "내 오버레이", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
+    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
     /// <summary>A form's width at most: rows don't stretch across a wide window (user, 2026-11-05: long blocks sideways).</summary>
     const double FormMaxWidth = Tokens.Row.ContentWidth;
     internal const string SecFit = AreaFit;   // was 스킬창 맞추기; 표시할 화면's rows are here too (reading-place.plan.md A)
@@ -25,7 +25,7 @@ public partial class SettingsWindow
     const string FluentDarkCard = "#2B2B2B", FluentLightCard = "#FBFBFB";   // and their cards
     readonly List<(TextBlock Heading, string Color)> _railHeadings = [];
     readonly Dictionary<string, string> _areaHelp = [];
-    const string SecMembers = "파티원 모양";
+    const string SecMembers = "파티원 모양", SecGaugeBar = "막대";
     const string CardBrushKey = Themes.CardBrushKey, StrokeBrushKey = Themes.StrokeBrushKey;
 
     sealed class Area(string name, string lead, params (string Name, StackPanel Panel)[] sections)
@@ -34,12 +34,14 @@ public partial class SettingsWindow
         public string Lead { get; } = lead;
         public (string Name, StackPanel Panel)[] Sections { get; } = sections;
         public string Shown { get; set; } = sections.Length > 0 ? sections[0].Name : "";
+        /// <summary>The folding page with every section folded (its open header clicked); a section opened or picked clears it.</summary>
+        public bool AllFolded { get; set; }
     }
 
     // One panel per section, refilled by the Fill methods.
     // Each a CardStack: its rows in Windows 11 setting cards, headings between them.
     readonly CardStack _secCharacter = new(), _secFit = new();
-    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secPlace = new(), _secCopy = new();
+    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secSupportHp = new(), _secPlace = new(), _secCopy = new();
     readonly CardStack _secConnect = new(), _secMembers = new(), _secOrder = new(), _secSend = new();
     readonly CardStack _secKeys = new(), _secHotkeys = new(), _secApp = new(), _secApi = new(), _secWarnings = new(), _secPerformance = new();
     readonly StackPanel _context = new() { Orientation = Orientation.Horizontal };   // 편집 중 (top bar): the class the class sections edit
@@ -123,14 +125,15 @@ public partial class SettingsWindow
             new(AreaOverlay, ""),
             new(AreaCharacter, "지금 플레이하는 캐릭터와 코어 빌드입니다.", (AreaCharacter, _secCharacter)),
             new(AreaSkills, "스킬 칸을 켜고 끄고, 스킬마다 보이기와 색을 정합니다. 칸 모양은 모든 칸의 쿨 표시입니다.", ("창 구성", _secApart), ("내 스킬", _secSkillList), ("칸 모양", _secSkillLook)),   // 창 구성 first (user, 2026-11-13)
-            new(AreaGauge, "아덴 게이지를 읽는 직업각인의 막대입니다. 따로로 하면 자기 창에 그려집니다.", (AreaGauge, GaugeBox)),
+            new(AreaGauge, "아덴 게이지를 읽는 직업각인의 막대입니다. 따로로 하면 자기 창에 그려집니다.", (AreaGauge, GaugeBox), (SecGaugeBar, GaugeBarBox)),
             new(AreaJudgment, "단죄·심판 룬의 심판 시간입니다.", (AreaJudgment, _secOther)),
-            new(AreaBuffs, "내 버프 줄에서 찾아 남은 시간을 막대로 보여 줍니다.", (AreaBuffs, _secBuffs)),
+            new(AreaBuffs, "내 버프 줄에서 찾아 남은 시간을 막대로 보여 줍니다.", ("버프 막대", _secBuffs), ("디버프 창", _secDebuffs)),
             new(AreaAmsu, "보스에 걸린 암흑수류탄의 남은 시간입니다.", (AreaAmsu, _secAmsu)),
-            new(AreaMeter, "보스가 받은 피해 중 각자의 몫(딜지분, 찬조)을 보여 줍니다.", (AreaMeter, _secMeter)),
+            new(AreaSupportHp, "내 파티의 다른 세 명 체력을 막대나 상자로 보여 줍니다.", ("서포터 창", _secSupportHp), ("막대·상자 모양", _secSupportLook)),
+            new(AreaMeter, "보스가 받은 피해 중 각자의 몫(딜지분, 찬조)을 보여 줍니다.", ("미터기 읽기", _secMeter), ("미터기 창", _secMeterLook)),
             new(AreaParty, "연결, 파티원 칸의 모양과 순서, 보내고 받을 것을 정합니다.",
                 ("연결", _secConnect), (SecMembers, _secMembers), ("순서", _secOrder), ("보내기·받기", _secSend)),
-            new(AreaRaid, "보스를 인식하고, 줄 수 창과 디버프 창을 관문마다 켭니다.", ("레이드", _secRaid)),
+            new(AreaRaid, "보스를 인식하고, 줄 수 창과 디버프 창을 관문마다 켭니다.", ("보스 인식", _secRaidRead), ("관문별 창", _secRaid)),
             new(AreaRecords, "캐릭터마다 저장된 전투를 보고, 열어서 시간 순으로 봅니다. 둘을 골라 비교합니다.", (AreaRecords, _secRecords)),
             new(AreaHomework, "캐릭터마다 이번 주에 클리어한 레이드를 봅니다.", (AreaHomework, _secHomework)),
             new(AreaFit, "게임 화면에 스킬창을 맞추고, 게임 설정 값과 오버레이를 띄울 모니터를 정합니다.", (SecFit, _secFit)),
@@ -178,26 +181,8 @@ public partial class SettingsWindow
         _secApp.Children.Add(Check("애니메이션", _s.Animations, v => _s.Animations = v, Changed,
             "끄면 설정 창이 움직임 없이 바로 바뀝니다. 게임 오버레이와 상관없습니다. Windows 애니메이션 효과가 꺼져 있거나 원격 데스크톱이면 늘 꺼집니다."));
         _secApp.Children.Add(_navNote);
-        _update.Click += (_, _) =>
-        {
-            if (_release is { } r) { UpdateRequested?.Invoke(r); return; }
-            _checkMessage.Stop();
-            (_update.IsEnabled, _update.Content) = (false, "확인 중…");
-            CheckRequested?.Invoke();
-        };
-        _secApp.Children.Add(_update);
-        // 업데이트 채널 (user, 2026-11-03): 베타 tries new features early; 안정 again takes a beta back to the stable release.
-        var channel = EnumCombo([(UpdateChannel.Stable, "안정"), (UpdateChannel.Beta, "베타")], _s.Updates.Channel, v =>
-        {
-            _s.Updates.Channel = v;
-            SetUpdate(null);
-            _checkMessage.Stop();
-            (_update.IsEnabled, _update.Content) = (false, "확인 중…");
-            CheckRequested?.Invoke();
-        });
-        channel.ToolTip = "베타: 새 기능을 먼저 씁니다. 문제가 생기면 안정으로 바꿔 돌아갈 수 있습니다(설정 파일은 백업됩니다).";
-        _secApp.Children.Add(Wrap(Label("업데이트 채널"), channel));
-        _secApp.Children.Add(Check("시작할 때 자동 업데이트", _s.Updates.Check, v => _s.Updates.Check = v, Changed));
+        if (Platform.PackageIdentity.ShowsStore) _secApp.Children.Add(Row("업데이트", Value(StoreUpdateNote)));   // no update button, channel or check
+        else BuildUpdates();
         BuildBuffLock();
         // Last on the page and the last tab stop: a destructive button never comes before the ones used often (ui-audit P2).
         _secApp.Children.Add(UiBuild.Danger(ResetButton("전체 초기화",
@@ -207,6 +192,7 @@ public partial class SettingsWindow
         NavHost.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
         NavHost.SetResourceReference(Border.BackgroundProperty, NavBrushKey);
         Root.SetResourceReference(Panel.BackgroundProperty, BackgroundBrushKey);
+        RegisterSummaries();
         BuildTopBar();
         BuildSearch();
         // Opened on the 캐릭터 section: it is seen now (ShowBody only marks it while the window is up).
@@ -241,6 +227,9 @@ public partial class SettingsWindow
         // 3.4:1 on 밝게 before; ui-audit-2026-11-18).
         Resources[NewBrushKey] = LegibleBrush(NewColor);
         Resources[GoesNextBrushKey] = LegibleBrush(GoesNextColor);
+        Resources[ScopeMarkView.ProfileBrushKey] = new SolidColorBrush(Color.FromRgb(0x7C, 0x4D, 0xDB));   // purple, white P on it (user, 2026-12-02)
+        Resources[ScopeMarkView.GlobeBrushKey] = LegibleBrush(Color.FromRgb(0x9A, 0xA0, 0xAA));
+        Resources[ScopeMarkView.ClassBrushKey] = new SolidColorBrush(Color.FromRgb(0xC8, 0x64, 0x1A));   // orange, white sword on it (about 4:1, past the 3:1 icons need)
         if (SystemParameters.HighContrast)   // Fluent draws the system colours: the headings take them too
         {
             foreach (var (heading, _) in _railHeadings) heading.ClearValue(TextBlock.ForegroundProperty);
@@ -250,6 +239,9 @@ public partial class SettingsWindow
         foreach (var (heading, color) in _railHeadings)
             heading.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(UiContrast.Legible(color, nav)));
     }
+
+    /// <summary>The theme's accent (the Windows one for 따름), which the 직업각인 mark is outlined in.</summary>
+    Color AccentColor() => UiPalette.Of(_s.Theme).Colors.GetValueOrDefault(UiPalette.Accent) is { } hex ? (Color)ColorConverter.ConvertFromString(hex) : SystemParameters.WindowGlassColor;
 
     /// <summary>This theme's <paramref name="surface"/> colour (<see cref="UiPalette.Nav"/>, <see cref="UiPalette.Background"/>
     /// or <see cref="UiPalette.Card"/>); Fluent's own for the themes that leave it to Fluent (its page is about its rail's).</summary>
@@ -272,7 +264,7 @@ public partial class SettingsWindow
     /// <summary>Segoe icons (Fluent on Windows 11, MDL2 on 10) for the areas: 사람, 보기, 여러 사람, 키보드.</summary>
     static readonly Dictionary<string, string> AreaIcons = new()
     {
-        [AreaApp] = "\uE713",[AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaHomework] = "\uE9D5",[AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
+        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaHomework] = "\uE9D5", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
     };
 
     // Under Tokens.Font.Hint on purpose until the word list shortens 레이드's line: at 12 px it clips at the rail's edge,
@@ -328,7 +320,7 @@ public partial class SettingsWindow
     void Go(string area, string? section = null)
     {
         _area = _areas.FirstOrDefault(a => a.Name == area) ?? _area;
-        if (section is not null && _area.Sections.Any(s => s.Name == section)) _area.Shown = section;
+        if (section is not null && _area.Sections.Any(s => s.Name == section)) (_area.Shown, _area.AllFolded) = (section, false);
         foreach (var b in Nav.Children.OfType<RadioButton>()) b.IsChecked = (string)b.Tag == _area.Name;
         // An area picked from elsewhere (search, 기능 맵, --tab) may sit below the rail's fold: scroll its row into view once laid out.
         if (Nav.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is { } row)
@@ -388,26 +380,20 @@ public partial class SettingsWindow
         Header.Children.Clear();
         Header.Children.Add(Helped(new() { FontSize = Tokens.Font.Title, FontWeight = FontWeights.SemiBold }, _area.Name, _areaHelp.GetValueOrDefault(_area.Name)));
         Header.Children.Add(Note(_area.Lead));
-        if (_area.Sections.Length > 1)
-        {
-            var sections = new WrapPanel { Margin = new(0, Tokens.Space.Tight, 0, 0) };
-            foreach (var (name, _) in _area.Sections)
-            {
-                var b = Toggle(name, "section", name == _area.Shown);
-                b.Checked += (_, _) => { if (_area.Shown == name) return; _area.Shown = name; ShowArea(); };
-                sections.Children.Add(b);
-            }
-            Header.Children.Add(sections);
-        }
         if (_area.Name == AreaShow) Header.Children.Add(ReadChips);   // pinned above the scrolling map
         Header.Children.Add(Divider(4, 0));
     }
 
     void ShowBody()
     {
+        ReleaseFold();   // the last page's panels are free again
+        Form.ClearValue(WidthProperty);   // a folding page sets it (FitFoldWidth)
+        Form.Children.Clear();
+        // Several sections, or one that carries a scope mark or a main switch (shown in the header): the folding page.
+        if (_area.Sections.Length > 1 || ScopeMarks.Of(_area.Name, _area.Sections[0].Name) is not null
+            || _area.Sections[0].Panel is CardStack { HeaderSwitch: not null }) { ShowFoldedBody(); return; }
         var panel = _area.Sections.First(s => s.Name == _area.Shown).Panel;
         if (panel == _secCharacter && IsVisible) MarkSupportSeen();
-        Form.Children.Clear();
         // Wide by nature: the scene, the timeline, the read-out table, the 숙제 grid.
         bool wide = _area.Name is AreaShow or AreaRecords or AreaHomework || _area.Shown is SecDetect;
         Form.MaxWidth = wide ? double.PositiveInfinity : FormMaxWidth;
@@ -415,6 +401,7 @@ public partial class SettingsWindow
         Detach(panel);
         Form.Children.Add(panel);   // its own cards (CardStack)
         ShowCardBadges(panel, true);
+        AddRowScopes(panel, _area.Name, _area.Shown);
     }
 
     /// <summary>A thin line across, in the cards' stroke colour: under the section buttons, and between the parts of a section.</summary>
@@ -428,6 +415,7 @@ public partial class SettingsWindow
     /// <summary>Takes a persistent element out of wherever it was shown last.</summary>
     static void Detach(UIElement? e)
     {
+        if (e is CardStack cards) cards.HidesLeadHeading = false;   // a folded page hid its lead heading; elsewhere it shows
         switch ((e as FrameworkElement)?.Parent)
         {
             case Panel p: p.Children.Remove(e); break;
@@ -444,4 +432,32 @@ public partial class SettingsWindow
         var area = _areas.FirstOrDefault(a => a.Name == name) ?? _areas.FirstOrDefault(a => a.Sections.Any(s => s.Name == name));
         if (area is not null) Go(area.Name, area.Name == name ? null : name);
     }
+
+    /// <summary>테마·업데이트's update rows (the zip copy): 업데이트 확인 / "vX 받기", 업데이트 채널, 시작할 때 자동 업데이트.</summary>
+    void BuildUpdates()
+    {
+        _update.Click += (_, _) =>
+        {
+            if (_release is { } r) { UpdateRequested?.Invoke(r); return; }
+            _checkMessage.Stop();
+            (_update.IsEnabled, _update.Content) = (false, "확인 중…");
+            CheckRequested?.Invoke();
+        };
+        _secApp.Children.Add(_update);
+        // 업데이트 채널 (user, 2026-11-03): 베타 tries new features early; 안정 again takes a beta back to the stable release.
+        var channel = EnumCombo([(UpdateChannel.Stable, "안정"), (UpdateChannel.Beta, "베타")], _s.Updates.Channel, v =>
+        {
+            _s.Updates.Channel = v;
+            SetUpdate(null);
+            _checkMessage.Stop();
+            (_update.IsEnabled, _update.Content) = (false, "확인 중…");
+            CheckRequested?.Invoke();
+        });
+        channel.ToolTip = "베타: 새 기능을 먼저 씁니다. 문제가 생기면 안정으로 바꿔 돌아갈 수 있습니다(설정 파일은 백업됩니다).";
+        _secApp.Children.Add(Wrap(Label("업데이트 채널"), channel));
+        _secApp.Children.Add(Check("시작할 때 자동 업데이트", _s.Updates.Check, v => _s.Updates.Check = v, Changed));
+    }
+
+    /// <summary>The Store copy's 업데이트 area (user-trust.plan.md).</summary>
+    const string StoreUpdateNote = "Microsoft Store가 새 버전을 설치합니다.";
 }

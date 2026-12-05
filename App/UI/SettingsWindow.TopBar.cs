@@ -84,11 +84,10 @@ public partial class SettingsWindow
         profiles.Children.Add(_testProfile);
         TopBarContent.Children.Add(profiles);
 
-        // Global, not 편집 중's look; the tray has the same switch (user, 2026-11-17, status/decisions.md). Not a page row, so
-        // not in 설정 검색.
-        _captureHidden.Content = "방송·캡처에서 숨김";
-        _captureHidden.ToolTip = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다. "
-            + "끄면 화면 인식도 오버레이를 함께 찍습니다.";
+        // Global, not 편집 중's look; the tray has the same switch (user, 2026-11-17, status/decisions.md). Not a page row:
+        // 설정 검색 lists it through ReportCaptureHidden.
+        _captureHidden.Content = CaptureHiddenLabel;
+        _captureHidden.ToolTip = CaptureHiddenHelp;
         (_captureHidden.VerticalAlignment, _captureHidden.Margin) = (VerticalAlignment.Center, new(0, 0, Tokens.Space.Page, 0));
         _captureHidden.Click += (_, _) => { _s.Overlay.ExcludeFromCapture = _captureHidden.IsChecked == true; Changed(); };
         ShowCaptureHidden();
@@ -138,7 +137,31 @@ public partial class SettingsWindow
 
     /// <summary>The top bar's 방송·캡처에서 숨김 as the settings say. The tray calls only this, not <see cref="Reload"/>: a
     /// reload would close the zoom window and drop its placement.</summary>
-    public void ShowCaptureHidden() => _captureHidden.IsChecked = _s.Overlay.ExcludeFromCapture;
+    public void ShowCaptureHidden()
+    {
+        _captureHidden.IsChecked = _s.Overlay.ExcludeFromCapture;
+        if (_captureHiddenCopy is not null) _captureHiddenCopy.IsChecked = _s.Overlay.ExcludeFromCapture;   // 즐겨찾기's, shown under the top bar
+    }
+
+    CheckBox? _captureHiddenCopy;   // the one in 즐겨찾기, built last by FillFavorites
+
+    /// <summary>Where 설정 검색 says the top bar's rows are; their ids begin with it, and RailKeys leaves them out (no tab).</summary>
+    const string TopBarPath = "설정 맨 위";
+    const string CaptureHiddenLabel = "방송·캡처에서 숨김";
+    const string CaptureHiddenHelp = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다. "
+        + "끄면 화면 인식도 오버레이를 함께 찍습니다.";
+
+    /// <summary>The top bar's 방송·캡처에서 숨김 as a 설정 검색 and ★ row. It is on every page, so picking it only flashes it
+    /// where it is; 즐겨찾기 gets a working copy.</summary>
+    void ReportCaptureHidden()
+    {
+        var entry = _registry.Add(new SettingEntry($"{TopBarPath}/{CaptureHiddenLabel}", CaptureHiddenLabel, TopBarPath, CaptureHiddenHelp),
+            _captureHidden,
+            () => _captureHiddenCopy = UiBuild.Check(CaptureHiddenLabel, _s.Overlay.ExcludeFromCapture, v => _s.Overlay.ExcludeFromCapture = v,
+                () => { ShowCaptureHidden(); Changed(); }, CaptureHiddenHelp),
+            () => { });
+        StarMenu(_captureHidden, entry.Id);
+    }
 
     readonly RadioButton _testProfile = new() { Content = "테스트" };
     bool _inTestProfile;

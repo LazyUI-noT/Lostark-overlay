@@ -49,6 +49,7 @@ public sealed partial class OverlayRenderer
         if (RaidOnly) return RaidPanelSize();
         if (MeterOnly) return MeterPanelSize();
         if (RingOnly) return RingPanelSize();
+        if (SupportOnly) return SupportPanelSize();
         _layout = BuildLayout();
         return _layout is { } l ? new Size(l.Plate.Right + Bleed, l.Plate.Bottom + Bleed) : new Size(0, 0);
     }
@@ -87,7 +88,7 @@ public sealed partial class OverlayRenderer
         bool withIcon = party.Label != PeerLabel.Name, withName = party.Label != PeerLabel.Icon;
         double colH = 2 * bh + Gap;
         string name = PlayerName.Clip(p.Name, party.NameLength);
-        string slotLabel = PartySlots.Label(Peer, party.MyNumber);
+        string slotLabel = PartySlots.Label(Peer, party.EffectiveNumber);
         var number = NameText(slotLabel, font);
         double numberW = Math.Ceiling(number.Width);
         double nameW = withName ? Math.Ceiling(NameText(name, font).Width) : 0;

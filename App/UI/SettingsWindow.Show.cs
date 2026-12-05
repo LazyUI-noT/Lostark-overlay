@@ -54,17 +54,27 @@ public partial class SettingsWindow
     public void SetDetect(Snapshot mine)
     {
         (_detect, _detectAt) = (mine.Detect, mine.At);
-        if (_secShow.IsVisible) { _map?.SetDetect(mine.Detect, mine.At); _readChips?.Set(mine.Detect); }
+        if (_secShow.IsVisible) { var board = MapBoard(); _map?.SetDetect(board, mine.At); _readChips?.Set(board); }
         DetectAreasChanged(mine);
     }
 
-    /// <summary>--demo --map-open=all|id,id --map-pin=id --map-fail=id,id --map-seen=id,id --map-preview=id --map-scroll=px --map-line=id --map-cut=id --map-chip=id: the map with those boxes
+    /// <summary>The marks the map and its chips show: the engine's, and the readers that worked here before (<see cref="MapMemory"/>). Not in
+    /// 테스트 모드: a video's marks stand alone.</summary>
+    IReadOnlyDictionary<string, Detection> MapBoard() => GameWindow.TestMode ? _detect
+        : MapMemory.Board(_detect, MapMemory.Seen(_s.SeenReads, GameArea?.Invoke()), _sizeMarks, id => MapMemory.On(_s, id));
+
+    /// <summary>--demo --map-open=all|id,id --map-pin=id --map-fail=id,id --map-seen=id,id --map-past=id,id --map-preview=id --map-scroll=px --map-line=id --map-cut=id --map-chip=id: the map with those boxes
     /// open, one box's lines held, those readers failing or ✓ and one box's hover card under it (a popup PrintWindow can't see), scrolled, one box's line to 파티 hovered and one cut, for screenshots.</summary>
-    internal void DemoMap(string? open, string? pin, string? fail = null, string? seen = null, string? preview = null, string? scroll = null, string? line = null, string? cut = null, string? hover = null, string? chip = null)
+    internal void DemoMap(string? open, string? pin, string? fail = null, string? seen = null, string? preview = null, string? scroll = null, string? line = null, string? cut = null, string? hover = null, string? chip = null, string? lineHover = null, string? past = null)
     {
         var marks = new Dictionary<string, Detection>();
         foreach (var id in fail?.Split(',') ?? []) marks[id] = new Detection(DetectMark.Failed, TimeSpan.Zero, Why: "데모: 읽어야 하는데 못 읽었습니다.");
         foreach (var id in seen?.Split(',') ?? []) marks[id] = new Detection(DetectMark.Concrete, TimeSpan.Zero);
+        if (past is not null)   // worked before: still looking now, lit from the memory
+        {
+            foreach (var id in past.Split(',')) marks[id] = new Detection(DetectMark.Waiting, TimeSpan.Zero);
+            _s.SeenReads["demo"] = [.. past.Split(',')];
+        }
         if (marks.Count > 0) _detect = marks;
         if (preview is not null)
         {
@@ -88,7 +98,7 @@ public partial class SettingsWindow
         else if (open is not null) _mapOpen.UnionWith(open.Split(','));
         _mapPin = pin;
         if (cut is not null) FeatureMap.SetCut(_s, FeatureMap.Edges.First(e => e.From == cut && FeatureMap.Cuttable(e)), true);
-        (_mapDemoHover, _mapDemoScroll) = (hover, scroll);   // the map is rebuilt as the page fills: every new one gets them
+        (_mapDemoHover, _mapDemoScroll, _mapDemoLine) = (hover, scroll, lineHover);   // the map is rebuilt as the page fills: every new one gets them
         FillShow();
         if (line is null) return;
         _ = Dispatcher.InvokeAsync(async () =>   // once the page is up: --tab goes there after this
@@ -98,7 +108,7 @@ public partial class SettingsWindow
         });
     }
 
-    string? _mapDemoCard, _mapDemoHover, _mapDemoScroll, _mapDemoChip;
+    string? _mapDemoCard, _mapDemoHover, _mapDemoScroll, _mapDemoChip, _mapDemoLine;
 
     /// <summary>--map-scroll: the whole viewer on the page, then the map scrolled inside it by that many px.</summary>
     void DemoScrollMap(ScrollViewer host)
@@ -114,7 +124,7 @@ public partial class SettingsWindow
     /// <summary>A map box's hover card: its window's GIF (보스 체력 · 대난투 체력, drawn over the game's own bar: theirs recorded
     /// over footage, user 2026-11-10), its reader's capture from the moment its mark turned.</summary>
     UIElement? MapCard(string id) => MapPreview.Card(FeatureMap.Boxes.First(b => b.Id == id).Title,
-        id switch { "boss" => "Boss", "shadow" => "Shadow", _ => FeatureMap.WindowOf(id)?.ToString() }, _detect.GetValueOrDefault(id),
+        id switch { "boss" => "Boss", "shadow" => "Shadow", _ => FeatureMap.WindowOf(id)?.ToString() }, MapBoard().GetValueOrDefault(id),
         _detectPictures.TryGetValue(id, out var picture) ? BitmapOf(picture) : null, _detectAt, MapPreview.Needs(_s, id, CredentialVault.Saved));
 
     /// <summary>The 표시 map (FeatureMapView): 모두 접기 / 모두 펼치기 above it, a note line under it for what a switch also did.</summary>
@@ -129,10 +139,12 @@ public partial class SettingsWindow
     {
         var note = Muted(new TextBlock { Margin = new(0, Tokens.Space.Tight, 0, 0), TextWrapping = TextWrapping.Wrap });
         var map = _map = new FeatureMapView(_s, _mapOpen, _mapPin, () => { Changed(); Dispatcher.BeginInvoke(FillShow); }, area => Go(area),
-            text => _mapNote = text, pin => _mapPin = pin) { Value = GameValue, Body = GameBody, Preview = MapCard, DetectPreview = MapLiveCard, DetectHover = MapLive, ShowResources = _checkOn, HasKey = () => CredentialVault.Saved, DemoHover = _mapDemoHover };
-        map.SetDetect(_detect, _detectAt);
+            text => _mapNote = text, pin => _mapPin = pin)
+        { Value = GameValue, Body = GameBody, Preview = MapCard, DetectPreview = MapLiveCard, DetectHover = MapLive, ShowResources = _checkOn, HasKey = () => CredentialVault.Saved, DemoHover = _mapDemoHover, DemoLineFocus = _mapDemoLine };
+        var board = MapBoard();
+        map.SetDetect(board, _detectAt);
         var chips = ReadChips;
-        chips.Set(_detect);
+        chips.Set(board);
         map.HoverChanged = id => chips.Light(id is null ? null : DetectPlace.ChipsBehind(id));
         note.Text = _mapNote ?? "";
         _mapNote = null;
@@ -248,15 +260,14 @@ public partial class SettingsWindow
         return c;
     }
 
-    UIElement ShowSwitch(OverlayPart part, string name)
+    /// <summary>A window's show switch as <paramref name="section"/>'s main switch (copy-merge.plan.md B): in its header, the rows
+    /// after it greyed while it is off; its note, if any, is the section's first row.</summary>
+    void MainShowSwitch(CardStack section, OverlayPart part)
     {
-        // Named after the window, so search and ★ tell the eight switches apart.
+        string name = Tray.PartNames.Where(n => n.Part == part).Select(n => n.Name).FirstOrDefault() ?? part.ToString();
         var check = Check($"{name} 표시", TrayToggles.IsShown(_s, part), v => TrayToggles.Show(_s, part, v), () => { Changed(); Dispatcher.BeginInvoke(BuildAll); }, ShowHelp(part));
-        if (part == OverlayPart.Judgment && _s.ActiveCharacter is null) check.IsEnabled = false;
-        var cell = new StackPanel { Margin = new(0, 0, 0, Tokens.Space.Gap) };
-        cell.Children.Add(check);
-        if (ShowNote(part) is { } note) cell.Children.Add(Muted(new TextBlock { Text = note, FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap, Margin = new(Tokens.Space.Section, 0, 0, 0) }));
-        return cell;
+        section.SetHeaderSwitch(check, () => TrayToggles.IsShown(_s, part));
+        if (ShowNote(part) is { } note) section.Children.Add(Note(note));
     }
 
     /// <summary>A copy of the settings for a 설정 page's 미리보기, with the windows that need a switch to draw at all turned on (an
@@ -264,7 +275,7 @@ public partial class SettingsWindow
     Settings SceneSettings()
     {
         var copy = JsonSerializer.Deserialize<Settings>(JsonSerializer.SerializeToUtf8Bytes(_s, SettingsStore.Json), SettingsStore.Json)!;
-        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party })
+        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support })
             TrayToggles.Show(copy, part, true);
         // 자동 buff bars: the renderer draws them as in a raid in every preview (OverlayRenderer.ShowHidden).
         return copy;
@@ -279,14 +290,14 @@ public partial class SettingsWindow
         OverlayPart.Judgment => "지금 캐릭터의 단심 창입니다.",
         OverlayPart.Amsu => "보스에 걸린 암흑수류탄의 남은 시간입니다. 켜면 모든 보스에서 읽습니다.",
         OverlayPart.Meter => "끄면 창만 숨깁니다. 전투 기록에 쓰려고 계속 읽습니다. 읽기까지 끄려면 DPS 미터기에서 끄세요.",
-        OverlayPart.BarCount => "모든 레이드의 줄 수 읽기입니다. 관문마다 켠 줄 수 창 설정은 남습니다. 내 오버레이 → 줄 수의 스위치와 같습니다.",
+        OverlayPart.BarCount => "끄면 창만 숨기고 줄 수는 계속 읽습니다. 읽기까지 끄려면 내 오버레이 → 줄 수 창에서 끄세요.",
         OverlayPart.Party => "파티원 창 전부입니다. 공유 연결은 그대로입니다.",
         _ => null,
     };
 
     string? ShowNote(OverlayPart part) => part switch
     {
-        OverlayPart.BarCount => _s.Raids.CountEnabled ? "모든 관문에서 켜짐" : "줄 수 읽기 꺼짐",
+        OverlayPart.BarCount => _s.Raids.CountShown() ? "모든 관문에서 켜짐" : _s.Raids.CountRead ? null : "줄 수 읽기 꺼짐",
         OverlayPart.Judgment when _s.ActiveCharacter is null => "캐릭터를 고르면 켤 수 있습니다.",
         _ => null,
     };
@@ -299,8 +310,9 @@ public partial class SettingsWindow
         OverlayPart.Debuffs => new(AreaOverlay, "디버프", new("Debuff", null, 0)),
         OverlayPart.Judgment => new(AreaOverlay, "단심", new("Judgment", null, null)),
         OverlayPart.Amsu => new(AreaOverlay, "암흑수류탄", new("Amsu", null, null)),
-        OverlayPart.Meter => new(AreaMeter, AreaMeter, null),
+        OverlayPart.Meter => new(AreaMeter, "미터기 읽기", null),
         OverlayPart.BarCount => new(AreaOverlay, "줄 수 창", RaidCountBox),
+        OverlayPart.Support => new(AreaOverlay, "서포터 창", new("Support", null, null)),
         _ => new(AreaParty, SecMembers, null),
     };
 }

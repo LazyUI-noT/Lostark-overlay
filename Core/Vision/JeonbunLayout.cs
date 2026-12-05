@@ -22,6 +22,11 @@ public sealed record JeonbunLayout(double Scale, IReadOnlyList<double> Edges)
     // the patch; 139 since). A dip closer than this to the last line is skipped (the same line, or a speck in the cell), so
     // a speck can't halve a column.
     const double MinColumn = 100;
+    // A column no wider than this at 1080p: the game draws 116–139. A narrowest gap wider is a dip in the scene behind the
+    // see-through row under a flash, not a line (3440x1440 구원의 종탑: one dip 405 px from the left, or a line two columns
+    // on with the one before it missed, 277), so the crop is measured as Fixed rather than refused. A missed line alone
+    // doubles a column to 232 at least, so 200 sits between the widest column and that.
+    const double MaxColumn = 200;
     // The line's darkness (median of max(r,g,b) down the cell's text-free top and bottom strips) is at least this far under
     // both sides 2 px away. Measured on Tests/Fixtures: 26–60 on every crop's first line (26: jeonbun_15, a flash behind),
     // and no dip over 12 anywhere else in the strips; 15 keeps a margin both ways.
@@ -52,7 +57,7 @@ public sealed record JeonbunLayout(double Scale, IReadOnlyList<double> Edges)
     /// <summary>The columns of <paramref name="crop"/> (the panel cut at its own width) from the dark lines between the cells of
     /// my row (<paramref name="row"/>): the narrowest gap is a column, every gap a whole number of them (a line missed under a
     /// flash is put back between its neighbours). <see cref="Fixed"/> when no line shows or the lines found aren't a column
-    /// apart (a dip that is no line); null when the crop's right edge isn't a whole number of columns on (the crop cuts the
+    /// apart or wider than a column can be (a dip that is no line); null when the crop's right edge isn't a whole number of columns on (the crop cuts the
     /// panel), and a read gives nothing.</summary>
     public static JeonbunLayout? Measure(Image crop, double scale, int row)
     {
@@ -61,6 +66,7 @@ public sealed record JeonbunLayout(double Scale, IReadOnlyList<double> Edges)
         if (lines.Count == 0) return Fixed(crop.Width, scale);
         double[] anchors = [left, .. lines.Select(x => (double)x)];
         double column = anchors.Zip(anchors.Skip(1), (a, b) => b - a).Min();
+        if (column > MaxColumn * scale) return Fixed(crop.Width, scale);
         int Columns(double gap, double slack) =>
             (int)Math.Round(gap / column) is var k && k >= 1 && Math.Abs(gap - k * column) <= slack ? k : 0;
         // Each anchor's index among the edges: left is 0, each line a whole number of columns on.

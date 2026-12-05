@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -18,7 +19,7 @@ static class UiMotion
     /// <summary>The settings object, not a window's closure: a closed window must not stay alive through this field.</summary>
     static Settings? _settings;
 
-    /// <summary>설정 and 시작하기 hand over the settings (the same object); until then only Windows and the session decide.</summary>
+    /// <summary>설정 hands over the settings; until then only Windows and the session decide.</summary>
     public static void Follow(Settings settings) => _settings = settings;
 
     public static bool On => Motion.Runs(SystemParameters.ClientAreaAnimation, SystemParameters.IsRemoteSession, _settings?.Animations ?? true);
@@ -30,6 +31,53 @@ static class UiMotion
     /// <summary>system.md "Motion", a card or 기능 맵 box opens: its new content fades in, drops 4 px, 180 ms; closing is at once.</summary>
     public const double OpenDrop = 4;
     public static readonly TimeSpan OpenTime = TimeSpan.FromMilliseconds(180);
+
+    /// <summary>Motion is on and a click started it: what only a mouse click moves (a fold's slide and chevron).</summary>
+    internal static bool Moves => On && ByMouse;
+
+    static readonly DependencyProperty SlideGen = DependencyProperty.RegisterAttached("SlideGen", typeof(int), typeof(UiMotion));
+
+    /// <summary>Slides <paramref name="body"/> (a Border with ClipToBounds, in a parent that has its width) open to its natural
+    /// height or shut to 0 (<see cref="FoldSlide"/>; user, 2026-12-03). With no motion, or from the keyboard, the end state comes at once.
+    /// <paramref name="settled"/> runs when the body is at its end state (at once when nothing moves); a slide reversed or
+    /// replaced by a later call never calls it: the later call does.</summary>
+    public static void Slide(FrameworkElement body, bool open, Action? settled = null)
+    {
+        int gen = (int)body.GetValue(SlideGen) + 1;
+        body.SetValue(SlideGen, gen);
+        double current = body.Visibility == Visibility.Visible ? body.ActualHeight : 0;
+        double natural = 0;
+        body.BeginAnimation(FrameworkElement.HeightProperty, null);
+        body.Height = double.NaN;
+        if (open && Moves && body.Parent is FrameworkElement { ActualWidth: > 0 } parent)
+        {
+            body.Visibility = Visibility.Visible;
+            body.Measure(new Size(parent.ActualWidth, double.PositiveInfinity));
+            natural = body.DesiredSize.Height;
+        }
+        var plan = FoldSlide.Plan(open, current, natural, Moves);
+        void Finish()
+        {
+            body.BeginAnimation(FrameworkElement.HeightProperty, null);
+            body.Height = double.NaN;
+            body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            settled?.Invoke();
+        }
+        if (plan is not { } p) { Finish(); return; }
+        body.Visibility = Visibility.Visible;
+        body.Height = p.From;   // not the full height for the frame before the clock's first tick
+        var run = new DoubleAnimationUsingKeyFrames
+        {
+            FillBehavior = FillBehavior.HoldEnd,
+            KeyFrames =
+            {
+                new DiscreteDoubleKeyFrame(p.From, KeyTime.FromTimeSpan(TimeSpan.Zero)),
+                new SplineDoubleKeyFrame(p.To, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(p.Ms)), Out),
+            },
+        };
+        run.Completed += (_, _) => { if ((int)body.GetValue(SlideGen) == gen) Finish(); };
+        body.BeginAnimation(FrameworkElement.HeightProperty, run);
+    }
 
     /// <summary>The last input was the mouse: what was started from the keyboard (rail arrows, Ctrl+F, Enter) never moves.</summary>
     static bool ByMouse => DemoMouse || InputManager.Current.MostRecentInputDevice is MouseDevice;
@@ -124,9 +172,4 @@ static class UiMotion
         },
     };
 
-    static T Frozen<T>(T f) where T : Freezable
-    {
-        f.Freeze();
-        return f;
-    }
 }

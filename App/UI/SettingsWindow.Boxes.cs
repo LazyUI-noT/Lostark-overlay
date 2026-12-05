@@ -15,20 +15,12 @@ public partial class SettingsWindow
     internal CardStack BoxTab { get; } = new() { Margin = new(0, 0, 0, Tokens.Space.Block) };
 
     Part? _box;
-    int? _debuffBox;   // a debuff box picked on the canvas (0 내 색, 1 교체, 2 번개) instead of a part
     bool _plate, _onlyThis = true;
 
     /// <summary>Shows the options of <paramref name="part"/> (null: nothing picked), or of the window with <paramref name="plate"/>.</summary>
     internal void ShowBox(Part? part, bool plate)
     {
-        (_box, _plate, _debuffBox) = (part, plate, null);
-        FillBox();
-    }
-
-    /// <summary>Shows the 너비 and 높이 of debuff box <paramref name="i"/>.</summary>
-    internal void ShowDebuffBox(int i)
-    {
-        (_box, _plate, _debuffBox) = (null, false, i);
+        (_box, _plate) = (part, plate);
         FillBox();
     }
 
@@ -37,12 +29,6 @@ public partial class SettingsWindow
         var p = BoxTab;
         ForgetRowMarks(p);
         p.Children.Clear();
-        if (_debuffBox is { } d)   // one debuff window for every class: no class heading, never greyed
-        {
-            p.Children.Add(Heading($"디버프 {DebuffNames[d]}", first: true, help: "100% = 창 크기에 맞춘 칸입니다. 화면에서 칸의 오른쪽 아래 모서리를 끌어도 바꿀 수 있습니다."));
-            foreach (var row in DebuffSizeSliders(d)) p.Children.Add(row);
-            return;
-        }
         var cls = BoxKey;
         // Every shipped 직업각인 has its own entry; a character whose 직업각인 isn't shipped shares 기본's, which the change then edits.
         if (cls is not null && !ClassProfiles.IsOwn(_s, cls)) p.Children.Add(Note("이 캐릭터는 기본을 따릅니다. 바꾸면 기본이 바뀝니다."));
@@ -194,7 +180,7 @@ public partial class SettingsWindow
     CheckBox HideHere(string? key, bool hidden, Action<bool> set)
     {
         string who = key ?? "기본";
-        var c = Check($"{who}에서 숨기기", hidden, set, Changed, $"이 캐릭터({who})에서만 창을 숨깁니다. 게임은 계속 읽고, 다른 캐릭터에서는 그대로 보입니다.");
+        var c = Check($"{who}에서 숨기기", hidden, set, Changed, $"이 프로필의 {who}에서만 막대를 숨깁니다. 버프는 계속 읽고, 다른 프로필과 캐릭터에서는 그대로 보입니다.");
         c.SetResourceReference(ForegroundProperty, CautionBrushKey);   // the page's one yellow, as a colour's warning
         return c;
     }
@@ -207,7 +193,7 @@ public partial class SettingsWindow
         {
             var hidden = ClassProfiles.EditWindows(_s, key).Buffs;
             if (v) hidden.Add(k); else hidden.Remove(k);
-        });
+        });   // per profile (OverlayProfile.HiddenBuffs, user 2026-12-02)
     }
 
     /// <summary>A buff bar's 표시: 끄기 or 켜기 (자동 is the page's one switch, <see cref="BuffAutoCheck"/>).

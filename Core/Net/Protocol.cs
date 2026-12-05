@@ -26,10 +26,13 @@ public static class Protocol
     /// minor, patch), and the host refuses another major.minor (<see cref="Membership.AppRefusal"/>). 10: the Hello adds the
     /// joiner's device key and its signature (<see cref="DeviceIdentity"/>), and Pending says the host is deciding. 11: a 공대
     /// of 8 in two parties (the Roster adds each member's party) and Meter (the DPS 미터기's 1 Hz figures). 12: the Look ends
-    /// with 빈 칸 줄이기 and the 칸 맞춤 arrangements (a version 11 Look still reads, as the default order).</summary>
-    public const byte Version = 12;
+    /// with 빈 칸 줄이기 and the 칸 맞춤 arrangements (a version 11 Look still reads, as the default order). 13: State ends
+    /// with the member's own game party, slot and class (<see cref="GamePlace"/>) and the Roster with who the host moved by
+    /// hand (게임 순서 따르기; a State or Roster without them still reads, as nothing sent, for robustness and test bodies only: a 0.26 member is refused at the Hello, major.minor must match).</summary>
+    public const byte Version = 13;
     const int Estimated = 0x80, Stacked = 0x40, Gold = 0x20, StackSkill = 0x10, PhaseBits = 0x0F;
     const int MaxName = 16;
+    const int PlaceSize = 4;   // the State's tail: read, party, slot, class
 
     // ── Hello / Welcome / Refuse / Roster / Heartbeat ───────────────────────────────────
 
@@ -79,25 +82,45 @@ public static class Protocol
         return reason;
     }
 
-    /// <summary>Host → peers: every member including the host, in join order, with their party (1 or 2):
-    /// <c>[1B n] + n × [8B id][name][1B party]</c>.</summary>
-    public static byte[] Roster(IReadOnlyList<(ulong Id, string Name, int Party)> members) => Write(w =>
+    /// <summary>Host → peers: every member including the host, in join order, with their party (1 or 2), then one flag per
+    /// member for whether the host moved it by hand this session (<paramref name="pinned"/>: its party wins over the game's):
+    /// <c>[1B n] + n × [8B id][name][1B party] + n × [1B pinned]</c>.</summary>
+    public static byte[] Roster(IReadOnlyList<(ulong Id, string Name, int Party)> members, IReadOnlySet<ulong>? pinned = null) => Write(w =>
     {
         w.Write((byte)members.Count);
         foreach (var (id, name, party) in members) { w.Write(id); w.Write(Clip(name)); w.Write((byte)party); }
+        foreach (var (id, _, _) in members) w.Write(pinned?.Contains(id) == true);
     });
 
-    /// <summary>False on a short body or a party other than 1 or 2.</summary>
-    public static bool TryReadRoster(byte[] body, out List<(ulong Id, string Name, int Party)> members)
+    /// <summary>False on a short body, a party other than 1 or 2, more than <see cref="Membership.MaxMembers"/> members or an id twice.</summary>
+    public static bool TryReadRoster(byte[] body, out List<(ulong Id, string Name, int Party)> members) =>
+        TryReadRoster(body, out members, out _);
+
+    /// <summary>As above, and the members the host moved by hand. A Roster from before protocol 13 has no flags (none moved);
+    /// any other flag block than one 0 or 1 per member is refused.</summary>
+    public static bool TryReadRoster(byte[] body, out List<(ulong Id, string Name, int Party)> members, out HashSet<ulong> pinned)
     {
         var list = new List<(ulong, string, int)>();
-        members = list;
+        var moved = new HashSet<ulong>();
+        (members, pinned) = (list, moved);
         bool ok = Read(body, b =>
         {
             int n = b.ReadByte();
+            if (n > Membership.MaxMembers) throw new FormatException();
             for (int i = 0; i < n; i++) list.Add((b.ReadUInt64(), Clip(b.ReadString()), b.ReadByte()));
+            if (list.Any(m => m.Item3 is not (1 or 2))) throw new FormatException();
+            if (list.Select(m => m.Item1).Distinct().Count() != list.Count) throw new FormatException();   // an id once
+            if (b.BaseStream.Position == body.Length) return;   // a body without flags: not sent by any 0.27 build (older ones are refused at the Hello); read for robustness and test bodies
+            if (body.Length - b.BaseStream.Position != n) throw new FormatException();
+            foreach (var (id, _, _) in list)
+            {
+                int flag = b.ReadByte();
+                if (flag > 1) throw new FormatException();
+                if (flag == 1) moved.Add(id);
+            }
         });
-        return ok && list.All(m => m.Item3 is 1 or 2);
+        if (!ok) { list.Clear(); moved.Clear(); }   // a refused body leaves nothing behind
+        return ok;
     }
 
     // ── Meter ────────────────────────────────────────────────────────────────────────
@@ -162,8 +185,10 @@ public static class Protocol
     /// <summary>Encodes the slots of the groups in <paramref name="send"/> (and the 초각기 표시 flag with 각성기)
     /// as remaining/total ms at <paramref name="now"/>, plus the 아덴 게이지 when <paramref name="sendGauge"/>.
     /// Layout: <c>[8B origin][1B group mask][1B 아덴 slot mask][1B 변화][2B gauge, 0xFFFF = none][1B class][1B n]
-    /// + n × [1B slot][1B phase | 0x80 estimated | 0x40 stacked | 0x20 gold][4B remaining ms][4B total ms][1B minutes]</c>. Other slots are not sent.</summary>
-    public static byte[] State(ulong origin, Snapshot s, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now) => Write(w =>
+    /// + n × [1B slot][1B phase | 0x80 estimated | 0x40 stacked | 0x20 gold][4B remaining ms][4B total ms][1B minutes]
+    /// + [1B read][1B party, 0 none][1B slot][1B class]</c>. Other slots are not sent. The last four bytes are the member's own
+    /// <paramref name="place"/> in the game party (protocol 13; unread when null): the receiver checks it against its own panel.</summary>
+    public static byte[] State(ulong origin, Snapshot s, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now, GamePlace? place = null) => Write(w =>
     {
         w.Write(origin);
         var groups = Enum.GetValues<SlotGroup>().Where(g => send.Contains(g) && s.Groups.Contains(g)).ToList();
@@ -179,19 +204,28 @@ public static class Protocol
             w.Write((byte)st.Slot);
             // Unavailable goes as a 0-minute LongCooldown: version 8 peers drop a state with a phase they don't know.
             var phase = st.Phase == SlotPhase.Unavailable ? SlotPhase.LongCooldown : st.Phase;
-            w.Write((byte)((int)phase |(st.Estimated ? Estimated : 0) | (st.Stacked ? Stacked : 0) | (st.Gold ? Gold : 0) | (st.StackSkill ? StackSkill : 0)));
+            w.Write((byte)((int)phase | (st.Estimated ? Estimated : 0) | (st.Stacked ? Stacked : 0) | (st.Gold ? Gold : 0) | (st.StackSkill ? StackSkill : 0)));
             w.Write(Ms(st.Remaining(now)));
             w.Write(Ms(st.Phase == SlotPhase.Cooldown ? st.Total : null));
             w.Write((byte)Math.Clamp(st.Minutes, 0, 255));
         }
+        var at = place ?? GamePlace.Unread;
+        if (at.Read) { w.Write(true); w.Write((byte)(at.Party ?? 0)); w.Write((byte)at.Slot); w.Write((byte)at.ClassId); }
+        else w.Write(new byte[PlaceSize]);   // unread: all zero
     });
 
     /// <summary>Rebuilds a State on the receiver's clock: <c>EndsAt = now + remaining − rttHalf</c>.
     /// Slots that were not sent are Unknown and their groups are absent from <see cref="Snapshot.Groups"/>.</summary>
-    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot)
+    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot) =>
+        TryReadState(body, now, rttHalf, out origin, out snapshot, out _);
+
+    /// <summary>As above, and the member's own game place from the end of the body: unread when a State from before protocol 13
+    /// has none. False for a tail that is part of one, longer than one, or out of range (party 1 or 2 or none, slot 1–4).</summary>
+    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot, out GamePlace place)
     {
         ulong o = 0;
         Snapshot? snap = null;
+        var at = GamePlace.Unread;
         bool ok = Read(body, b =>
         {
             o = b.ReadUInt64();
@@ -219,8 +253,16 @@ public static class Protocol
             }
             var groups = Enum.GetValues<SlotGroup>().Where(g => (groupMask & 1 << (int)g) != 0).ToImmutableHashSet();
             snap = new Snapshot(now, [.. slots], changed, gauge == ushort.MaxValue ? null : gauge / 65534.0, groups, [.. aden], classId);
+            if (b.BaseStream.Position == body.Length) return;   // a body without a place: not sent by any 0.27 build (older ones are refused at the Hello); read for robustness and test bodies
+            if (body.Length - b.BaseStream.Position != PlaceSize) throw new FormatException();
+            int read = b.ReadByte(), party = b.ReadByte(), slot = b.ReadByte(), cls = b.ReadByte();
+            if (read > 1) throw new FormatException();
+            if (read == 0) { if (party + slot + cls != 0) throw new FormatException(); return; }   // one way to say unread
+            if (party > 2 || slot is < 1 or > 4) throw new FormatException();
+            at = new GamePlace(party == 0 ? null : party, slot, cls, true);
         });
-        (origin, snapshot) = (o, snap ?? Snapshot.Empty(now));
+        // A refused body leaves nothing behind: no origin, an empty snapshot, an unread place.
+        (origin, snapshot, place) = ok ? (o, snap ?? Snapshot.Empty(now), at) : (0, Snapshot.Empty(now), GamePlace.Unread);
         return ok;
     }
 

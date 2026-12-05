@@ -20,6 +20,9 @@ internal static class MapPreview
     static (string Key, (string Label, GifTile Tile)[] Tiles)? _decoded;
     static Dictionary<string, (string Label, string File)[]>? _manifest;
 
+    /// <summary>설정 hid: the decoded tiles go (decoded again on the next hover), so a closed 설정 doesn't hold them all session.</summary>
+    internal static void LetGo() => _decoded = null;
+
     /// <returns>Null for a box with no GIF and no reader.</returns>
     /// <param name="gifs">map.json's key: the window's part, or Boss / Shadow for the labels over the game's own bar (recorded
     /// over footage, user 2026-11-10).</param>
@@ -50,8 +53,11 @@ internal static class MapPreview
         body.Children.Add(place);
         string state = mark is { Mark: DetectMark.Waiting } ? "아직 찾는 중: 점선 칸은 게임 설정 크기로 잡은 읽을 자리입니다." : mark is { } d ? Caption(d, true, now) : "";
         if (backdrop) state += (state.Length > 0 ? "\n" : "") + "뒤 화면: 스킬창을 처음 읽은 순간입니다.";
-        body.Children.Add(UiBuild.Muted(new TextBlock { Text = "Live: 지금 화면 (1초에 2번)" + (state.Length > 0 ? $"\n{state}" : "")
-            + "\n누르면 화면 인식 설정으로 이동.", FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Tight, 0, 0) }));
+        body.Children.Add(UiBuild.Muted(new TextBlock
+        {
+            Text = "Live: 지금 화면 (1초에 2번)" + (state.Length > 0 ? $"\n{state}" : "")
+            + "\n누르면 화면 인식 설정으로 이동.", FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Tight, 0, 0)
+        }));
         return Frame(body);
     }
 
@@ -110,6 +116,7 @@ internal static class MapPreview
 
     static string Caption(Detection d, bool pictured, TimeSpan now) => d.Mark switch
     {
+        DetectMark.Concrete when d.Past => "전에 이 화면 크기에서 읽었습니다. 지금은 아직 찾는 중입니다.",
         DetectMark.Concrete => $"확정된 순간 · {FeatureMapView.Ago(now - d.At)}" + (pictured ? "" : " (화면은 아직 없음)"),
         DetectMark.Failed => $"못 찾은 순간 · {FeatureMapView.Ago(now - d.At)}" + (d.Why is { } why ? $"\n{why}" : ""),
         _ => "아직 찾는 중입니다. 찾으면 그 순간의 화면이 여기 나옵니다.",

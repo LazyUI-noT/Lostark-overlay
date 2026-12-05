@@ -38,6 +38,9 @@ public sealed partial class PartySession : IDisposable
         public bool Confirmed = confirmed, RelayPending;
         /// <summary>1파티 or 2파티 (the host's word, in the Roster).</summary>
         public int Party = 1;
+        /// <summary>Its own place in the game party as it sent it (unread when its panel is not read), and whether the host moved it by hand.</summary>
+        public GamePlace Place = GamePlace.Unread;
+        public bool Pinned;
         /// <summary>The member's last DPS 미터기 figures and when they came (dropped after <see cref="MeterStale"/>).</summary>
         public MeterSample? Meter;
         public TimeSpan MeterAt;
@@ -74,6 +77,7 @@ public sealed partial class PartySession : IDisposable
     string _myName;
     IReadOnlySet<SlotGroup> _sendGroups = new HashSet<SlotGroup>();
     bool _sendGauge, _stateDirty;
+    GamePlace _myPlace = GamePlace.Unread;
 
     bool _peersDirty = true, _statusDirty = true;
     string? _notice;
@@ -162,10 +166,17 @@ public sealed partial class PartySession : IDisposable
 
     /// <summary>Other members as the overlay draws them.</summary>
     public IReadOnlyList<Player> Peers(TimeSpan now) =>
-        [.. Others().Where(m => m.Party == Self.Party).Select(m => new Player(m.Name, m.State ?? Snapshot.Empty(now), m.Look))];
+        [.. Others().Where(m => m.Party == Self.Party).Select(m => AsPlayer(m, now))];
+
+    /// <summary>Other members <paramref name="ids"/>, in that order (the game's party and slot order decided by the caller,
+    /// 게임 순서 따르기); an id that isn't a confirmed member is left out.</summary>
+    public IReadOnlyList<Player> PeersIn(IEnumerable<ulong> ids, TimeSpan now) =>
+        [.. ids.Select(id => Others().FirstOrDefault(m => m.Id == id)).OfType<Member>().Select(m => AsPlayer(m, now))];
+
+    static Player AsPlayer(Member m, TimeSpan now) => new(m.Name, m.State ?? Snapshot.Empty(now), m.Look, m.Id);
 
     /// <summary>Everyone in the session (self included), in join order, with their party.</summary>
-    public IReadOnlyList<PartyMember> Members => [.. _members.Where(m => m.Confirmed).Select(m => new PartyMember(m.Id, m.Name, m.Party))];
+    public IReadOnlyList<PartyMember> Members => [.. _members.Where(m => m.Confirmed).Select(m => new PartyMember(m.Id, m.Name, m.Party, m.Place, m.Pinned))];
 
     /// <summary>A meter sample older than this is dropped (the member stopped sharing, or left).</summary>
     public static readonly TimeSpan MeterStale = TimeSpan.FromSeconds(5);
@@ -189,7 +200,7 @@ public sealed partial class PartySession : IDisposable
     {
         if (Ended || !_isHost || party is not (1 or 2) || _members.Find(m => m.Id == id && m.Confirmed) is not { } m) return false;
         if (m.Party != party && _members.Count(x => x.Confirmed && x.Party == party) >= Membership.PartySize) return false;   // full
-        m.Party = party;
+        (m.Party, m.Pinned) = (party, true);   // the host's word now beats the game's, until the session ends
         Broadcast(MessageType.Roster, RosterBody());
         _peersDirty = true;
         return true;
@@ -204,16 +215,18 @@ public sealed partial class PartySession : IDisposable
     }
 
     /// <summary>The local snapshot and what of it to send; sent at most 20 Hz, and only when something changed.</summary>
-    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now)
+    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now, GamePlace? place = null)
     {
         var last = _mine;
+        var at = place ?? GamePlace.Unread;
         // Only what a State carries: a change the party doesn't get sends nothing, not even that something changed.
         _stateDirty |= last is null || Protocol.SentAwakening(last, send) != Protocol.SentAwakening(mine, send)
             || sendGauge && last.Gauge != mine.Gauge || last.ClassId != mine.ClassId
             || !Protocol.SentSlots(last, send).SequenceEqual(Protocol.SentSlots(mine, send)) || !last.Groups.SetEquals(mine.Groups)
             || !last.AdenSlots.Order().SequenceEqual(mine.AdenSlots.Order())
-            || !_sendGroups.SetEquals(send) || _sendGauge != sendGauge;
-        (_mine, _myName, _sendGroups, _sendGauge) = (mine, name, send, sendGauge);
+            || !_sendGroups.SetEquals(send) || _sendGauge != sendGauge || _myPlace != at;
+        (_mine, _myName, _sendGroups, _sendGauge, _myPlace) = (mine, name, send, sendGauge, at);
+        Self.Place = at;
         if (!Ended) Flush(now);
     }
 
@@ -330,8 +343,8 @@ public sealed partial class PartySession : IDisposable
         m.LastHeard = now;
         switch (type)
         {
-            case MessageType.State when Protocol.TryReadState(body, now, m.RttHalf, out _, out var snap):
-                (m.State, m.RelayPending) = (snap, true);
+            case MessageType.State when Protocol.TryReadState(body, now, m.RttHalf, out _, out var snap, out var place):
+                (m.State, m.Place, m.RelayPending) = (snap, place, true);
                 Relay(m, now);
                 _peersDirty = true;
                 break;
@@ -385,20 +398,20 @@ public sealed partial class PartySession : IDisposable
         host.LastHeard = now;
         switch (type)
         {
-            case MessageType.Roster when Protocol.TryReadRoster(body, out var roster):
+            case MessageType.Roster when Protocol.TryReadRoster(body, out var roster, out var pinned):
                 var old = _members.ToDictionary(m => m.Id);
                 _members.Clear();
                 foreach (var (id, name, party) in roster)
                 {
                     var m = old.GetValueOrDefault(id) ?? new Member(id, name, null, null, now, confirmed: true);
-                    (m.Name, m.Party) = (name, party);
+                    (m.Name, m.Party, m.Pinned) = (name, party, pinned.Contains(id));
                     _members.Add(m);
                 }
                 if (!_members.Any(m => m.Id == Id) || !_members.Contains(host)) { End("파티 공유에서 나왔습니다."); return; }
                 _statusDirty = _peersDirty = true;
                 break;
-            case MessageType.State when Protocol.TryReadState(body, now, _rttHalf, out var origin, out var snap):
-                if (origin != Id && _members.Find(m => m.Id == origin) is { } sm) { sm.State = snap; _peersDirty = true; }
+            case MessageType.State when Protocol.TryReadState(body, now, _rttHalf, out var origin, out var snap, out var place):
+                if (origin != Id && _members.Find(m => m.Id == origin) is { } sm) { (sm.State, sm.Place) = (snap, place); _peersDirty = true; }
                 break;
             case MessageType.Heartbeat when Protocol.TryReadHeartbeat(body, out var stamp, out bool reply):
                 if (!reply) Broadcast(MessageType.Heartbeat, Protocol.Heartbeat(stamp, reply: true));   // as the host's
@@ -509,7 +522,7 @@ public sealed partial class PartySession : IDisposable
     void SendRelayed(Member about, Member? to, TimeSpan now)
     {
         if (about.State is not { } s) return;
-        var body = Protocol.State(about.Id, s, s.Groups, sendGauge: true, now);   // gauge is already null if not sent
+        var body = Protocol.State(about.Id, s, s.Groups, sendGauge: true, now, about.Place);   // re-encoded from what was read, never the sender's bytes   // gauge is already null if not sent
         foreach (var t in to is null ? Others().Where(o => o != about).ToList() : [to]) Send(t, MessageType.State, body);
     }
 
@@ -517,7 +530,7 @@ public sealed partial class PartySession : IDisposable
     {
         if (_mine is null || !_stateDirty || !Welcomed) return;
         if (!force && _lastStateSent != TimeSpan.MinValue && now - _lastStateSent < MinSendGap) return;
-        Broadcast(MessageType.State, Protocol.State(Id, _mine, _sendGroups, _sendGauge, now));
+        Broadcast(MessageType.State, Protocol.State(Id, _mine, _sendGroups, _sendGauge, now, _myPlace));
         (_stateDirty, _lastStateSent) = (false, now);
     }
 
@@ -560,7 +573,8 @@ public sealed partial class PartySession : IDisposable
     /// (future, ancient, near TimeSpan.MinValue) would overflow the subtraction or skew every cooldown of that member.</summary>
     static bool PlausibleStamp(TimeSpan now, TimeSpan stamp) => stamp <= now && stamp > now - TimeSpan.FromSeconds(5);
 
-    byte[] RosterBody() => Protocol.Roster([.. _members.Where(m => m.Confirmed).Select(m => (m.Id, m.Name, m.Party))]);
+    byte[] RosterBody() => Protocol.Roster([.. _members.Where(m => m.Confirmed).Select(m => (m.Id, m.Name, m.Party))],
+        _members.Where(m => m.Confirmed && m.Pinned).Select(m => m.Id).ToHashSet());
 
     /// <summary>The name, numbered if someone else has it; a member on <paramref name="device"/> (about to be replaced by
     /// this join) doesn't count.</summary>
@@ -573,5 +587,6 @@ public sealed partial class PartySession : IDisposable
     }
 }
 
-/// <summary>A member as the party sees it: id, name and 1파티 or 2파티.</summary>
-public sealed record PartyMember(ulong Id, string Name, int Party);
+/// <summary>A member as the party sees it: id, name and 1파티 or 2파티, the game place it sent (null: none) and whether the
+/// host moved it by hand this session.</summary>
+public sealed record PartyMember(ulong Id, string Name, int Party, GamePlace? Place = null, bool Pinned = false);

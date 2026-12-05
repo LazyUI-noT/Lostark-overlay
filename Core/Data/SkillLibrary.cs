@@ -95,8 +95,7 @@ public sealed class SkillLibrary
         var file = new ClassFile(cls,
             [.. skills.Select(s => new SkillFile(s.Name, s.Kind, s.Icon, s.Subclass, [.. s.Prints.Select(p => Convert.ToBase64String(p.ToBytes()))]))]);
         var path = Path.Combine(dir, cls + ".json");
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(file, Json));
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(file, Json));
     }
 
     /// <summary>A name chip's text: the first letter of each of the first two words ("차지 스팅거" → "차스"), the first two of a

@@ -11,7 +11,7 @@ public sealed class HomeworkStore(string path)
     readonly object _gate = new();   // the save thread and the UI's 편집 take turns
 
     public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GaugeOverlay", "homework.json");
+        Path.Combine(AppPaths.Local, "homework.json");
 
     public IReadOnlyList<HomeworkClear> Load()
     {
@@ -103,8 +103,6 @@ public sealed class HomeworkStore(string path)
     void Write(List<HomeworkClear> all)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(all, SettingsStore.Json));
-        File.Move(tmp, path, overwrite: true);
+        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(all, SettingsStore.Json));
     }
 }

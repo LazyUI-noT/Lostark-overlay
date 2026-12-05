@@ -80,7 +80,7 @@ public sealed partial class OverlayCanvas
     }
 
     /// <summary>What the minimap shows: the picture, else the backdrop's fill.</summary>
-    public Brush? Backdrop => _shot.Source is { } s ? new ImageBrush(s) : _frame?.Fill;
+    public Brush? Backdrop => _shot.Source is { } s ? new ImageBrush(s) { Stretch = Stretch.UniformToFill } : _frame?.Fill;   // cropped as the picture is
 
     static ViewRect Bounds(OverlayRenderer r) => new(Canvas.GetLeft(r), Canvas.GetTop(r), r.DesiredSize.Width, r.DesiredSize.Height);
 

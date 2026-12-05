@@ -122,13 +122,16 @@ public static class UpdateCheck
     static Version Plain(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
 
     /// <summary>Release notes as plain lines for the "what's new" message: "### 새 기능" headings become "[새 기능]" with a blank
-    /// line before each group after the first, "- " or "* " bullets become "• ", bold marks and other blank lines go.</summary>
+    /// line before each group after the first, "- " or "* " bullets become "• ", bold marks and other blank lines go.
+    /// A "---" line ends the notes: the release workflow puts the build proof under it, for the release page only
+    /// (user-trust.plan.md).</summary>
     public static string PlainNotes(string markdown)
     {
         var lines = new List<string>();
         foreach (var raw in markdown.Replace("**", "").Split('\n'))
         {
             var l = raw.Trim();
+            if (l == FooterLine) break;
             if (l.Length == 0) continue;
             if (l.StartsWith('#'))
             {
@@ -142,6 +145,9 @@ public static class UpdateCheck
     }
 
     public const int MaxNotes = 1500;
+
+    /// <summary>The line the release workflow puts before its footer (the build proof).</summary>
+    public const string FooterLine = "---";
 
     /// <summary>The zip's SHA-256 against the first word of the .sha256 file ("hex  name", either case).</summary>
     public static bool HashMatches(Stream zip, string shaText)

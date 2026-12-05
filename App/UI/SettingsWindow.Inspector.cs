@@ -26,7 +26,7 @@ public partial class SettingsWindow
 
     void BuildCanvasPage()
     {
-        var canvas = _canvas = new OverlayCanvas(_s, _chars) { IsOn = CanvasWindowOn };   // 꺼진 창 are drawn faint
+        var canvas = _canvas = new OverlayCanvas(_s, _chars) { IsOn = CanvasWindowOn, Reads = part => TrayToggles.Reads(_s, part) };   // 꺼진 창 are drawn faint
         canvas.Play.Auto = () => PreviewPlayer.Gauge(_s, _chars, PreviewTarget);   // ▶ plays a fight on its own; a click still uses a box
         canvas.Selected += ShowInspector;
         canvas.GestureStarted += RecordStep;
@@ -94,9 +94,9 @@ public partial class SettingsWindow
 
     void ShowCanvasNote()
     {
-        _canvasNote.Text = _canvas?.Free == true
+        _canvasNote.Text = (_baseNote is null ? "" : _baseNote + "\n") + (_canvas?.Free == true
             ? "칸을 눌러 설정 · 끌어서 이동 · 모서리로 크기 · 막대 끝으로 길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기"
-            : "칸을 눌러 설정 · 칸을 끌어 자리 바꾸기·끼우기 (Esc로 취소) · 가장자리를 끌어 창 이동 · 모서리로 크기 · 막대 끝으로 길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기";
+            : "칸을 눌러 설정 · 칸을 끌어 자리 바꾸기·끼우기 (Esc로 취소) · 가장자리를 끌어 창 이동 · 모서리로 크기 · 막대 끝으로 길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기");
     }
 
     static CheckBox ToolCheck(string text, bool value, Action<bool> set, string? help)
@@ -162,7 +162,7 @@ public partial class SettingsWindow
             {
                 // The chip's text (편집 중's 직업각인, edit-follows-pick.plan.md); what isn't in a profile says so after it.
                 "Skills" => $"{BadgeText()}에 적용 · {SkillColorsNote}",
-                "Plate" => $"{BadgeText()}에 적용 · 쿨 진행과 남은 쿨은 프로필과 상관없이 직업각인마다 저장됩니다.",
+                "Plate" => $"{BadgeText()}에 적용 · 쿨 진행과 남은 쿨은 이 프로필의 직업각인마다 저장됩니다.",
                 "BuffBar" => $"{ProfileBadge.ProfileText(_s.ActiveProfile)}: 모든 직업각인에 적용",   // 버프 막대 is one per profile (user, 2026-11-13)
                 "Party" => $"자리: {ProfileBadge.ProfileText(_s.ActiveProfile)} · 모양: 클래스마다 저장",
                 // 줄 수 창's look and 디버프 숨김 are one per profile (user, 2026-11-14); the windows' spots stay per 직업각인.
@@ -196,7 +196,7 @@ public partial class SettingsWindow
             ("게이지", new("Gauge", Part.게이지, null)), ("버프 막대", new("BuffBar", FreeLayout.FirstBuff, null)), ("디버프", new("Debuff", null, 0)),
         };
         if (_s.Party.ShowOthersBySlot.Count > 0) chips.Add(("파티원", new("Party", null, null)));
-        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("줄 수", new("Raid", null, null)), ("복사", new("Copy", null, null))]);
+        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("서포터", new("Support", null, null)), ("줄 수", new("Raid", null, null)), ("복사", new("Copy", null, null))]);
         var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
         foreach (var (text, target) in chips)
         {
@@ -213,7 +213,7 @@ public partial class SettingsWindow
     Button? FooterReset(CanvasBox? box) => box?.Kind switch
     {
         null or "Plate" or "Skills" => ResetButton("기본값으로", "전체와 칸 모양(불투명도, 남은 쿨, 쿨 진행, 초각스, 금테)을 되돌립니다. 위치, 크기, 배경판 색은 남습니다.", () => SettingsResets.Display(Target)),   // 편집 중's look
-        "Gauge" => ResetButton("기본값으로", "게이지의 색·두께·읽기 방식과 모든 클래스·직업각인의 막대 모양(구분선, 색, 빛)을 되돌립니다. 클래스의 게이지 규칙과 배운 게이지 값은 남습니다.", () => SettingsResets.Gauge(Target)),
+        "Gauge" => ResetButton("기본값으로", "게이지의 색·두께·게이지 읽기와 모든 클래스·직업각인의 막대 모양(구분선, 색, 빛)을 되돌립니다. 클래스의 게이지 규칙과 배운 게이지 값은 남습니다.", () => SettingsResets.Gauge(Target)),
         _ => null,
     };
 
@@ -238,7 +238,7 @@ public partial class SettingsWindow
                 ShowBox(part, plate: false);
                 return (SlotWithKey(_s, (SlotId)part), "스킬 칸: 색과 효과는 이 칸, 크기와 보이기는 모든 칸에 적용됩니다.", [BoxTab, _secSkillLook, _skillsClass]);
             case { Kind: "Gauge" }:
-                return ("아덴 게이지", "아덴 게이지의 모양, 색, 읽기 방식입니다.", [GaugeBox]);
+                return ("아덴 게이지", "아덴 게이지의 모양, 색, 게이지 읽기입니다.", [GaugeBox, GaugeBarBox]);
             case { Kind: "BuffBar", Part: { } bar }:
                 // The buff section already holds every bar's rows: no second copy in 칸 옵션, scroll to the clicked bar's.
                 ScrollToBuff((BuffKind)(bar - FreeLayout.FirstBuff));
@@ -246,17 +246,19 @@ public partial class SettingsWindow
             case { Kind: "Debuff", Debuff: { } d }:
                 // Same as the buff bars: the section already holds this box's size rows.
                 ScrollToDebuff(d);
-                return ("디버프", "디버프 칸입니다. MP 바 위의 내 디버프와 보스 체력바 아래 빨강·파랑 숫자를 보여 줍니다.", [_secBuffs]);
+                return ("디버프", "디버프 칸입니다. MP 바 위의 내 디버프와 보스 체력바 아래 빨강·파랑 숫자를 보여 줍니다.", [_secDebuffs]);
             case { Kind: "Ring" }:
-                return ("전투자원 창", "브레이커의 기력(왼쪽)과 충격(오른쪽)입니다.", [GaugeBox]);
+                return ("전투자원 창", "브레이커의 기력(왼쪽)과 충격(오른쪽)입니다.", [GaugeBox, GaugeBarBox]);
             case { Kind: "Raid" }:
                 return ("레이드 줄 수 창", "보스 체력바의 줄 수를 보여 주고, 정한 줄 수에서 빛납니다. 관문과 빛날 줄 수는 레이드에서 정합니다.", [_secRaidCount]);
             case { Kind: "Judgment" }:
                 return ("단심", "단죄·심판 룬의 심판 시간입니다.", [_secOther]);
             case { Kind: "Amsu" }:
                 return ("암흑수류탄", "보스에 걸린 암흑수류탄의 남은 시간입니다.", [_secAmsu]);
+            case { Kind: "Support" }:
+                return ("서포터 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
             case { Kind: "Party" }:
-                return ("파티원 창", "파티원 칸의 모양입니다. 클래스마다 따로 저장됩니다.", [_secMembers]);
+                return ("파티원 창", "파티원 칸의 모양입니다. 프로필과 클래스마다 따로 저장됩니다.", [_secMembers]);
             case { Kind: "Plate" }:
                 ShowBox(null, plate: true);
                 return ("스킬창", "스킬 칸과 게이지가 든 창 전체의 모양입니다.", [BoxTab, _secApart, _secDisplay]);
@@ -274,6 +276,7 @@ public partial class SettingsWindow
         "BuffBar" or "Debuff" => AreaBuffs,
         "Judgment" => AreaJudgment,
         "Amsu" => AreaAmsu,
+        "Support" => AreaSupportHp,
         "Raid" => AreaRaid,
         "Party" => AreaParty,
         _ => null,

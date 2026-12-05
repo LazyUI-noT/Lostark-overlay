@@ -96,7 +96,7 @@ internal sealed partial class FeatureMapView : Canvas
         if (IsLoaded && Signature() != _drawnFrom) Build();
     }
 
-    string Signature() => string.Join(",", FeatureMap.Boxes.Select(b => $"{b.Id}:{_detect.GetValueOrDefault(b.Id)?.Mark}"));
+    string Signature() => string.Join(",", FeatureMap.Boxes.Select(b => _detect.GetValueOrDefault(b.Id) is { } d ? $"{b.Id}:{d.Mark}{d.Past}" : b.Id));
 
     /// <param name="open">The boxes opened by hand, kept by 설정 across rebuilds.</param>
     /// <param name="changed">After a switch: 설정 saves and refills the page (the map with it).</param>
@@ -107,7 +107,8 @@ internal sealed partial class FeatureMapView : Canvas
         Grid.SetIsSharedSizeScope(this, true);   // every switch key on the map shares one width (Pill)
         // Empty map: a left drag pans, a left click lets go of the pinned box. The middle button pans from anywhere.
         MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left && e.OriginalSource == this) StartPan(e); };
-        MouseMove += (_, e) => Pan(e);
+        MouseMove += (_, e) => { Pan(e); Aim(e); };
+        MouseLeave += (_, _) => { if (_focusLine is { } held) LeaveLine(held); };
         MouseUp += (_, e) =>
         {
             if (_pan is not { } p || e.ChangedButton != p.Button) return;
@@ -128,9 +129,11 @@ internal sealed partial class FeatureMapView : Canvas
         {
             HidePreview();
             StopPan();
+            _leaveWait.Stop();
             if (_owner is not null) _owner.Deactivated -= HideOnDeactivated;
         };
         _previewWait.Tick += (_, _) => ShowPreview();
+        _leaveWait.Tick += LeftForGood;
     }
 
     /// <summary>Faces first, each top box at the top-left with its open inner boxes, to measure them; then <see cref="MetroRoute.Layout"/>
@@ -144,7 +147,10 @@ internal sealed partial class FeatureMapView : Canvas
         _lines.Clear();
         _party.Clear();
         _rings.Clear();
-        _ringsFor = null;
+        _ringParts.Clear();
+        (_ringsFor, _focusLine, _card) = (null, null, null);
+        _focusMarks.Clear();
+        _leaveWait.Stop();
         _cpu.Clear();
         (_hover, _hoverLine, _hoverCuts) = (_demoHover, null, false);
         _drawnFrom = Signature();
@@ -160,6 +166,7 @@ internal sealed partial class FeatureMapView : Canvas
         var layout = MetroRoute.Layout(ColumnWidths, boxes, inner, [.. links.Select(l => l.Link)]);
         Arrange(layout, links);
         Highlight();
+        DemoFocusLine();
     }
 
     string TopOf(string id)
@@ -294,12 +301,14 @@ internal sealed partial class FeatureMapView : Canvas
         };
         face.MouseEnter += (_, _) =>
         {
+            _leaveWait.Stop();
             _hover = _demoHover ?? box.Id;   // --map-hover holds against the real mouse
+            if (_focusLine is { } held && !Answers(held)) _focusLine = null;   // straight into another box: its line can't stay in focus
             Highlight();
             bool onChip = chip is { IsMouseOver: true };   // came straight onto the chip: its card, whichever enter comes first
             WaitForPreview(box.Id, onChip ? chip! : face, onChip);
         };
-        face.MouseLeave += (_, _) => { if (_hover == box.Id && _demoHover is null) _hover = null; Highlight(); HidePreview(); };
+        face.MouseLeave += (_, _) => { if (_hover == box.Id && _demoHover is null) LeaveSoon(); HidePreview(); };   // a moment to reach one of its lines
         if (chip is not null)
         {
             chip.MouseEnter += (_, _) => WaitForPreview(box.Id, chip, true);
@@ -419,7 +428,7 @@ internal sealed partial class FeatureMapView : Canvas
     UIElement Chip(Detection d)
     {
         var (mark, colour, _) = Look(d);
-        return Badge($"읽는 중 {mark}", colour);
+        return Badge(d.Past ? $"전에 읽음 {mark}" : $"읽는 중 {mark}", colour);
     }
 
     /// <summary>The state chip of a box with no read mark: the API key's 있음 / 없음, else 켜짐 / 표시 안 함 / 꺼짐 (null: no state).</summary>
@@ -432,7 +441,10 @@ internal sealed partial class FeatureMapView : Canvas
             state = box.Choices[0][i] switch { "끄기" => BoxState.Off, "표시 안 함" => BoxState.Hidden, _ => BoxState.On };
         return state switch
         {
-            BoxState.On => Badge("켜짐", Green), BoxState.Hidden => Badge("표시 안 함", Blue), BoxState.Off => Badge("꺼짐", Grey), _ => null,
+            BoxState.On => Badge("켜짐", Green),
+            BoxState.Hidden => Badge("표시 안 함", Blue),
+            BoxState.Off => Badge("꺼짐", Grey),
+            _ => null,
         };
     }
 
@@ -465,7 +477,7 @@ internal sealed partial class FeatureMapView : Canvas
     internal static (string Mark, Color Colour, string State) Look(Detection? d) => d?.Mark switch
     {
         null => ("", Grey, "꺼짐"),
-        DetectMark.Concrete => ("✓", Green, "읽는 중"),
+        DetectMark.Concrete => ("✓", Green, d.Past ? "전에 읽음" : "읽는 중"),
         DetectMark.Failed => ("!", Cut, "읽어야 하는데 못 읽음"),
         _ => ("?", Waiting, "아직 찾는 중"),
     };

@@ -57,6 +57,18 @@ public partial class SettingsWindow
 
     internal double? DemoRowOpacity() => _registry.ElementOf(_demoRow ?? "")?.Opacity;
 
+    /// <summary>--demo --motion=fold: the open section folded shut as a click would (the slide), and opened again.</summary>
+    internal void DemoFoldClick()
+    {
+        bool shut = !_area.AllFolded;
+        _area.AllFolded = shut;
+        _fold?.Open(shut ? null : _area.Shown, animate: true);
+    }
+
+    internal void DemoFoldPage() => ShowTab(AreaSupportHp);   // a page with two sections
+
+    internal double? DemoFoldHeight() => _fold?.BodyHeight;
+
     internal void DemoMapToggle(string id) => _map?.DemoToggle(id);
 
     static System.Drawing.Rectangle? ScreenBounds(FrameworkElement? e, int pad)

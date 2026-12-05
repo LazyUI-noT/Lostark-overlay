@@ -11,7 +11,7 @@ namespace GaugeOverlay.Core.Data;
 public sealed class GaugeFilter
 {
     /// <summary>Agreeing reads in a row before a value is taken: 5 for an orb (its shine and veils), 3 for 브레이커's ring, whose
-    /// plateaus are clean and step about once a second (BreakerSweep ring sweep: only 1–2 read blips).</summary>
+    /// plateaus are clean and step about once a second (the ring sweep, since removed: only 1–2 read blips).</summary>
     public int Run { get; init; } = 5;
     const double Spread = 0.06;
     /// <summary>How long after a key press its drop may show (the game draws it about 0.4 s after the press).</summary>

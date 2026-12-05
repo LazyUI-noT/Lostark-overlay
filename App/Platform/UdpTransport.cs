@@ -24,7 +24,7 @@ public sealed class UdpTransport : IDisposable
     public void Send(byte[] data, IPEndPoint to)
     {
         try { _udp.Send(data, data.Length, to); }
-        catch (Exception e) when (e is SocketException or ObjectDisposedException) { }
+        catch (Exception e) when (e is SocketException or ObjectDisposedException) { }   // a peer gone or the socket closing: a lost datagram, like any UDP loss
     }
 
     async Task Loop()
@@ -36,7 +36,7 @@ public sealed class UdpTransport : IDisposable
                 var r = await _udp.ReceiveAsync(_stop.Token);
                 Received?.Invoke(r.Buffer, r.RemoteEndPoint);
             }
-            catch (SocketException) { }
+            catch (SocketException) { }   // ICMP reset from one peer (SioUdpConnReset covers most): keep receiving from the rest
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { return; }
         }
     }

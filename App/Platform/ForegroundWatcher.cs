@@ -41,7 +41,7 @@ public sealed partial class ForegroundWatcher : IDisposable
     public void Recheck() => Update(GetForegroundWindow());
 
     /// <summary>The 설정 window's handle (0: not created yet): it, or a dialog it owns (colour picker), in front counts as
-    /// <see cref="IsOwnForeground"/>. Not any window of the app: the first-run window and tray menus don't.</summary>
+    /// <see cref="IsOwnForeground"/>. Not any window of the app: 시작하기 and tray menus don't.</summary>
     public IntPtr OwnWindow { get; set; }
 
     /// <summary>True while <see cref="OwnWindow"/> or a window it owns is in the foreground.</summary>
@@ -49,6 +49,17 @@ public sealed partial class ForegroundWatcher : IDisposable
 
     /// <summary>New value of <see cref="IsOwnForeground"/>; raised only when it changes.</summary>
     public event Action<bool>? OwnChanged;
+
+    /// <summary>The front window again, by asking rather than by the event (App, every second): a missed or misread
+    /// EVENT_SYSTEM_FOREGROUND left the overlays shown over another app or hidden over the game (user, 2026-12-05, Alt+Tab).
+    /// Logged, so a missed event shows in the log.</summary>
+    public void Verify()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == 0 || IsGame(hwnd) == IsGameForeground) return;
+        Trace.WriteLine($"[fg] missed: {GameWindow.ClassOf(hwnd)} in front, the game {(IsGameForeground ? "was" : "wasn't")} by the events");
+        Update(hwnd);
+    }
 
     private void Update(IntPtr hwnd)
     {
@@ -66,6 +77,7 @@ public sealed partial class ForegroundWatcher : IDisposable
             OtherChanged?.Invoke(other);
         }
         if (game == IsGameForeground) return;
+        Trace.WriteLine($"[fg] {(game ? "game" : "not game")}: {(hwnd == 0 ? "none" : GameWindow.ClassOf(hwnd))}{(hwnd != 0 && GameWindow.IsMinimized(hwnd) ? " (minimised)" : "")}");
         IsGameForeground = game;
         Changed?.Invoke(game);
     }
@@ -92,7 +104,8 @@ public sealed partial class ForegroundWatcher : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial IntPtr SetWinEventHook(uint min, uint max, IntPtr module, IntPtr proc, uint pid, uint thread, uint flags);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool UnhookWinEvent(IntPtr hook);
     [LibraryImport("user32.dll")] private static partial IntPtr GetForegroundWindow();
     [LibraryImport("user32.dll")] private static partial IntPtr GetWindow(IntPtr hwnd, uint cmd);

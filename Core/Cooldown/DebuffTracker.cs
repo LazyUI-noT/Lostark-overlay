@@ -18,8 +18,10 @@ public static class DebuffTracker
         if (!hudVisible)
             return prev with
             {
-                Blue = prev.Blue is { } b ? b with { SeenAt = now } : null, Red = prev.Red is { } r ? r with { SeenAt = now } : null,
-                Lightning = prev.Lightning is { } l ? l with { SeenAt = now } : null, Swap = prev.Swap is { } w ? w with { SeenAt = now } : null,
+                Blue = prev.Blue is { } b ? b with { SeenAt = now } : null,
+                Red = prev.Red is { } r ? r with { SeenAt = now } : null,
+                Lightning = prev.Lightning is { } l ? l with { SeenAt = now } : null,
+                Swap = prev.Swap is { } w ? w with { SeenAt = now } : null,
                 BossSeenAt = prev.BossRed is null ? prev.BossSeenAt : now,
                 Duelist = Duel(prev.Duelist, false, false, now),
             };
@@ -38,8 +40,10 @@ public static class DebuffTracker
 
         var next = prev with
         {
-            Blue = Mark(DebuffKind.파랑, prev.Blue), Red = Mark(DebuffKind.빨강, prev.Red),
-            Lightning = Mark(DebuffKind.번개, prev.Lightning), Swap = Mark(DebuffKind.교체, prev.Swap),
+            Blue = Mark(DebuffKind.파랑, prev.Blue),
+            Red = Mark(DebuffKind.빨강, prev.Red),
+            Lightning = Mark(DebuffKind.번개, prev.Lightning),
+            Swap = Mark(DebuffKind.교체, prev.Swap),
             Duelist = Duel(prev.Duelist, reads.Any(r => r.Kind == DebuffKind.결투자), reads.Any(r => r.Kind is DebuffKind.파랑 or DebuffKind.빨강), now),
         };
         // One sigil at a time: the one just seen replaces the other at once.

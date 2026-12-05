@@ -27,8 +27,6 @@ public sealed class GaugeGainsStore(string path)
     public void Save(IReadOnlyDictionary<string, IReadOnlyDictionary<string, Gain>> all)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(all, SettingsStore.Json));
-        File.Move(tmp, path, overwrite: true);
+        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(all, SettingsStore.Json));
     }
 }

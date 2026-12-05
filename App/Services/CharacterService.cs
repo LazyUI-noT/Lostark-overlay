@@ -135,10 +135,11 @@ public sealed class CharacterService(Settings settings, string profilesDir)
 
     /// <summary>The user picked this character (tray, 설정 캐릭터, first run: all come here): it becomes active, and the next
     /// emblem capture is learned for it instead of switching back to a character whose emblem it resembles. Its 직업각인 is
-    /// remembered for the class (Settings.SubclassHistory).</summary>
-    public void Pick(string family, string className, string subclass)
+    /// remembered for the class (Settings.SubclassHistory), unless it is <paramref name="guessed"/> (<see cref="NameSwitch"/>).</summary>
+    public void Pick(string family, string className, string subclass, bool guessed = false)
     {
-        settings.PickCharacter(family, className, subclass, remember: true);
+        settings.PickCharacter(family, className, subclass, remember: !guessed);
+        settings.GuessedCharacter = guessed ? settings.ActiveCharacter : null;
         _picked = true;
         ForgetRequests();
         Picked?.Invoke();
@@ -285,6 +286,7 @@ public sealed class CharacterService(Settings settings, string profilesDir)
         }
         if (sub != c.Subclass) return Detected(sub);
         settings.SubclassHistory[cls.Name] = sub;
+        settings.GuessedCharacter = null;
         return asked && !quiet ? $"직업각인이 {Josa.By(sub)} 맞습니다." : null;
     }
 
@@ -346,8 +348,18 @@ public sealed class CharacterService(Settings settings, string profilesDir)
             string? known = pick.Subclass is { } s && cls.Subclasses.ContainsKey(s) ? s : null;
             string sub = known ?? cls.Remembered(settings.SubclassHistory) ?? cls.Subclasses.Keys.First();
             settings.PickCharacter(cls.Family, cls.Name, sub, remember: known is not null);
+            settings.GuessedCharacter = null;
             OrbAsked = known is null && OrbHue.For(cls.Name) is not null;   // switched by 성운멸쇄권: the orb's colour tells the 직업각인
             note = $"클래스를 {cls.Name} · {Josa.By(sub)} 바꿨습니다.";
+        }
+        else if (ActiveClass is { } same && same.Name == active)
+        {
+            // Same class: a 직업각인 the read tells (권왕파천무 → 수라의길) is applied; one it can't tell (브레이커 has no 초각스 icons,
+            // 성운멸쇄권 is shared) asks the orb's colour.
+            // Not on a greyed bar (its fast path has no lead check) and not for shared skills.
+            if (!greyed && !same.SameSkills && ClassDetect.NewSubclass(found, active, Active?.Subclass) is { } s && same.Subclasses.ContainsKey(s))
+                note = Detected(s);   // remembers it in SubclassHistory
+            else if (ClassDetect.AskOrb(found, active, OrbHue.For(active) is not null)) OrbAsked = true;
         }
         if (watch) ReadSubclassQuietly();
         return note;
@@ -374,6 +386,7 @@ public sealed class CharacterService(Settings settings, string profilesDir)
         }
         _icons = null;   // loaded again at the next read
         settings.SubclassHistory[cls.Name] = sub;
+        settings.GuessedCharacter = null;
         var missing = cls.Subclasses.Keys.Where(s => s != sub && !HasIcon(cls, s)).ToList();
         return missing.Count == 0 ? $"{cls.Name} · {sub}의 초각스 아이콘을 등록했습니다. 이제 직업각인을 알아볼 수 있습니다."
             : $"{cls.Name} · {sub}의 초각스 아이콘을 등록했습니다. {string.Join(", ", missing)}도 등록하면 직업각인을 알아볼 수 있습니다.";
@@ -401,12 +414,14 @@ public sealed class CharacterService(Settings settings, string profilesDir)
         OrbAsked = false;
         if (Active is not { } c || ActiveClass is not { } cls || !cls.Subclasses.ContainsKey(sub)) return null;
         settings.SubclassHistory[cls.Name] = sub;
+        settings.GuessedCharacter = null;
         return sub == c.Subclass ? null : Detected(sub);
     }
 
     string Detected(string sub)
     {
         settings.DetectedSubclass(sub);
+        settings.GuessedCharacter = null;
         return $"직업각인을 {Josa.By(sub)} 바꿨습니다.";
     }
 

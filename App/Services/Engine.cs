@@ -47,7 +47,7 @@ public sealed partial class Engine : IDisposable
         AmsuRate AmsuRate = AmsuRate.높음, int ReadsPerSecond = ReadSteps.Default, Raid DebuffPick = Raid.없음, bool PartsInRaidOnly = false,
         int BossCount = Geometry.MaxIconsAny, int? BossShown = null, int BuffShown = int.MaxValue, bool HomeworkRead = false, double BossHpEvery = MeterSettings.DefaultHpEvery,
         RingDefs? Ring = null, (string Below, string Above)? OrbPick = null, bool BrandOn = false, bool BuffsRaidOnly = false,
-        bool RingRaidOnly = false, bool JudgmentRaidOnly = false, bool AutoAsAlways = false, Func<double, (int Count, int Shown)>? BuffRowAt = null)
+        bool RingRaidOnly = false, bool JudgmentRaidOnly = false, bool AutoAsAlways = false, Func<double, (int Count, int Shown)>? BuffRowAt = null, bool AutoFit = false)
     {
         /// <summary>직접 입력: the 해상도 and 21:9 given, or the game window's size while no 해상도 is picked; null when off.</summary>
         public (double Hud, ManualScreen Screen)? Manual(PixelRect client) =>
@@ -102,9 +102,7 @@ public sealed partial class Engine : IDisposable
     /// no game or no frame came.</summary>
     public event Action<object, Image?, PixelRect>? ScreenshotCaptured;
 
-    static readonly TimeSpan LabelEvery = TimeSpan.FromMilliseconds(250), PollEvery = TimeSpan.FromMilliseconds(100),
-        BuffEvery = TimeSpan.FromMilliseconds(50),   // the wait for a new buff halves (user, 2026-11-09, icon-gates Latency)
-        ViewportEvery = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan ViewportEvery = TimeSpan.FromSeconds(2);
     static readonly TimeSpan ShotWait = TimeSpan.FromSeconds(2);
     const int FitWaitSteps = 20, TaskbarSettleMs = 500;   // 스킬창 맞추기: up to 2 s for the game to come to the front
 
@@ -124,7 +122,6 @@ public sealed partial class Engine : IDisposable
     bool _buffsOn, _gaugeOn, _debuffsOn;   // planned this step (Publish reads these, not the live config)
     DebuffStatus _debuffs = DebuffStatus.None;
     TimeSpan _lastBoss = TimeSpan.MinValue;
-    static readonly TimeSpan BossEvery = TimeSpan.FromMilliseconds(500);   // the boss's counts change only on a swap
     // Debuff icons: 3 a second with none up, 5 while one is (boxes filled from the left, plus the next); the 결투자's timer
     // 10 a second in between, its ticks putting the countdown back to when it really came (DebuffTracker.DuelTimer).
     DebuffSlots _slots = DebuffSlots.None;   // your debuff row at the last read and when each pass ran (DebuffSchedule: cadence v2)
@@ -156,7 +153,7 @@ public sealed partial class Engine : IDisposable
     static readonly TimeSpan GainsSaveEvery = TimeSpan.FromMinutes(1);
     string? _adenFile;   // the 아덴2 calibration file the 아덴 calibrations were loaded for (class, spots, 수동 조정)
     readonly SlotCalibration?[] _cal = new SlotCalibration?[SlotInfo.All.Length];
-    readonly Dictionary<PixelRect, Image> _buffers = [];
+    readonly AreaBuffers _buffers = new();   // by exact area; idle ones let go past AreaBuffers.Kept
     TimeSpan _lastStep = TimeSpan.MinValue;   // the last read step (ReadSteps)
     ICaptureSource? _source;
     IntPtr _hwnd, _monitor;
@@ -283,6 +280,12 @@ public sealed partial class Engine : IDisposable
     /// <summary>스킬창 다시 맞추기 / 테스트 모드: captures the class emblem and the next ready 초각스 slot once.</summary>
     public void RequestDetect() => _detectRequested = true;
 
+    /// <summary>테스트 모드, a window picked (user, 2026-12-05): its picture, fit and 버프 크기 are found again on the video now in it,
+    /// not kept from the last video in the same window.</summary>
+    public void RequestTestRefind(IntPtr window) => Interlocked.Exchange(ref _testRefindFor, window);
+
+    IntPtr _testRefindFor;   // the window picked, so a pick landing mid-step still clears that window and not the one before
+
     /// <summary>스킬 등록: the 일반 slots ready on the next frame the bar is certainly on screen (<see cref="SkillsCaptured"/>).</summary>
     public void RequestSkills() => _skillsRequested = true;
 
@@ -337,18 +340,7 @@ public sealed partial class Engine : IDisposable
         if (_gainsReset) { _gainsReset = false; ForgetGains(); }   // also with no game running
         if (!EnsureGame())
         {
-            GameGoneBehind();
-            if (_fitRequested)
-            {
-                _fitRequested = false;
-                FitFinished?.Invoke(_vp, null, "게임이 실행 중이 아닙니다. 게임을 켜고 다시 시도하세요.", null, _testMode, false);
-            }
-            if (_revertRequested)
-            {
-                _revertRequested = false;   // never kept for a video opened later
-                FitFinished?.Invoke(_vp, null, "고른 창이 보이지 않아 되돌리지 못했습니다.", null, _testMode, false);
-            }
-            if (Interlocked.Exchange(ref _shotFor, null) is { } missed) ScreenshotCaptured?.Invoke(missed, null, default);
+            GameGone();
             Thread.Sleep(1000);
             return;
         }
@@ -367,6 +359,7 @@ public sealed partial class Engine : IDisposable
             return;
         }
         if (_revertRequested) { _revertRequested = false; RevertFit(); return; }
+        if (_hudRefitRequested) { _hudRefitRequested = false; HudRefit(); return; }
         if (!EnsureFit()) { GameGoneBehind(); Thread.Sleep(200); return; }
         PreviewStep();
         if (_fit is null) return;   // a preview just ended: the saved fit is resolved next step
@@ -376,25 +369,43 @@ public sealed partial class Engine : IDisposable
         if (!BackgroundRead.MayRead(_readBehind, _otherApp, _testMode, _sourceSeesBehind, _view))
         {
             _presence = _presence.Away(now);   // the dungeon, 줄 수 and 암수 are still there on return
-            if (Advance(now) | _gaugeSpent) { _gaugeSpent = false; Publish(now); }
+            AdvanceAndPublish(now);
             Thread.Sleep(50);
             return;
         }
+        StepReads(now);
+    }
+
+    /// <summary>No game window: what was asked for is answered, not kept for a later one.</summary>
+    void GameGone()
+    {
+        GameGoneBehind();
+        if (_fitRequested)
+        {
+            _fitRequested = false;
+            FitFinished?.Invoke(_vp, null, "게임이 실행 중이 아닙니다. 게임을 켜고 다시 시도하세요.", null, _testMode, false);
+        }
+        if (_revertRequested)
+        {
+            _revertRequested = false;   // never kept for a video opened later
+            FitFinished?.Invoke(_vp, null, "고른 창이 보이지 않아 되돌리지 못했습니다.", null, _testMode, false);
+        }
+        if (Interlocked.Exchange(ref _shotFor, null) is { } missed) ScreenshotCaptured?.Invoke(missed, null, default);
+    }
+
+    /// <summary>A step allowed to read the screen: the requests, the 초당 읽기 횟수 gate, what is due, then the capture and its reads.</summary>
+    void StepReads(TimeSpan now)
+    {
         Volatile.Write(ref _readingSinceTicks, FightRecorder.ReadingSince(now, ReadAt, ReadingSince).Ticks);
         Volatile.Write(ref _readAtTicks, now.Ticks);
         if (_testMode) StepTestBuffSize(now);
-        // Detection runs only when asked (스킬창 다시 맞추기, 테스트 모드, a pick by hand), never on its own: after a raid
-        // cutscene it used to pick the wrong class.
-        // Both in one tick: the full detection wins.
-        if (_emblemRequested) { _emblemRequested = false; _emblemPending = true; _subclassPending = false; }
-        if (_detectRequested) { _detectRequested = false; _emblemPending = _subclassPending = true; }
-        if (_subclassRequested) { _subclassRequested = false; _subclassPending = true; }
+        TakeDetectRequests();
 
         var config = _config;
         // 초당 읽기 횟수: at most this many read steps a second, whatever the monitor's refresh rate (ReadSteps).
         if (!ReadSteps.Due(_lastStep, config.ReadsPerSecond, now))
         {
-            if (Advance(now) | _gaugeSpent) { _gaugeSpent = false; Publish(now); }
+            AdvanceAndPublish(now);
             Thread.Sleep(ReadSteps.Idle(_lastStep, config.ReadsPerSecond, now));
             return;
         }
@@ -404,15 +415,47 @@ public sealed partial class Engine : IDisposable
         var due = now + ReadSteps.Slack(config.ReadsPerSecond);
         // A slot or label that is neither shown nor sent isn't read (ClassProfiles.Reads).
         var slots = _scheduler.Due(due, _states).Where(s => !config.Reads.Skip.Contains(s)).ToList();
-        bool voteOnly = config.Reads.VoteOnly && Elapsed(due, _lastVote, LabelEvery);   // 스킬창 읽기 off: the bar's HUD vote only
-        if (voteOnly) { slots = [.. SlotInfo.All.Where(s => _cal[(int)s] is not null)]; _lastVote = due; }
-        bool wantLabel = config.Reads.Label && Elapsed(due, _lastLabel, LabelEvery);
-        // The buff row is polled every 50 ms, 단심 / 레이드 / 암수 every 100 ms and the gauge by GaugePace, whether or not a slot is due.
-        bool poll = Elapsed(due, _lastPoll, PollEvery), buffPoll = Elapsed(due, _lastBuff, BuffEvery);
         var gaugeDef = config.Reads.Gauge ? config.Gauge : null;
+        SwitchCharacter(config, now);
+        (_buffsOn, _gaugeOn, _debuffsOn) = (config.Reads.BuffSize is not null, gaugeDef is not null, DebuffRaid(config, now) != Raid.없음);
+        // Each read by its own cadence, whether or not a slot is due (StepDue): the buff row every 50 ms, 단심 / 레이드 / 암수
+        // every 100 ms, the gauge and ring by GaugePace, the debuff row by cadence v2. 위치 조정's live 버프 크기, then 테스트
+        // 모드's (memory only), then 설정's sizes both rows.
+        var step = StepDue.Of(
+            new StepClock(due, _lastVote, _lastLabel, _lastPoll, _lastBuff, _lastBoss, _lastGauge, _lastRing, _lastPreview, _castAt, _gaugeFilter.Armed(due)),
+            new StepAsks(config.Reads.VoteOnly, config.Reads.Label, gaugeDef is not null, config.Ring is not null && !_ringWaits,
+                config.Reads.BuffSize, _buffsWait, config.DebuffSize, _debuffsOn, _slots, _previewing,
+                _previewing ? _previewBuffSize : null, _testMode ? _testFits.BuffSize : null));
+        if (step.VoteOnly) { slots = [.. SlotInfo.All.Where(s => _cal[(int)s] is not null)]; _lastVote = due; }   // 스킬창 읽기 off: the bar's HUD vote only
+        if (!step.Gauge) gaugeDef = null;
+        var ringDefs = step.Ring ? config.Ring : null;
+        var sides = SideAreasOf(config, step, due, now);
+        if (step.Idle(slots.Count, sides.Judging, sides.Raiding, sides.Any))
+        {
+            AdvanceAndPublish(now);
+            Thread.Sleep(4);
+            return;
+        }
+        var shots = FillPlan(config, step, slots, gaugeDef, ringDefs, sides, due);
+        if (!Capture(sides.Pictures, out var t)) return;
+        ReadStep(config, step, slots, gaugeDef, ringDefs, sides, shots, now, t);
+    }
+
+    /// <summary>Detection runs only when asked (스킬창 다시 맞추기, 테스트 모드, a pick by hand), never on its own: after a raid
+    /// cutscene it used to pick the wrong class. Both in one tick: the full detection wins.</summary>
+    void TakeDetectRequests()
+    {
+        if (_emblemRequested) { _emblemRequested = false; _emblemPending = true; _subclassPending = false; }
+        if (_detectRequested) { _detectRequested = false; _emblemPending = _subclassPending = true; }
+        if (_subclassRequested) { _subclassRequested = false; _subclassPending = true; }
+    }
+
+    /// <summary>What a new character, class, gauge or ring starts afresh, and the reads that follow the raid or the presence.</summary>
+    void SwitchCharacter(Config config, TimeSpan now)
+    {
         if (config.Gauge != _gaugeFrom) { (_gaugeFrom, _gauge) = (config.Gauge, null); _gaugeFilter.Reset(); _spender.Reset(); _orbVote = OrbVote.Empty; }   // another character: not its value
         if (config.OrbPick != _orbPickFrom) (_orbPickFrom, _orbVote) = (config.OrbPick, OrbVote.Empty);   // asked again: no hues from before
-        if (config.Ring != _ringFrom) { (_ringFrom, _ring) = (config.Ring, null); _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cueLogged = NothingLogged; }
+        if (config.Ring != _ringFrom) { (_ringFrom, _ring) = (config.Ring, null); ResetRing(); }
         if (config.Character != _cueFor) (_cueFor, _cue, _cueLogged) = (config.Character, new(), NothingLogged);   // another character: no cue or learned sides from before
         if (config.Character != _gainsFor) SwitchGains(config.Character);
         if (config.Character != _stacksFor) { _stacksFor = config.Character; _stackLearner.Reset(); }
@@ -423,220 +466,7 @@ public sealed partial class Engine : IDisposable
         _gaugeFilter.FollowsDrain = config.GaugeRule?.DrainSlot is not null;
         // Another class: its own 아덴 spots and ready looks (the file name holds both, SlotCalibration.FileName).
         if (CalibrationFile(SlotId.아덴2, config) is var aden && aden != _adenFile) { _adenFile = aden; ReloadAden(config); }
-        (_buffsOn, _gaugeOn, _debuffsOn) = (config.Reads.BuffSize is not null, gaugeDef is not null, DebuffRaid(config, now) != Raid.없음);
-        // 위치 조정 tries a 버프 크기 live: both rows read at it until 적용 stores it in 설정 or the panel closes.
-        int? previewSize = _previewing ? _previewBuffSize : null;
-        // 테스트 모드: the 버프 크기 위치 조정 applied for the video (memory only), else 설정's.
-        int? testSize = _testMode ? _testFits.BuffSize : null;
-        int? buffSize = buffPoll && !_buffsWait && config.Reads.BuffSize is { } set ? previewSize ?? testSize ?? set : null;
-        int debuffSize = previewSize ?? testSize ?? config.DebuffSize;
-        // Debuff cadence v2: a frame pass 5/s (the filled boxes and the next), a timer pass 10/s in between for the timers under 2 s.
-        var debuffPass = _debuffsOn ? DebuffSchedule.Due(_slots, due) : RowPass.None;
-        bool debuffIcons = debuffPass == RowPass.Frames;
-        IReadOnlyList<int> fastTimers = debuffPass == RowPass.Timers ? DebuffSchedule.FastTimers(_slots) : [];
-        bool debuffs = debuffIcons || fastTimers.Count > 0, boss = debuffIcons && Elapsed(due, _lastBoss, BossEvery);
-        int debuffBoxes = DebuffSchedule.Boxes(_slots);
-        if (!Elapsed(due, _lastGauge, _gaugeFilter.Armed(due) ? GaugePace.Fast : GaugePace.Every(due, _castAt))) gaugeDef = null;
-        var ringDefs = config.Ring is { } ringNow && !_ringWaits && Elapsed(due, _lastRing, GaugePace.Every(due, _castAt)) ? ringNow : null;
-        bool preview = _previewing && Elapsed(due, _lastPreview, PreviewEvery);
-        var (judgRow, judgBand) = _judgmentWaits ? (null, null) : JudgmentRects(config.Judgment, poll, due);
-        bool judging = judgRow is not null || judgBand is not null;
-        var (raidName, raidCount, raidHp) = RaidRects(config, poll, due);
-        bool raiding = raidName is not null || raidCount is not null;
-        var (meterHp, meterPanel, dungeonRect, searchRect) = MeterRects(config, due);
-        raiding |= meterHp is not null;
-        var (bossProbe, meterProbe, loadingBar) = (BossProbeRect(config, due), MeterProbeRect(config, due), LoadingRect(config, due));
-        var channelCorner = ChannelRect(config, due);
-        var (menuTitle, menuPanel, menuWaiting, menuWatch) = MenuRects(due);
-        var pictures = PictureRects();   // 감지: a mark's moment or the Live box
-        bool sideReads = pictures.Count > 0 || dungeonRect is not null || searchRect is not null || bossProbe is not null || meterProbe is not null || loadingBar is not null
-            || channelCorner is not null || menuTitle is not null || menuPanel is not null || menuWatch is not null;   // ride on this step's capture: no frame wait of their own
-        if (slots.Count == 0 && !wantLabel && buffSize is null && gaugeDef is null && ringDefs is null && !debuffs && !preview && !judging && !raiding && !sideReads)
-        {
-            if (Advance(now) | _gaugeSpent) { _gaugeSpent = false; Publish(now); }
-            Thread.Sleep(4);
-            return;
-        }
-
-        var rects = new List<PixelRect>(slots.Count + 3);
-        foreach (var s in slots) rects.Add(Rect(s, _fit!, config));
-        if (wantLabel) rects.Add(Geometry.ToScreen(Geometry.RefAwakeningLabel, _vp, _fit!));
-        if (gaugeDef is not null) rects.Add(Geometry.ToScreen(gaugeDef.Ref, _vp, _fit!));
-        if (buffSize is { } size) rects.Add(Geometry.BuffArea(_vp, _fit!, size, BuffRow(config, _fit).Count));
-        int debuffAt = rects.Count;
-        if (debuffIcons) rects.Add(Geometry.DebuffArea(_vp, _fit!, debuffSize, debuffBoxes));
-        else foreach (int box in fastTimers) rects.Add(Geometry.DebuffBoxes(_vp, _fit!, debuffSize)[box].Timer);   // each timer alone, at its box
-        if (boss) rects.Add(Geometry.BossRow(_vp, _fit!, config.BossSize));
-        int judgAt = rects.Count;
-        if (judgRow is { } row) rects.Add(row);
-        if (judgBand is { } band) rects.Add(band);
-        int raidAt = rects.Count;
-        if (raidName is { } nameRect) rects.Add(nameRect);
-        int meterAt = rects.Count;
-        if (meterPanel is { } panelRect) rects.Add(panelRect);
-        var (amsuText, amsuStrip) = AmsuRects(config, poll, due);
-        int amsuAt = rects.Count;
-        if (amsuStrip is { } amsuStripRect) rects.Add(amsuStripRect);
-        int previewAt = rects.Count;   // 위치 조정's bar score, from the same capture as the reads
-        if (preview) rects.Add(FitSolver.Band(_vp));
-        var previewPanel = preview && _previewPanel is { } shownPanel && shownPanel.Inside(_vp) ? shownPanel : (PixelRect?)null;
-        if (previewPanel is { } previewBox) rects.Add(previewBox);
-        int dungeonAt = rects.Count;
-        if (dungeonRect is { } dungeonPanel) rects.Add(dungeonPanel);
-        int searchAt = rects.Count;
-        if (searchRect is { } searchArea) rects.Add(searchArea);
-        int meterProbeAt = rects.Count;
-        if (meterProbe is { } meterSpot) rects.Add(meterSpot);
-        int loadingAt = rects.Count;
-        if (loadingBar is { } loadingStrip) rects.Add(loadingStrip);
-        int channelAt = rects.Count;
-        if (channelCorner is { } corner) rects.Add(corner);
-        int menuAt = rects.Count;   // the game menu: its title strip, its panel and waiting corner, the watched area (Engine.Menu.cs)
-        if (menuTitle is { } titleStrip) rects.Add(titleStrip);
-        int menuPanelAt = rects.Count;
-        if (menuPanel is { } panelArea && menuWaiting is { } waitingCorner) { rects.Add(panelArea); rects.Add(waitingCorner); }
-        int menuWatchAt = rects.Count;
-        if (menuWatch is { } watchArea) rects.Add(watchArea);
-        // The boss bar's text row (Geometry.BossTextRow) once, for all who read it this step: the 줄 수 count and the max HP, the
-        // meter's HP, 암수's HP and the boss probe. One copy and one read (BossBar) instead of up to four.
-        int bossRowAt = rects.Count;
-        if ((raidCount ?? raidHp ?? meterHp ?? amsuText ?? bossProbe) is { } bossTextRow) rects.Add(bossTextRow);
-        int shadowAt = rects.Count;   // the 그림자 gimmick's number, in its gates (Engine.Shadow.cs)
-        if (_shadow is not null && ShadowGate(config) is null) _shadow = null;   // switched off mid-gimmick: its text doesn't stay behind
-        var shadowRect = ShadowRect(config, meterHp ?? (_meterOn ? null : bossProbe));
-        if (shadowRect is { } shadowNumber) rects.Add(shadowNumber);
-        int ringAt = rects.Count;
-        if (ringDefs is not null) { rects.Add(Geometry.ToScreen(ringDefs.Left.Ref, _vp, _fit!)); rects.Add(Geometry.ToScreen(ringDefs.Right.Ref, _vp, _fit!)); }
-
-        int pictureAt = rects.Count;
-        rects.AddRange(pictures.Select(p => p.Area));
-        var images = rects.Take(pictureAt).Select(Buffer).Concat(pictures.Select(p => new Image(p.Area.Width, p.Area.Height))).ToList();   // pictures are kept: no reused buffer
-        long ts = 0;
-        long capWall = Stopwatch.GetTimestamp(), capCpu = Perf.ThreadCpu();
-        bool captured = _source!.TryCapture(rects, images, TimeSpan.FromMilliseconds(50), out ts);
-        Perf.AddCpu("화면 캡처 (새 프레임 대기 포함)", Stopwatch.GetTimestamp() - capWall, Perf.ThreadCpu() - capCpu);
-        if (!captured)
-        {
-            PicturesMissed(pictures);
-            now = Clock.Now();
-            if (Advance(now) | _gaugeSpent | KeepWhileHidden(now)) { _gaugeSpent = false; Publish(now); }   // a still screen (paused cutscene) keeps the dungeon too
-            Thread.Sleep(50);   // capture unavailable (lock screen, UAC) or a static screen: don't spin
-            return;
-        }
-        var t = Clock.FromTimestamp(ts);
-        _gaps?.Add(t, Perf.TakeSinceFrame());
-        TakePictures(pictures, images, pictureAt, t);
-        (_barRow, _barAt) = (null, t);   // the buffers are reused: a new step's row is read afresh
-        StepReinforced();
-        bool changed = Perf.Run(voteOnly ? "스킬바 확인" : "스킬 쿨다운", () => ReadSlots(slots, images, t, config, voteOnly)) | _gaugeSpent | KeepWhileHidden(t);
-        _gaugeSpent = false;
-        if (debuffs || judging || raiding || amsuText is not null || amsuStrip is not null) _lastPoll = t;
-        if (buffSize is not null) _lastBuff = t;
-        if (boss) _lastBoss = t;
-        if (gaugeDef is not null) _lastGauge = t;
-        if (gaugeDef is not null && _hud.Visible == true)   // loading screens and cutscenes would read as empty
-        {
-            var orb = images[slots.Count + (wantLabel ? 1 : 0)];
-            double v = Perf.Run("아덴 게이지", () => _gaugeFilter.Add(gaugeDef!.Read(orb), t));
-            if (config.OrbPick is { } pick && v >= OrbHue.MinFill && t - _orbHueAt >= OrbHueEvery) StepOrbHue(orb, gaugeDef!, pick, t);
-            changed |= v != _gauge;
-            _gauge = v;
-            if (_gaugeFilter.TakeDrainedFromFull() && config.GaugeRule?.DrainSlot is { } drained)   // 수라의길's Z: its flash is often unread
-            {
-                var was = _states[(int)drained];
-                var used = CooldownTracker.UsedElsewhere(was, t);
-                if (used != was) (_states[(int)drained], changed) = (used, true);
-                // Whatever the slot read (an Unreadable blip at Z too): 코어 322's window starts, and the gauge is read every
-                // frame through the drain as after any cast. A watch already open is only extended.
-                _castAt = t;
-                WatchAfterCast(config, drained, t);
-                changed |= StepCue(drained, config, t);
-            }
-            if (!_previewing) _gains.Seen(v, t);
-            if (Elapsed(now, _gainsSavedAt, GainsSaveEvery)) { SaveGains(); _gainsSavedAt = now; }
-        }
-        else if (_hud.Visible == false) _gaugeFilter.Reset();   // reads from before a loading screen are stale
-        if (ringDefs is not null) changed |= ReadRing(ringDefs, images[ringAt], images[ringAt + 1], t);
-        if (buffSize is { } read) changed |= Perf.Run("버프", () => ReadBuffs(images[debuffAt - 1], read, BuffRow(config, _fit).Count, BuffRow(config, _fit).Shown, t));
-        if (debuffIcons) changed |= Perf.Run("디버프", () => ReadDebuffs(images[debuffAt], boss ? images[debuffAt + 1] : null, debuffSize, config.BossSize, t, debuffBoxes));
-        else if (fastTimers.Count > 0) changed |= Perf.Run("디버프 (시간)", () => ReadDebuffTimers(images, debuffAt, fastTimers, debuffSize, t));
-        if (judging)
-            changed |= Perf.Run("단심", () => ReadJudgment(config.Judgment!, judgRow is null ? null : images[judgAt], judgBand is null ? null : images[judgAt + (judgRow is null ? 0 : 1)], t));
-        if (meterHp is not null) changed |= Perf.Run("DPS 미터기 (보스 HP · 전분)", () => ReadMeter(images[bossRowAt], meterPanel is { } mp ? (images[meterAt], Geometry.PanelScale(mp, _vp)) : null, shadowRect is null ? null : images[shadowAt], t));
-        if (amsuText is not null || amsuStrip is not null)
-            changed |= Perf.RunCpu("암수", () => ReadAmsu(config, amsuText is null ? null : images[bossRowAt], amsuStrip is null ? null : images[amsuAt], t));
-        changed |= Perf.RunCpu("낙인", () => StepBrand(config, t));
-        if (raidName is not null || raidCount is not null)
-            changed |= Perf.Run("레이드 (보스 이름 · 줄 수)", () => ReadRaid(config, raidName is null ? null : images[raidAt], raidCount is null ? null : images[bossRowAt], raidHp is null ? null : images[bossRowAt], t));
-        if (bossProbe is not null) changed |= Perf.Run("보스 바 확인", () => ReadBossProbe(images[bossRowAt], shadowRect is null ? null : images[shadowAt], t));
-        if (meterProbe is { } probeRect) ReadMeterProbe(images[meterProbeAt], Geometry.PanelScale(probeRect, _vp), t);
-        if (loadingBar is not null) ReadLoading(images[loadingAt], t);
-        if (channelCorner is not null) ReadChannel(images[channelAt], t);
-        if (dungeonRect is not null) StartDungeon(images[dungeonAt], t);
-        if (menuTitle is not null) Perf.Run("게임 메뉴 (제목 비교)", () => StepMenuTitle(images[menuAt], t));
-        if (menuWatch is not null) Perf.Run("게임 메뉴 (칸 비교)", () => StepMenuWatch(images[menuWatchAt], t));
-        if (menuPanel is not null) StartMenu(null, images[menuPanelAt], images[menuPanelAt + 1], t);
-        if (searchRect is not null) Perf.Run("전분 위치 찾기", () => SearchPanel(images[searchAt], t));
-        if (wantLabel)
-        {
-            _lastLabel = t;
-            bool seen = Perf.Run("각성기 표시", () => AwakeningLabel.IsShown(images[slots.Count])), shown = AwakeningLabel.Hold(seen, _awakeningChanged, _labelMissed);
-            _labelMissed = !seen;
-            changed |= shown != _awakeningChanged;
-            _awakeningChanged = shown;
-        }
-        changed |= Advance(t) | _bossHpChanged | StepDetect(config, t);
-        _bossHpChanged = false;
-        if (changed) Publish(t);
-        if (preview)
-        {
-            _lastPreview = t;
-            double bar = FitSolver.Score(images[previewAt], rects[previewAt], _vp, _fit!);
-            bool? panelReads = previewPanel is { } pp ? PictureReads.Panel(images[previewAt + 1], Geometry.PanelScale(pp, _vp)) : null;
-            PreviewReads?.Invoke(_gen, AdjustReads.From(bar, _buffsOn ? _buffs : null, _debuffsOn ? _debuffs : null, panelReads));
-        }
     }
-
-    void StepOrbHue(Image orb, GaugeDef def, (string Below, string Above) pick, TimeSpan t)
-    {
-        _orbHueAt = t;
-        _orbVote = _orbVote.Add(Perf.Run("직업각인 색", () => OrbHue.Median(orb, def)), t);
-        if (_orbVote.Pick(pick) is not { } sub) return;
-        _orbVote = OrbVote.Empty;
-        OrbSubclassSeen?.Invoke(sub);
-    }
-
-    /// <summary>The ring's halves through their filters; with the HUD hidden (loading, cutscene) nothing is read and the ring is
-    /// dropped (no value: the window draws nothing) instead of keeping the last value. Returns whether it changed.</summary>
-    bool ReadRing(RingDefs defs, Image left, Image right, TimeSpan t)
-    {
-        _lastRing = t;
-        RingState? next = null;
-        if (_hud.Visible == true)
-            next = new(Perf.Run("기력·충격", () => _ringLeft.Add(defs.Left.Read(left), t)), _ringRight.Add(defs.Right.Read(right), t));
-        else { _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cueLogged = NothingLogged; }
-        bool changed = next != _ring;
-        _ring = next;
-        if (next is not null && Cued(_config))
-        {
-            bool cueChanged = _cue.Read(next.Left, next.Right, t);
-            if (cueChanged || !(Math.Abs(next.Left - _cueLogged.Left) < RingTrack.Step && Math.Abs(next.Right - _cueLogged.Right) < RingTrack.Step))   // NaN (nothing logged yet) logs
-            {
-                _cueLogged = next;
-                LogCue($"yellow {next.Left:0.00} green {next.Right:0.00}", t);
-            }
-            changed |= cueChanged;
-        }
-        return changed;
-    }
-
-    // [cue] log (user, 2026-11-18): moves of either half and casts with the cue after each, to measure Z's lag in a raid or a replay.
-    static readonly RingState NothingLogged = new(double.NaN, double.NaN);
-    RingState _cueLogged = NothingLogged;
-    void LogCue(string what, TimeSpan t) =>
-        Trace.WriteLine($"[cue] {t.TotalSeconds:0.00}s {what} -> {(_cue.Cue?.Last is { } side ? side.ToString() : "-")}{(_cue.Cue?.AfterZ == true ? " Z" : "")}");
-
-    bool Cued(Config config) => !_previewing && !_ringWaits && config.Ring is not null && RingCue.For(config.Character);   // a fit being moved: no casts
 
     // 자동 (user, 2026-11-18): the buff bars, the 전투자원 창 and 단심 on 자동 are read only in a raid (RaidPresence: the in-game
     // meter or a boss bar seen, so a field boss counts), not only hidden; 위치 조정's preview and the tray's 자동 → 항상 test
@@ -654,141 +484,15 @@ public sealed partial class Engine : IDisposable
         if (_buffsWait && _buffs.Any(b => b.Kind != BuffKind.낙인 && b.Active))
             _buffs = [.. _buffs.Select(b => b.Kind == BuffKind.낙인 ? b : BuffState.Absent(b.Kind, now))];
         _ringWaits = config.RingRaidOnly && outOfRaid;
-        if (_ringWaits && _ring is not null) { _ring = null; _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cueLogged = NothingLogged; }
+        if (_ringWaits && _ring is not null) { _ring = null; ResetRing(); }
     }
 
-    /// <summary>수라의길's cue after <paramref name="slot"/> was cast (a 아덴 slot is Z): RingTrack. Returns whether the cue changed.</summary>
-    bool StepCue(SlotId slot, Config config, TimeSpan t)
+    void AdvanceAndPublish(TimeSpan now)
     {
-        if (!Cued(config)) return false;
-        bool z = config.AdenSlots.Contains(slot), changed = _cue.Cast(slot, z, t);
-        LogCue($"cast {slot}{(z ? " Z" : "")}", t);
-        return changed;
+        if (Advance(now) | _gaugeSpent) { _gaugeSpent = false; Publish(now); }
     }
 
-    // 코어 watch log (breaker-aden.plan.md phase 3): a line when a cast starts a watch, and one when it ends with each
-    // watched slot's reads while on cooldown, so a replay shows the faster reads (about 10 a second, against 2–3 unwatched).
-    TimeSpan? _coreLogEnd;
-    SlotId _coreLogCast;
-    readonly int[] _coreReads = new int[SlotInfo.All.Length];
-    readonly HashSet<SlotId> _coreLogSlots = [];
-
-    void WatchAfterCast(Config config, SlotId cast, TimeSpan at)
-    {
-        var end = at;
-        var targets = new List<SlotId>();
-        CoreEffects.ApplyAfterCast(config.CoreWatches, cast, at, (slot, until) => { _scheduler.Watch(slot, until); targets.Add(slot); if (until > end) end = until; });
-        if (targets.Count == 0) return;
-        if (_coreLogEnd is not null) { _coreLogEnd = at; FlushCoreLog(TimeSpan.MaxValue); }   // a watch still open: its line ends here (the scheduler extends it)
-        (_coreLogEnd, _coreLogCast) = (end, cast);
-        Array.Clear(_coreReads);
-        _coreLogSlots.Clear();
-        _coreLogSlots.UnionWith(targets);
-        Trace.WriteLine($"[core] {cast} at {at.TotalSeconds:0.0}s: {string.Join(" ", targets)} read every frame to {end.TotalSeconds:0.0}s");
-    }
-
-    void CountCoreRead(SlotId slot, TimeSpan t)
-    {
-        if (_coreLogEnd is { } end && t <= end && _coreLogSlots.Contains(slot) && _states[(int)slot].Phase is SlotPhase.Cooldown or SlotPhase.LongCooldown)
-            _coreReads[(int)slot]++;
-    }
-
-    void FlushCoreLog(TimeSpan t)
-    {
-        if (_coreLogEnd is not { } end || t <= end) return;
-        _coreLogEnd = null;
-        var read = _coreLogSlots.Where(s => _coreReads[(int)s] > 0).Select(s => $"{s} {_coreReads[(int)s]}");
-        Trace.WriteLine($"[core] {_coreLogCast} watch ended at {end.TotalSeconds:0.0}s, reads on cooldown: {(read.Any() ? string.Join(", ", read) : "none")}");
-    }
-
-    /// <summary>Reads each captured slot and updates its state. Returns true if anything changed.</summary>
-    TimeSpan _lastVote;
-
-    /// <param name="voteOnly">Count the slots for the HUD vote only: no state, cast, icon or debug row.</param>
-    bool ReadSlots(IReadOnlyList<SlotId> slots, IReadOnlyList<Image> images, TimeSpan t, Config config, bool voteOnly = false)
-    {
-        bool changed = false;
-        int unreadable = 0, calibrated = 0;
-        var uncalibratedReady = new List<int>();
-        var icons = new List<int>();
-        var skillCrops = new List<int>();
-        int iconRun = Volatile.Read(ref _iconRun);   // a run started after this read sends this step's icons as the old run
-        if (_iconsStale) { _iconsStale = false; Array.Clear(_iconFresh); }
-        Image? subclassCrop = null;
-        FlushCoreLog(t);
-        for (int i = 0; i < slots.Count; i++)
-        {
-            var slot = slots[i];
-            var crop = images[i];
-            var cal = _cal[(int)slot];
-            var reading = SlotClassifier.Read(slot, crop, t, cal, _digits!, Dark(slot, config));
-            _scheduler.MarkRead(slot, t);
-            if (!voteOnly) CountCoreRead(slot, t);
-            // The capture buffer is reused next step: keep the pixels in this slot's own buffer (no allocation once sized);
-            // the rare handouts (ReadyOrdinary, the subclass capture) get copies of it.
-            if (slot is >= SlotId.일반1 and <= SlotId.일반8)
-                (_skillColour[slot - SlotId.일반1], _skillTint[slot - SlotId.일반1], _skillCrops[slot - SlotId.일반1]) = (SubclassMatcher.Colour(crop), SkillTint.Share(crop), crop.CopyInto(_skillCrops[slot - SlotId.일반1]));
-
-            if (cal is not null) { calibrated++; if (reading.Kind == ReadKind.Unreadable) unreadable++; }
-            else if (reading.Kind == ReadKind.Ready) uncalibratedReady.Add(i);   // slots on cooldown during the fit
-            if (voteOnly) continue;
-
-            var prev = _states[(int)slot];
-            bool known = config.StackSkills?.Contains(slot) == true;
-            var next = CooldownTracker.Update(known ? prev with { StackSkill = true } : prev, reading, CoreEffects.ResetsOnUse(config.CoreWatches, slot));
-            if (next != prev) { _states[(int)slot] = next; changed = true; }
-            if (!known && !_testMode && config.Character is { } who && _stackLearner.Add(reading, next)) StackSkillLearned?.Invoke(who, slot);
-            // A cast (ready → cooldown): a skill that spends the gauge arms it for its drop when the screen shows the
-            // cast (no key is read), and the gauge learns what the cast adds (Cast). Not ready → dark (Unavailable):
-            // a dark icon follows a spend.
-            // A stack skill's use spent while it recharges never passes Ready (SpentCharge).
-            if ((prev.Phase == SlotPhase.Ready && next.Phase is SlotPhase.Cooldown or SlotPhase.LongCooldown)
-                || CooldownTracker.SpentCharge(prev, next)) Cast(slot, config, t);
-            if (_copyIcons && SkillIcon.Due(slot, reading, _iconFresh[(int)slot], config.AdenSlots)) icons.Add(i);
-            if (reading.Kind == ReadKind.Ready && SkillWanted?.Invoke(slot, t) == true) skillCrops.Add(i);
-            if (slot == SlotId.초각스 && next.Phase == SlotPhase.Ready && _subclassPending) subclassCrop = crop.Copy();
-            if (config.Debug) Debug?.Invoke(new DebugRow(slot, crop.Copy(), reading, next));
-        }
-
-        var wasVisible = _hud.Visible;
-        bool? shown = _hud.Add(calibrated, unreadable);
-        if (_hud.Visible != wasVisible) HudVisibleChanged?.Invoke(_hud.Visible == true);
-        if (_hud.Visible == true && wasVisible != true) { WakeDungeon(); LoadingOver(t); }
-        // Only while the bar is certainly on screen in this very frame: Desktop Duplication also captures loading
-        // screens, the login screen and windows covering the game. References are also added while too few exist to
-        // vote at all (HudVote.MaySave), or the vote could never start.
-        if (_foreground && HudVote.MaySave(shown, _cal.Count(c => c is not null), calibrated, unreadable))   // behind, a window can slide over between view checks: a covered frame would stay on disk
-            foreach (int i in uncalibratedReady) SaveCalibration(slots[i], images[i], trusted: false, config);
-        // The bar gone: its last shares say nothing about the one that comes back (dead, then revived behind a hidden HUD).
-        if (shown == false) Array.Fill(_skillTint, double.NaN);
-        if (shown == true && Seen)
-        {
-            _tintLast = SkillTint.On(_skillTint);
-            if (_tintLast) _tintAt = t; // on screen in this very frame: a cutscene's red frames don't pass the vote
-            if (_emblemPending) { _emblemPending = false; CaptureEmblem(); }
-            bool greyed = SubclassMatcher.Greyed(_skillColour);
-            if (subclassCrop is not null) { _subclassPending = false; SubclassSlotCaptured?.Invoke(subclassCrop, greyed ? [.. _skillCrops.OfType<Image>().Select(c => c.Copy())] : null, ReadyOrdinary()); }
-            if (_skillsRequested)
-            {
-                _skillsRequested = false;
-                SkillsCaptured?.Invoke(greyed ? null : ReadyOrdinary());
-            }
-            // A greyed bar (a town) is a poor picture of every skill; one icon in one hue is not (전투 태세 Q and W, sBug.mp4:
-            // spread 7.5 and 15).
-            foreach (int i in greyed ? [] : icons)
-            {
-                var icon = images[i].Copy();
-                _iconFresh[(int)slots[i]] = true;
-                IconSeen?.Invoke(slots[i], icon, iconRun);
-            }
-            foreach (int i in greyed ? [] : skillCrops) SkillCropSeen?.Invoke(slots[i], images[i].Copy(), t);
-        }
-        return changed;
-    }
-
-    /// <summary>The 일반 slots' last crops, those ready now.</summary>
-    List<Image> ReadyOrdinary() => [.. Enumerable.Range(0, 8)
-        .Where(k => _skillCrops[k] is not null && _states[(int)(SlotId.일반1 + k)].Phase == SlotPhase.Ready).Select(k => _skillCrops[k]!.Copy())];
+    void ResetRing() { _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cueLogged = NothingLogged; }
 
     bool Advance(TimeSpan now)
     {
@@ -930,8 +634,11 @@ public sealed partial class Engine : IDisposable
             RingCue = _config.Ring is null ? null : _cue.Cue,
             Meter = _meterOn ? _meter : null,
             Presence = _presence,
+            Sizes = _sizes,
             AutoAsAlways = _autoAsAlways,
             Dungeon = _meterOn ? _dungeon : null,
+            PartyPanel = ReadPartyPanel ? _partyPanel : null,   // the 서포터 read alone keeps it to itself
+            SupportBars = _supportBars,
             Amsu = _amsuOn ? _amsu : null,
             AmsuTimed = _amsuTimed,
             Daenantu = _shadow is { Dead: false },
@@ -945,6 +652,7 @@ public sealed partial class Engine : IDisposable
             DetectGrid = _detectGrid,
             DetectPictures = _detectPictures,
             DetectLive = _detectLivePicture,
+            DetectRetakes = _detectRetakes,
         });
 
     /// <summary>The client area as it is on its monitor. Desktop Duplication gives a frame only when the screen changes,
@@ -973,64 +681,8 @@ public sealed partial class Engine : IDisposable
 
     // ── game window, viewport, fit ────────────────────────────────────────────────
 
-    // A cast seen (ready → cooldown): a spend arms the gauge for its drop, and every cast is learned from and, in
-    // Predicted, tells the filter the rise to expect. Nothing reads the keyboard, so a cast is known only once the
-    // screen shows the cooldown: the gauge is read every frame from here (GaugePace).
-    void Cast(SlotId slot, Config config, TimeSpan at)
-    {
-        _castAt = at;
-        StepCue(slot, config, at);   // the cast already changed a slot: published anyway
-        Arm(slot, config, at);
-        WatchAfterCast(config, slot, at);
-        if (_gauge is not { } gauge || _hud.Visible != true) return;
-        if (!_previewing) _gains.Cast(slot, at, gauge);   // a gauge read at a fit still being moved teaches nothing
-        if (config.ReadMode == GaugeReadMode.Predicted && _gains.Expected(slot) is { } rise and > 0) _gaugeFilter.Expect(rise, at + GaugeGains.Window);
-    }
-
-    void Arm(SlotId slot, Config config, TimeSpan at)
-    {
-        if (_hud.Visible != true || config.GaugeRule is not { } rule || _gauge is not { } gauge) return;   // hidden: _gauge is stale
-        if (!rule.SpendsAtOnce(slot))
-        {
-            if (rule.AfterSpend(slot, gauge) is { } left) _gaugeFilter.Arm(left, rule.SpendMargin(slot), at + GaugeFilter.ArmFor);
-            return;
-        }
-        // Always spent: the cast drops the gauge at once and the read follows. Only a cast with the game in front is a use.
-        if (_foreground && _spender.Press(rule, slot, gauge, at) is { } remains) (_gauge, _gaugeSpent) = (_gaugeFilter.Spend(remains, at), true);
-    }
-
-    // Keeps what the last character learned, then starts from what key learned before (gains.json).
-    void SwitchGains(string? key)
-    {
-        SaveGains();
-        _savedGains ??= _gainStore.Load();
-        _gains = new(key is not null ? _savedGains.GetValueOrDefault(key) : null);
-        (_gainsFor, _gainsSaved) = (key, _gains.Version);
-    }
-
-    void SaveGains()
-    {
-        // 테스트 모드: casts in a video teach nothing kept (the character may be the user's own).
-        if (_testMode || _gainsFor is null || _savedGains is null || _gains.Version == _gainsSaved) return;
-        _savedGains[_gainsFor] = _gains.Export();
-        _gainsSaved = _gains.Version;
-        WriteGains();
-    }
-
-    void ForgetGains()
-    {
-        (_gains, _gainsSaved) = (new(), 0);
-        if (!_testMode && _gainsFor is not null && _savedGains?.Remove(_gainsFor) == true) WriteGains();
-    }
-
-    void WriteGains()
-    {
-        try { _gainStore.Save(_savedGains!); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[gains] save failed: {ex.Message}"); }
-    }
-
-    /// <summary>True when <paramref name="every"/> has passed since <paramref name="last"/>, or <paramref name="last"/> is the "never" sentinel (subtracting MinValue overflows).</summary>
-    static bool Elapsed(TimeSpan now, TimeSpan last, TimeSpan every) => last == TimeSpan.MinValue || now - last >= every;
+    /// <inheritdoc cref="StepDue.Elapsed"/>
+    static bool Elapsed(TimeSpan now, TimeSpan last, TimeSpan every) => StepDue.Elapsed(now, last, every);
 
     // ── per-fit slot calibration (ready icon), stored next to the settings ─────────
 
@@ -1051,8 +703,7 @@ public sealed partial class Engine : IDisposable
         {
             Directory.CreateDirectory(CalibrationDir);
             var path = CalibrationFile(slot, config);
-            File.WriteAllBytes(path + ".tmp", copy.ToBytes());
-            File.Move(path + ".tmp", path, overwrite: true);   // a crash mid-write never leaves a torn file
+            Core.Data.AtomicFile.WriteAllBytes(path, copy.ToBytes());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1079,6 +730,13 @@ public sealed partial class Engine : IDisposable
 
     PixelRect Rect(SlotId slot, Fit fit, Config config) => Geometry.Slot(slot, _vp, fit, config.AdenRects);
 
+    /// <summary>The fitted game area on screen (스킬 정보, skill-info.plan.md); null before a fit. Called from the UI thread.</summary>
+    public Viewport? FittedView()
+    {
+        var (fit, vp) = (_fit, _vp);
+        return fit is null || vp.Width <= 0 ? null : vp;
+    }
+
     static DarkCue Dark(SlotId slot, Config config) => config.AdenSlots.Contains(slot) ? config.AdenDark : DarkCue.None;
 
     /// <summary>A 아덴 slot's ready icon is the class's own (its frame differs per class), so switching classes neither reads
@@ -1101,11 +759,7 @@ public sealed partial class Engine : IDisposable
         _buffers.Clear();
     }
 
-    Image Buffer(PixelRect r)
-    {
-        if (!_buffers.TryGetValue(r, out var img)) _buffers[r] = img = new Image(r.Width, r.Height);
-        return img;
-    }
+    Image Buffer(PixelRect r) => _buffers.Get(r, Clock.Now());
 
     void ResetSource()
     {

@@ -20,6 +20,25 @@ public sealed partial class Engine
     static Lazy<OcrEngine?> Ocr = NewOcr();
 
     static Lazy<OcrEngine?> NewOcr() => new(() => OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("ko")));
+
+    /// <summary>A fresh engine for the next recognition, the old one released now. A WinRT engine has no Dispose, so its native
+    /// memory (the Korean model) waited for a finalizer that the rarely collected heap may not run for hours; one was left
+    /// per dungeon (2026-12-02). Only under <see cref="OcrGate"/>, so no recognition is using the old one.</summary>
+    static void RenewOcrUnderGate()
+    {
+        var old = Ocr;
+        Ocr = NewOcr();
+        if (old.IsValueCreated && old.Value is WinRT.IWinRTObject engine) engine.NativeObject.Dispose();
+    }
+
+    /// <summary><see cref="RenewOcrUnderGate"/> from outside the gate (leaving a dungeon): waits for a read in flight to end.</summary>
+    static async Task RenewOcr()
+    {
+        await OcrGate.WaitAsync();
+        try { RenewOcrUnderGate(); }
+        catch (Exception e) { Trace.WriteLine($"[dungeon] OCR renew failed: {e.GetType().Name} {e.Message}"); }   // fire and forget: nothing else sees it
+        finally { OcrGate.Release(); }
+    }
     TimeSpan _lastDungeon = TimeSpan.MinValue, _dungeonSeen;
     DungeonState _dungeonState = DungeonState.None;
     DungeonPace _dungeonPace = DungeonPace.Start;   // stepped on the pool (ReadDungeon) and woken on the engine thread: under _paceLock
@@ -41,13 +60,8 @@ public sealed partial class Engine
     }
 
     /// <summary>The panel's rect when a read is due and none is running; captured with the step's other reads.</summary>
-    PixelRect? DungeonRect(TimeSpan now)
-    {
-        // Only in a dungeon (the in-game meter, or a boss bar for players who hide it): 지옥 and the field show neither.
-        if (Ocr.Value is null || !_presence.InDungeon(now) || !Elapsed(now, _lastDungeon, _dungeonPace.Every) || Volatile.Read(ref _dungeonBusy) == 1) return null;
-        var r = Geometry.DungeonPanel(_vp, _fit!);
-        return r.Inside(_vp) ? r : null;   // outside, it would fail the shared capture and every read in it
-    }
+    PixelRect? DungeonRect(in StepView v) =>
+        Ocr.Value is null || Volatile.Read(ref _dungeonBusy) == 1 ? null : DungeonPace.Area(v, _lastDungeon, _dungeonPace.Every);
 
     /// <summary>Starts the OCR of a captured panel (a copy: the capture buffer is reused next step).</summary>
     void StartDungeon(Image captured, TimeSpan t)
@@ -69,7 +83,7 @@ public sealed partial class Engine
         try { return [.. (await Ocr.Value!.RecognizeAsync(bmp)).Lines.Select(l => l.Text)]; }
         catch
         {
-            Ocr = NewOcr();   // under the gate: the next recognition makes a fresh engine
+            RenewOcrUnderGate();   // the next recognition makes a fresh engine
             throw;
         }
         finally { OcrGate.Release(); }
@@ -80,8 +94,9 @@ public sealed partial class Engine
         long t0 = Stopwatch.GetTimestamp();
         try
         {
-            var big = ImageOps.Resample(img, new PixelRect(0, 0, img.Width, img.Height), 2);   // OCR reads small Hangul far better at 2×
+            var big = OcrScratch.Upscale(img, 2);   // OCR reads small Hangul far better at 2×
             using var bmp = SoftwareBitmap.CreateCopyFromBuffer(big.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, big.Width, big.Height, BitmapAlphaMode.Premultiplied);
+            OcrScratch.Return(big);   // CreateCopyFromBuffer copied it
             var was = _dungeon;
             var lines = await RecognizeLines(bmp, "OCR 던전");
             if (gen != Volatile.Read(ref _dungeonGen)) return;   // captured before a loading screen: maybe the last gate's panel

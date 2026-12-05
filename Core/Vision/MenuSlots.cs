@@ -1,3 +1,4 @@
+using GaugeOverlay.Core.Cooldown;
 using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.Core.Vision;
@@ -7,6 +8,24 @@ namespace GaugeOverlay.Core.Vision;
 /// game area's height and centre only). Pure.</summary>
 public static class MenuSlots
 {
+    /// <summary>The title strip's read: every <see cref="ProbeEvery"/> by OCR until its pixels are known, then every
+    /// <see cref="TitleEvery"/> by its pixels.</summary>
+    public static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(1), TitleEvery = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>The menu's title strip to capture this step (<see cref="Geometry.RefMenuTitle"/> in the game area), or null: while
+    /// the menu is open only once its pixels are known (<paramref name="known"/>: OCR would read the open menu's own title),
+    /// inside the game area, and every <see cref="TitleEvery"/> (known) or <see cref="ProbeEvery"/> since <paramref name="last"/>.</summary>
+    public static PixelRect? TitleArea(in StepView v, bool known, bool open, TimeSpan last) =>
+        (known || !open) && Geometry.MenuArea(v.Vp, Geometry.RefMenuTitle) is var title && title.Inside(v.Vp)
+        && StepDue.Elapsed(v.Due, last, known ? TitleEvery : ProbeEvery) ? title : null;
+
+    /// <summary>The open menu's panel, waiting corner and watched area in this game area, or null when any lies outside it.</summary>
+    public static (PixelRect Panel, PixelRect Waiting, PixelRect Watch)? OpenAreas(Viewport vp)
+    {
+        var (panel, waiting, watch) = (Geometry.MenuArea(vp, Geometry.RefMenuPanel), Geometry.MenuWaiting(vp), Geometry.MenuArea(vp, RefWatch));
+        return panel.Inside(vp) && waiting.Inside(vp) && watch.Inside(vp) ? (panel, waiting, watch) : null;
+    }
+
     public const int Columns = 3, Rows = 3, StripWidth = 190, StripHeight = 22;
     const int CardHeight = 19, StripRight = 50, StripAbove = 24, SlotSnap = 20;
     const int CellSize = 16, CellStep = 2, MovedLevels = 3;

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +11,7 @@ using GaugeOverlay.Core.Vision;
 using GaugeOverlay.App.Services;
 
 using static GaugeOverlay.App.UI.UiBuild;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -105,8 +106,7 @@ public partial class SettingsWindow
         _timeline.InvalidateVisual();
     }
 
-    static ImageSource Bitmap(Core.Domain.Image img) =>
-        Frozen(System.Windows.Media.Imaging.BitmapSource.Create(img.Width, img.Height, 96, 96, PixelFormats.Bgra32, null, img.Bgra, img.Stride));
+    static ImageSource Bitmap(Core.Domain.Image img) => img.ToBitmap(alpha: true);
 
     /// <summary>A downloaded icon; null when its file can't be read (the chip stays).</summary>
     static ImageSource? Png(string path)
@@ -129,7 +129,6 @@ public partial class SettingsWindow
         }
     }
 
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     /// <summary>A fight was saved: the list again (from any thread).</summary>
     public void RefreshRecords() => Dispatcher.BeginInvoke(FillRecords);
@@ -437,8 +436,24 @@ public partial class SettingsWindow
             Text = $"{RecordCharacter.Of(r)}   내 몫 {share}", FontSize = Tokens.Font.Hint,
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         }));
+        // Not in the 휴지통, and not while the row's 편집 is open: a pick redraws the list, which would drop the unapplied edit.
+        var slots = PartySlotsView.Of(r, _chars.Classes, inBin || store is null || _editing == file ? null : (i, mate) => PickMate(file, i, mate));
+        slots.Margin = new(Tokens.Space.Block, 0, 0, 0);
+        who.Children.Add(slots);
         text.Children.Add(who);
         return text;
+    }
+
+    /// <summary>파티 자리 picked by hand (party-mates.plan.md): saved at once onto the fight as stored now (not the row's copy,
+    /// which a save meanwhile may have outdated), the list and an open timeline redrawn.</summary>
+    void PickMate(string file, int slot, RecordMate? mate)
+    {
+        var (store, name) = StoreOf(file);
+        RecordAction(() =>
+        {
+            if (store?.List().FirstOrDefault(x => x.File == name).Record is { } now)
+                store.Edit(name, now with { Mates = PartyMates.Pick(now.Mates, slot, mate) }, _s.RecordKeep);
+        });
     }
 
     /// <summary>「실시간 비교」 (user, 2026-11-11; was 미터기 비교, apart from the timeline's 비교): ticked on the one fight per
@@ -500,6 +515,15 @@ public partial class SettingsWindow
         FillRecords();
         Dispatcher.BeginInvoke(() => Body.ScrollToVerticalOffset(_listScroll), DispatcherPriority.Loaded);
     }
+
+    /// <summary>Demo `--records-open`: the newest fight's timeline, once `--tab` has opened the page (which closes any fight).</summary>
+    internal void OpenNewestRecord() => Dispatcher.BeginInvoke(() =>
+    {
+        if (Records?.List().MaxBy(x => x.Record.StartedAt) is { } newest) OpenRecord(newest.File);
+    }, DispatcherPriority.ApplicationIdle);
+
+    /// <summary>Demo `--timeline-fold=`: the timeline's folds for shot.ps1 (the names folded: skills, buffs; none for neither).</summary>
+    internal void SetTimelineFolds(string folded) => (_timeline.SkillsFolded, _timeline.BuffsFolded) = (folded.Contains("skills"), folded.Contains("buffs"));
 
     void RecordAction(Action act)
     {

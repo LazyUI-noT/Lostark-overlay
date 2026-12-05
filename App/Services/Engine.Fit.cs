@@ -23,7 +23,7 @@ public sealed partial class Engine
             // In or out of 테스트 모드: the video's fit and calibration (memory only) and the game's saved ones don't mix.
             _testFitsBy.Clear();
             ResetSource();   // 테스트 모드 reads the video's window itself (CaptureFactory), the game the screen
-            _pictureNoticed = false;
+            (_pictureNoticed, _fitMiss, _pictureLog, _quietFitLog) = (false, default, null, null);
             (_vp, _fit, _fitNeededRaised, _lastViewport, _vpPinned) = (default, null, false, TimeSpan.MinValue, false);
             Array.Clear(_cal);
             for (int i = 0; i < _states.Length; i++) _states[i] = SlotState.Unknown(SlotInfo.All[i]);
@@ -41,6 +41,14 @@ public sealed partial class Engine
             _gainsSaved = _gains.Version;
             (_foundPanel, _panelMisses, _measuredScale) = (null, 0, null);   // a spot placed on the video isn't the game's
         }
+        if (Interlocked.Exchange(ref _testRefindFor, 0) is var refind && refind != 0 && test)
+        {
+            _testFitsBy.Remove(refind);   // the picture, fit, buff and boss sizes found on the last video in that window
+            if (refind == hwnd)   // else the window changes this step, which starts it afresh anyway
+                (_vp, _fit, _fitNeededRaised, _lastViewport, _vpPinned, _pictureNoticed, _fitMiss) = (default, null, false, TimeSpan.MinValue, false, false, default);
+            (_pictureLog, _quietFitLog) = (null, null);
+            Trace.WriteLine("[engine] test mode: window picked, the video's picture, fit, buff and boss sizes are found again");
+        }
         _testMode = test;
         // 테스트 모드: a minimised window pauses everything (its capture would be stale), as if it weren't there.
         bool running = hwnd != 0 && (!test || GameWindow.ClientRect(hwnd) is not null);
@@ -51,7 +59,7 @@ public sealed partial class Engine
         if (hwnd != _hwnd || monitor != _monitor || _source is null)
         {
             ResetSource();
-            if (hwnd != _hwnd) (_vpPinned, _pictureNoticed) = (false, false);   // another video in test mode (each keeps its own TestFits)
+            if (hwnd != _hwnd) (_vpPinned, _pictureNoticed, _fitMiss) = (false, false, default);   // another video in test mode (each keeps its own TestFits)
             (_hwnd, _monitor) = (hwnd, monitor);
             _source = CaptureFactory.Create(hwnd, test);
             _sourceSeesBehind = _source.SeesBehind;
@@ -99,7 +107,9 @@ public sealed partial class Engine
         var fits = _config.Fits;
         bool Fitted(Viewport v) => _testMode ? _testFits.For(v) is not null
             : fits.ContainsKey(Geometry.ViewportKey(v)) || _config.Adjusts?.ContainsKey(Geometry.ViewportKey(v)) == true;
-        if (!fitting && !resized && Fitted(_vp) && !Fitted(vp)) return;
+        // A picture 테스트 모드 just locked wins over one only guessed, whose fit was on the HP bar alone (review, 2026-12-05).
+        bool locked = _testMode && _testFits.Picture((client.Width, client.Height)) is { Locked: true };
+        if (!fitting && !resized && !locked && Fitted(_vp) && !Fitted(vp)) return;
         _vp = vp;
         Volatile.Write(ref _areaKey, Geometry.ViewportKey(vp));
         _fit = null;          // re-resolved for the new size
@@ -111,17 +121,23 @@ public sealed partial class Engine
         if (_vp.Height == 0) return false;
         // 설정 switched to or from 수동 조정 (or one was dropped): the fit in use isn't the one the mode now gives.
         if (_fit is not null && !_testMode && !_previewing && (_config.Adjusts?.ContainsKey(Geometry.ViewportKey(_vp)) == true) != _adjusted) _fit = null;
-        if (_fit is not null) return true;
+        if (_fit is not null)
+        {
+            if (_testMode && !_previewing && CanRead && _testFits.ShouldRecheck(_vp, Clock.Now())) RecheckFit();
+            return true;
+        }
         if (_testMode)
         {
             // The video in front: its own fit, looked for on it while it is in front (TestFits), never the game's saved one.
-            if (_testFits.For(_vp) is { } found) { ApplyFit(found); return true; }
+            if (_testFits.For(_vp) is { } found) { ApplyFit(found); _fitMiss = default; return true; }
             if (CanRead && _testFits.ShouldTry(_vp, Clock.Now()))
             {
                 _quietFit = true;
                 try { RunFit(); }
                 finally { _quietFit = false; }
             }
+            if (_fit is null) NoteFitMiss(Clock.Now());
+            else _fitMiss = default;
             if (_fit is null) StartBare();
             return _fit is not null;
         }
@@ -131,7 +147,8 @@ public sealed partial class Engine
         if (adjust is not null) { ApplyFit(adjust); return true; }
         if (!_config.Fits.TryGetValue(Geometry.ViewportKey(_vp), out var fit))
         {
-            if (!_fitNeededRaised) { _fitNeededRaised = true; FitNeeded?.Invoke(_vp); }
+            NoFit(Clock.Now());   // 자동 맞춤 may fit it now (Engine.AutoFit.cs)
+            if (_fit is not null) return true;
             StartBare();
             return _fit is not null;
         }
@@ -156,7 +173,8 @@ public sealed partial class Engine
         _fit = fit;
         _digits = new DigitReader(Geometry.Scale(_vp, fit));
         _buffers.Clear();
-        for (int i = 0; i < _cal.Length; i++) _cal[i] = LoadCalibration(SlotInfo.All[i], _config);    }
+        for (int i = 0; i < _cal.Length; i++) _cal[i] = LoadCalibration(SlotInfo.All[i], _config);
+    }
 
     /// <summary>스킬창 맞추기; true when a fit was found.</summary>
     bool RunFit()
@@ -173,7 +191,57 @@ public sealed partial class Engine
     bool Failed(string message)
     {
         if (!_quietFit) FitFinished?.Invoke(_vp, null, message, null, _testMode, false);
+        else if (_testMode && message != _quietFitLog)   // the quiet try every 2 s: each new reason once (it was silent, 2026-12-05)
+        {
+            _quietFitLog = message;
+            Trace.WriteLine($"[engine] test mode: no fit on the video's {_vp.Width}x{_vp.Height} picture: {message}");
+        }
         return false;
+    }
+
+    string? _quietFitLog;   // engine thread only
+
+    /// <summary>테스트 모드: the video's fit was read on the HP bar alone, which a window over its first seconds can fake (333.mp4: a
+    /// launcher gave HUD 99.2 for 110, kept for the whole video). Looked at every 2 s (TestFits.ShouldRecheck) until the 각성기
+    /// frame matches: within TestFits.Agree it settles it unchanged; at another HUD it replaces it once the next framed look agrees
+    /// (serka: one look matched at HUD 127.0 for 110.1). Another HP-bar-only read changes nothing.</summary>
+    void RecheckFit()
+    {
+        var band = FitSolver.Band(_vp);
+        var img = new Image(band.Width, band.Height);
+        if (!_source!.TryCapture([band], [img], TimeSpan.FromMilliseconds(500), out _)) return;
+        if (FitSolver.Solve(img, band, _vp, video: true, out bool framed) is not { } fit || !framed)
+        {
+            _testFits.Missed(_vp);   // not in a row any more; slower after many
+            return;
+        }
+        var kept = _fit!;
+        bool replaced = _testFits.Settle(_vp, fit);
+        bool waits = _testFits.Unsettled(_vp);
+        if (!waits) _testFits.Lock((_client.Width, _client.Height));   // settled on the frame: the picture is where the fit says
+        Trace.WriteLine($"[engine] test mode: fit HUD {fit.Hud:0.0} on the video's {_vp.Width}x{_vp.Height} picture (the frame matched), " +
+            (replaced ? $"replaces HUD {kept.Hud:0.0} (the HP bar only)" : waits ? $"HUD {kept.Hud:0.0} kept until the next look agrees" : $"agrees with HUD {kept.Hud:0.0}, settled"));
+        if (!replaced) return;
+        _sizes = null;   // judged anew under the new fit, as after a quiet fit
+        Recalibrate(fit);
+    }
+
+    /// <summary>테스트 모드 with the video in front and no fit yet: once it has lasted <see cref="FitMissAfter"/>, App is told
+    /// once per video (a player's controls over the skill bar, or the HUD hidden).</summary>
+    public event Action? TestFitMissing;
+
+    static readonly TimeSpan FitMissAfter = TimeSpan.FromSeconds(10);
+    (TimeSpan? Since, bool Told) _fitMiss;   // engine thread only; cleared with _pictureNoticed (another video) and by a fit
+
+    void NoteFitMiss(TimeSpan now)
+    {
+        if (!CanRead) { _fitMiss.Since = null; return; }   // only time spent reading the video counts
+        if (_fitMiss.Told) return;
+        if (_fitMiss.Since is not { } since) { _fitMiss.Since = now; return; }
+        if (now - since < FitMissAfter) return;
+        _fitMiss.Told = true;
+        Trace.WriteLine($"[engine] test mode: no fit on the video for {FitMissAfter.TotalSeconds:0} s");
+        TestFitMissing?.Invoke();
     }
 
     bool FitNow()
@@ -190,7 +258,7 @@ public sealed partial class Engine
         if (!_source!.TryCapture([band], [img], TimeSpan.FromMilliseconds(500), out _))
             return Failed("화면을 캡처하지 못했습니다. 게임 창이 보이는 상태에서 다시 시도하세요.");
         // 테스트 모드: always read off the video (직접 입력 describes the game), and its calibration stays in memory.
-        var (fit, note, detected) = !_testMode && _config.Manual(_client) is { } m ? SolveManual(img, band, m.Hud, m.Screen) : SolveAuto(img, band);
+        var (fit, note, detected, framed) = !_testMode && _config.Manual(_client) is { } m ? SolveManual(img, band, m.Hud, m.Screen) : SolveAuto(img, band);
         if (fit is null) return Failed(note);
 
         // 테스트 모드, asked for (not the quiet try): the video's bar fine-tuned; 되돌리기 puts back the fit in use before.
@@ -200,10 +268,21 @@ public sealed partial class Engine
             _testFits.SetFound(_vp, tuned, _testFits.For(_vp) ?? fit);
             (fit, refined) = (tuned, true);
         }
-        else if (_testMode) _testFits.Set(_vp, fit);
-        if (_testMode) _testFits.Lock((_client.Width, _client.Height));   // a fit found on the picture: it stays where it is
+        else if (_testMode) _testFits.Set(_vp, fit, framed || !_quietFit);   // the HP bar only: looked at again (RecheckFit)
+        // A fit found on the picture: it stays where it is. Not on the HP bar alone when unasked: that fits a wrong crop too.
+        if (_testMode && (framed || !_quietFit)) _testFits.Lock((_client.Width, _client.Height));
+        // The quiet try's success was silent, so a replay log showed only its failures (v6, 2026-12-05).
+        if (_quietFit && _testMode) Trace.WriteLine($"[engine] test mode: fit HUD {fit.Hud:0.0} on the video's {_vp.Width}x{_vp.Height} picture ({(framed ? "the frame matched" : "the HP bar only")})");
+        _quietFitLog = null;
         _adjusted = false;   // found on screen (App drops a 수동 조정 of this area before asking)
+        if (!_autoFitting) _sizes = null;   // not an auto-fit (asked, or 테스트 모드's quiet try): the size marks are judged anew (auto-fit.plan.md)
+        if (!_testMode) (_autoFit, _autoFitFor, _fitNeededRaised) = (new(), "", false);   // a saved fit lost later is looked for from the start
         int ready = Recalibrate(fit);
+        if (_autoFitting)
+        {
+            AutoFitted?.Invoke(_vp, fit, $"스킬창을 자동으로 맞췄습니다 (HUD {fit.Hud:0}%, 준비된 칸 {ready}/{SlotInfo.All.Length}개).", detected, _hud.Visible != true);
+            return true;
+        }
         string what = refined ? TestFits.Describe(fit, Geometry.Scale(_vp, fit)) : $"스킬창을 맞췄습니다 (HUD {fit.Hud:0}%";
         FitFinished?.Invoke(_vp, fit, $"{what}{(refined ? " (" : ", ")}준비된 칸 {ready}/{SlotInfo.All.Length}개 기준 저장).{note}", detected, _testMode, refined);
         return true;
@@ -219,6 +298,7 @@ public sealed partial class Engine
             FitFinished?.Invoke(_vp, null, "되돌릴 맞춤이 없습니다. 테스트 모드가 끝났거나 위치를 다시 맞췄습니다.", null, _testMode, false);
             return;
         }
+        _sizes = null;   // judged under the fit taken back: judged anew
         for (int i = 0; i < FitWaitSteps && !CanRead; i++) Thread.Sleep(100);
         int ready = CanRead ? Recalibrate(back) : -1;
         if (ready < 0) ApplyFit(back);
@@ -231,7 +311,9 @@ public sealed partial class Engine
     /// Returns how many slots were ready.</summary>
     int Recalibrate(Fit fit)
     {
-        if (!_testMode) foreach (var file in OwnCalibrationFiles().ToList()) File.Delete(file);
+        // The unasked fit (자동 맞춤) deletes nothing and trusts nothing: the grey-bar check still sees its slots, and no stack skill is learned.
+        bool asked = !_autoFitting;
+        if (!_testMode && asked) foreach (var file in OwnCalibrationFiles().ToList()) File.Delete(file);
         ApplyFit(fit);
         var slots = SlotInfo.All;
         var rects = slots.Select(s => Rect(s, fit, _config)).ToList();
@@ -241,33 +323,34 @@ public sealed partial class Engine
             for (int i = 0; i < slots.Length; i++)
                 if (SlotClassifier.Read(slots[i], crops[i], Clock.FromTimestamp(ts), null, _digits!, Dark(slots[i], _config)).Kind == ReadKind.Ready)
                 {
-                    SaveCalibration(slots[i], crops[i], trusted: true, _config);
+                    SaveCalibration(slots[i], crops[i], trusted: asked, _config);
                     ready++;
                     // A count on a ready icon: a stack skill with uses left (no ordinary icon in the fixtures shows one). Not in
                     // 테스트 모드: the video's 직업각인 or build may not be the active character's.
-                    if (!_testMode && _config.Character is { } who && _config.StackSkills?.Contains(slots[i]) != true && _digits!.ShowsCount(crops[i]))
+                    if (!_testMode && asked && _config.Character is { } who && _config.StackSkills?.Contains(slots[i]) != true && _digits!.ShowsCount(crops[i]))
                         StackSkillLearned?.Invoke(who, slots[i]);
                 }
         return ready;
     }
 
-    (Fit? Fit, string Note, ManualScreen? Detected) SolveAuto(Image band, PixelRect rect)
+    /// <summary>Framed: the 각성기 frame matched (<see cref="FitSolver.Solve(Image, PixelRect, Viewport, bool, out bool)"/>).</summary>
+    (Fit? Fit, string Note, ManualScreen? Detected, bool Framed) SolveAuto(Image band, PixelRect rect)
     {
-        if (FitSolver.Solve(band, rect, _vp, _testMode) is not { } fit)
-            return (null, "HUD 크기를 찾지 못했습니다. HP 바가 보이는지 확인하거나, 설정 → 인게임 설정 → 스킬창 위치에서 직접 입력을 골라 보세요. 저장된 맞춤은 그대로 둡니다.", null);
-        return (fit, "", Geometry.Detected(_vp, _client));
+        if (FitSolver.Solve(band, rect, _vp, _testMode, out bool framed) is not { } fit)
+            return (null, "HUD 크기를 찾지 못했습니다. HP 바가 보이는지 확인하거나, 설정 → 인게임 설정 → 스킬창 위치에서 직접 입력을 골라 보세요. 저장된 맞춤은 그대로 둡니다.", null, false);
+        return (fit, "", Geometry.Detected(_vp, _client), framed);
     }
 
     /// <summary>직접 입력: the bar is checked where the given values put it, then searched wider; not found, nothing is guessed.</summary>
-    (Fit? Fit, string Note, ManualScreen? Detected) SolveManual(Image band, PixelRect rect, double hud, ManualScreen screen)
+    (Fit? Fit, string Note, ManualScreen? Detected, bool Framed) SolveManual(Image band, PixelRect rect, double hud, ManualScreen screen)
     {
         string given = $"HUD {hud:0}%, {screen.Width}×{screen.Height}{(screen.Wide ? ", 21:9" : "")}";
         var r = FitSolver.SolveManual(band, rect, _vp, hud);
         if (r.Fit is null)
-            return (null, $"직접 입력한 값({given})으로 스킬창을 찾지 못했습니다. 값을 확인하거나 자동으로 맞추기를 누르세요. 저장된 맞춤은 그대로 둡니다.", null);
+            return (null, $"직접 입력한 값({given})으로 스킬창을 찾지 못했습니다. 값을 확인하거나 자동 맞추기를 누르세요. 저장된 맞춤은 그대로 둡니다.", null, false);
         string note = r.Moved > 0 ? $" 입력한 값의 자리에서 {r.Moved}px 옮겨 맞췄습니다." : "";
         if ((_client.Width, _client.Height) != (screen.Width, screen.Height))
             note += $" 게임 창({_client.Width}×{_client.Height})이 입력한 해상도와 달라 창 크기에 맞춰 계산했습니다.";
-        return (r.Fit, note, null);
+        return (r.Fit, note, null, true);   // the game only (never 테스트 모드), where nothing is locked
     }
 }

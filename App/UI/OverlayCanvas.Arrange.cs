@@ -24,8 +24,11 @@ public sealed partial class OverlayCanvas
     DockAim? _aim;
 
     // 키 표시: the key a hovered box is bound to (키 설정), or a bar's name, on the canvas only.
-    readonly Border _keyTip = new() { Background = new SolidColorBrush(Color.FromArgb(0xE0, 0, 0, 0)), CornerRadius = new(2), Padding = new(4, 1, 4, 1),
-        Child = new TextBlock { Foreground = Brushes.White, FontSize = 12 }, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    readonly Border _keyTip = new()
+    {
+        Background = new SolidColorBrush(Color.FromArgb(0xE0, 0, 0, 0)), CornerRadius = new(2), Padding = new(4, 1, 4, 1),
+        Child = new TextBlock { Foreground = Brushes.White, FontSize = 12 }, IsHitTestVisible = false, Visibility = Visibility.Collapsed
+    };
 
     public bool ShowKeys { get; set; }
 

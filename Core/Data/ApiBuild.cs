@@ -1,0 +1,160 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace GaugeOverlay.Core.Data;
+
+/// <summary>A tripod of a skill: tier 0–2 (1티어 … 3티어), slot 1–3, its name and text with the tags stripped.</summary>
+public sealed record ApiTripod(int Tier, int Slot, string Name, bool Picked, string Text);
+
+/// <summary>A skill's rune: name (집중, 비전 …), grade (전설 …) and its effect's text.</summary>
+public sealed record ApiRune(string Name, string Grade, string Text);
+
+/// <summary>A skill as the armory lists it (skill-info.plan.md). <paramref name="SkillType"/>: 0 일반, <see cref="HyperSkill"/>,
+/// <see cref="Awakening"/> or <see cref="HyperAwakening"/> (the tooltips name 각성기 and 초각성기). <paramref name="Cooldown"/> is the tooltip's seconds, tripods already counted;
+/// <paramref name="Mana"/> the tooltip's cost before tripods; <paramref name="Grade"/> the 무력화 grade (하 … 최상).</summary>
+public sealed record ApiSkill(string Name, string Icon, int Level, int SkillType, double? Cooldown, int? Mana, string? Grade,
+    IReadOnlyList<ApiTripod> Tripods, ApiRune? Rune)
+{
+    /// <summary>초각성 스킬 (풀배럴 캐넌, 아리아).</summary>
+    public const int HyperSkill = 1;
+
+    /// <summary>각성기 (심판의 창).</summary>
+    public const int Awakening = 100;
+
+    /// <summary>초각성기 (정의 실현).</summary>
+    public const int HyperAwakening = 101;
+
+    /// <summary>A skill put to use: points in it, a rune or a picked tripod (the eight on the bar in every sample).</summary>
+    public bool Used => Level > 1 || Rune is not null || Tripods.Any(t => t.Picked);
+}
+
+/// <summary>An ark passive node or a 각인: its name and its whole text with the tags stripped.</summary>
+public sealed record ApiNode(string Name, string Text);
+
+/// <summary>What the 스킬 정보 view needs from one armory answer: the skills, the cooldown gems by skill name (percent), 신속's
+/// cooldown percent, the ark passive nodes and the 각인, the 전투력 (null when the server gave none) and the 직업각인 (the ark
+/// passive's title, "빛의 기사").</summary>
+public sealed record ApiBuild(string ClassName, IReadOnlyList<ApiSkill> Skills, IReadOnlyDictionary<string, double> GemCooldown,
+    double SwiftCooldown, IReadOnlyList<ApiNode> Nodes, IReadOnlyList<ApiNode> Engravings, double? CombatPower = null, string? Subclass = null);
+
+/// <summary>Reading the skill part of an armory answer (filters combat-skills, gems, profiles, engravings, arkpassive). The
+/// tooltips are JSON in a string with HTML inside: only their text is read, by the Korean phrases the game writes.</summary>
+public static partial class ApiBuildParse
+{
+    [GeneratedRegex("<[^>]+>")] private static partial Regex Tag();
+    [GeneratedRegex(@"재사용 대기시간 (?:(\d+)분)? ?(?:(\d+(?:\.\d+)?)초)?")] private static partial Regex Cooldown();
+    [GeneratedRegex(@"마나 (\d+) 소모")] private static partial Regex Mana();
+    [GeneratedRegex("무력화 : (최상|중상|상|중|하)")] private static partial Regex Grade();
+    [GeneratedRegex(@"재사용 대기시간 (\d+(?:\.\d+)?)% 감소")] private static partial Regex GemCd();
+    [GeneratedRegex(@"스킬 재사용 대기시간이 (\d+(?:\.\d+)?)% 감소")] private static partial Regex SwiftCd();
+    [GeneratedRegex(@"""NameTagBox"",""value"":""([^""]+)""")] private static partial Regex NameTag();
+
+    /// <summary>The build; null when the answer has no skills (unknown character, malformed answer).</summary>
+    public static ApiBuild? Parse(string json)
+    {
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("ArmorySkills", out var list) || list.ValueKind != JsonValueKind.Array)
+                return null;
+            bool hasProfile = root.TryGetProperty("ArmoryProfile", out var p) && p.ValueKind == JsonValueKind.Object;
+            var cls = hasProfile ? Str(p, "CharacterClassName") ?? "" : "";
+            double? power = hasProfile ? Number(p, "CombatPower") : null;
+            string? subclass = root.TryGetProperty("ArkPassive", out var ark) && ark.ValueKind == JsonValueKind.Object && Str(ark, "Title") is { Length: > 0 } t ? t : null;
+            return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], Gems(root), Swift(root), Nodes(root), Engravings(root),
+                power is > 0 ? power : null, subclass);
+        }
+    }
+
+    /// <summary>A tooltip or description as plain text.</summary>
+    public static string Plain(string? html) => html is null ? "" : Tag().Replace(html, "");
+
+    static ApiSkill? Skill(JsonElement s)
+    {
+        if (s.ValueKind != JsonValueKind.Object || Str(s, "Name") is not { Length: > 0 } name) return null;
+        var tip = Str(s, "Tooltip") ?? "";
+        var text = Plain(tip);
+        var tripods = s.TryGetProperty("Tripods", out var t) && t.ValueKind == JsonValueKind.Array
+            ? [.. t.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Str(x, "Name") is { Length: > 0 })
+                .Select(x => new ApiTripod(Int(x, "Tier"), Int(x, "Slot"), Str(x, "Name")!, x.TryGetProperty("IsSelected", out var b) && b.ValueKind == JsonValueKind.True, Plain(Str(x, "Tooltip"))))]
+            : new List<ApiTripod>();
+        ApiRune? rune = s.TryGetProperty("Rune", out var r) && r.ValueKind == JsonValueKind.Object && Str(r, "Name") is { Length: > 0 } rn
+            ? new ApiRune(rn, Str(r, "Grade") ?? "", Plain(Str(r, "Tooltip"))) : null;
+        return new ApiSkill(name, Str(s, "Icon") ?? "", Int(s, "Level"), Int(s, "SkillType"), Seconds(text), Mana().Match(text) is { Success: true } m && int.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var mana) ? mana : null,
+            Grade().Match(tip) is { Success: true } g ? g.Groups[1].Value : null, tripods, rune);
+    }
+
+    /// <summary>The first "재사용 대기시간 1분 12초" / "16초" / "5분" in the text, as seconds.</summary>
+    static double? Seconds(string text)
+    {
+        foreach (Match m in Cooldown().Matches(text))
+        {
+            if (!m.Groups[1].Success && !m.Groups[2].Success) continue;   // "재사용 대기시간 16.00% 감소" (a gem line) has neither
+            double min = m.Groups[1].Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var mm) ? mm : 0;
+            double sec = m.Groups[2].Success && double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+            return min * 60 + sec;
+        }
+        return null;
+    }
+
+    static Dictionary<string, double> Gems(JsonElement root)
+    {
+        var gems = new Dictionary<string, double>();
+        if (!root.TryGetProperty("ArmoryGem", out var g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("Effects", out var e)
+            || e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("Skills", out var skills) || skills.ValueKind != JsonValueKind.Array)
+            return gems;
+        foreach (var s in skills.EnumerateArray())
+        {
+            if (s.ValueKind != JsonValueKind.Object || Str(s, "Name") is not { Length: > 0 } name || !s.TryGetProperty("Description", out var d) || d.ValueKind != JsonValueKind.Array) continue;
+            foreach (var line in d.EnumerateArray())
+                if (line.ValueKind == JsonValueKind.String && GemCd().Match(Plain(line.GetString())) is { Success: true } m
+                    && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                    gems[name] = Math.Max(gems.GetValueOrDefault(name), pct);
+        }
+        return gems;
+    }
+
+    static double Swift(JsonElement root)
+    {
+        if (!root.TryGetProperty("ArmoryProfile", out var p) || p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("Stats", out var stats) || stats.ValueKind != JsonValueKind.Array)
+            return 0;
+        foreach (var s in stats.EnumerateArray())
+            if (s.ValueKind == JsonValueKind.Object && Str(s, "Type") == "신속" && s.TryGetProperty("Tooltip", out var tips) && tips.ValueKind == JsonValueKind.Array)
+                foreach (var tip in tips.EnumerateArray())
+                    if (tip.ValueKind == JsonValueKind.String && SwiftCd().Match(Plain(tip.GetString())) is { Success: true } m
+                        && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                        return pct;
+        return 0;
+    }
+
+    static List<ApiNode> Nodes(JsonElement root) =>
+        root.TryGetProperty("ArkPassive", out var a) && a.ValueKind == JsonValueKind.Object && a.TryGetProperty("Effects", out var list) && list.ValueKind == JsonValueKind.Array
+            ? [.. list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object)
+                .Select(x => (Tip: Str(x, "ToolTip") ?? "", x))
+                .Select(t => new ApiNode(NameTag().Match(t.Tip) is { Success: true } m ? m.Groups[1].Value : Str(t.x, "Name") ?? "", Plain(t.Tip)))]
+            : [];
+
+    static List<ApiNode> Engravings(JsonElement root) =>
+        root.TryGetProperty("ArmoryEngraving", out var e) && e.ValueKind == JsonValueKind.Object
+        && e.TryGetProperty("ArkPassiveEffects", out var list) && list.ValueKind == JsonValueKind.Array
+            ? [.. list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Str(x, "Name") is { Length: > 0 })
+                .Select(x => new ApiNode(Str(x, "Name")!, Plain(Str(x, "Description"))))]
+            : [];
+
+    static string? Str(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    /// <summary>A number the API writes as text with thousands commas ("1,755.00") or as a number; null when neither.</summary>
+    static double? Number(JsonElement o, string name) =>
+        !o.TryGetProperty(name, out var v) ? null
+        : v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d
+        : v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString()?.Replace(",", "", StringComparison.Ordinal), NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t
+        : null;
+
+    static int Int(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+}

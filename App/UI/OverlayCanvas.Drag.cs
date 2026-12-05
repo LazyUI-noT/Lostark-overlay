@@ -28,9 +28,11 @@ public sealed partial class OverlayCanvas
     (BuffKind Kind, Rect Rect, bool Upright) _bar;          // BarLength: the bar, as drawn when the drag began
     double _startLength, _barFull;                          // and its 길이 then, and its length drawn at 길이 1
 
-    IWindowPlace SizeOf(OverlayRenderer r) => r == _buffs ? _s.Buffs : r == _gauge ? _s.Gauge : r == _debuffs ? _s.Debuffs : r == _judgment ? _s.Judgment : r == _amsu ? _s.Amsu : r == _raid ? _s.Raids : r == _ring ? _s.Ring : _s.Overlay;
+    IWindowPlace SizeOf(OverlayRenderer r) => r == _buffs ? _s.Buffs : r == _gauge ? _s.Gauge : r == _debuffs ? _s.Debuffs : r == _judgment ? _s.Judgment : r == _amsu ? _s.Amsu : r == _support ? _s.SupportHp : r == _raid ? _s.Raids : r == _ring ? _s.Ring : _s.Overlay;
 
     /// <summary>The window sized by its outline here (null: its size is set elsewhere).</summary>
+    double MinScaleOf(OverlayRenderer r) => r == _support ? SupportHpSettings.MinScale : OverlayRenderer.MinScale;
+
     SizedWindow? Sizing(OverlayRenderer r) => r == _gauge ? SizedWindow.Gauge : r == _judgment ? SizedWindow.Judgment : r == _amsu ? SizedWindow.Amsu : r == _raid ? SizedWindow.Raid : r == _ring ? SizedWindow.Ring : null;
 
     /// <summary>The plate handle at <paramref name="at"/> (<paramref name="r"/>'s coordinates): the bottom-right corner on any window, the
@@ -38,7 +40,7 @@ public sealed partial class OverlayCanvas
     SizeHandle? HandleAt(OverlayRenderer r, Point at)
     {
         double g = Grip / (_v?.Scale ?? 1), right = r.ActualWidth - Bleed, bottom = r.ActualHeight - Bleed;
-        if (at.X >= right - g && at.Y >= bottom - g) return SizeHandle.Corner;
+        if (at.X >= right - g && at.Y >= bottom - g) return WindowSizing.CornerOf(_s, Sizing(r));
         if (Sizing(r) is not { } w || WindowSizing.ModeOf(_s, w) != SizeMode.Two) return null;
         if (at.X >= right - g && Math.Abs(at.Y - (Bleed + bottom) / 2) <= g) return SizeHandle.Right;
         return at.Y >= bottom - g && Math.Abs(at.X - (Bleed + right) / 2) <= g ? SizeHandle.Bottom : null;
@@ -163,7 +165,7 @@ public sealed partial class OverlayCanvas
             case Drag.Scale:
                 var place = SizeOf(r);
                 (place.Width, place.Height) = Sizing(r) is { } sw ? WindowSizing.Resize(_s, sw, _handle, _startSize, _startPlate, dx, dy)
-                    : OverlayRenderer.Resized(_startSize, _startPlate, dx, dy);
+                    : OverlayRenderer.Resized(_startSize, _startPlate, dx, dy, MinScaleOf(r));
                 break;
             default:
                 MoveBox(r, dx, dy, resize: _drag == Drag.BoxSize,
@@ -206,7 +208,11 @@ public sealed partial class OverlayCanvas
         double step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? BigNudgeStep : NudgeStep;
         (double dx, double dy) = e.Key switch
         {
-            Key.Left => (-step, 0d), Key.Right => (step, 0d), Key.Up => (0d, -step), Key.Down => (0d, step), _ => (0d, 0d),
+            Key.Left => (-step, 0d),
+            Key.Right => (step, 0d),
+            Key.Up => (0d, -step),
+            Key.Down => (0d, step),
+            _ => (0d, 0d),
         };
         if ((dx, dy) == (0, 0) || _drag != Drag.None || Play.Running) return;
         e.Handled = true;
@@ -264,7 +270,7 @@ public sealed partial class OverlayCanvas
         var place = SizeOf(r);
         var (start, plate) = ((place.Width, place.Height), (r.ActualWidth - 2 * Bleed, r.ActualHeight - 2 * Bleed));
         var (old, (l, t)) = (r.DesiredSize, Spot(r));   // the spot before: a default one moves with the size
-        (place.Width, place.Height) = Sizing(r) is { } w ? WindowSizing.ByKey(_s, w, start, plate, -dx, -dy) : OverlayRenderer.Resized(start, plate, -dx, -dy);
+        (place.Width, place.Height) = Sizing(r) is { } w ? WindowSizing.ByKey(_s, w, start, plate, -dx, -dy) : OverlayRenderer.Resized(start, plate, -dx, -dy, MinScaleOf(r));
         Relayout();
         // the window grew from its top-left: move it back so its far edge stays
         SetSpot(r, l + (dx != 0 ? old.Width - r.DesiredSize.Width : 0), t + (dy != 0 ? old.Height - r.DesiredSize.Height : 0));
@@ -276,7 +282,7 @@ public sealed partial class OverlayCanvas
     /// <summary>A drag, nudge or grip on <paramref name="r"/> works on one box (not the whole window): 내 칸 and the 따로 buff
     /// window under 자유 배치 (<see cref="MovesBox"/>), never the one-size windows, a received layout or a preview.</summary>
     bool BoxDraggable(OverlayRenderer r) =>
-        MovesBox(r) && r != _gauge && r != _judgment && r != _amsu && r != _raid && !r.ShowsReceivedLayout && !Previewing(r);
+        MovesBox(r) && r != _gauge && r != _judgment && r != _amsu && r != _support && r != _raid && !r.ShowsReceivedLayout && !Previewing(r);
 
     void KeepStill(OverlayRenderer r)
     {

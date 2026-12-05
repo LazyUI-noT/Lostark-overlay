@@ -41,7 +41,7 @@ public sealed partial class LostArkApi(HttpMessageHandler handler)
     const int MaxAnswer = 1 << 20;
 
     readonly HttpClient _http = new(handler, disposeHandler: false)
-        { BaseAddress = new Uri(Host), Timeout = RequestTimeout, MaxResponseContentBufferSize = MaxAnswer };
+    { BaseAddress = new Uri(Host), Timeout = RequestTimeout, MaxResponseContentBufferSize = MaxAnswer };
 
     /// <summary>The status a response code means.</summary>
     public static ApiStatus StatusOf(HttpStatusCode code) => code switch
@@ -78,6 +78,13 @@ public sealed partial class LostArkApi(HttpMessageHandler handler)
     {
         var (status, body) = await GetAsync(key, $"/armories/characters/{Uri.EscapeDataString(name)}?filters=profiles%2Bengravings%2Barkpassive", ct);
         return (status, body is null ? null : ParseArmory(body));
+    }
+
+    /// <summary>One character's skills, gems, stats, 각인 and ark passive (스킬 정보, skill-info.plan.md), in one call.</summary>
+    public async Task<(ApiStatus Status, ApiBuild? Build)> BuildAsync(string key, string name, CancellationToken ct)
+    {
+        var (status, body) = await GetAsync(key, $"/armories/characters/{Uri.EscapeDataString(name)}?filters=profiles%2Bengravings%2Barkpassive%2Bcombat-skills%2Bgems", ct);
+        return (status, body is null ? null : ApiBuildParse.Parse(body));
     }
 
     /// <summary>A GET with the key as a bearer token: the status, and the body when it is 정상.</summary>

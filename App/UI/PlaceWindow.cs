@@ -20,8 +20,11 @@ sealed class PlaceWindow : Window
     readonly Button _reset = new() { Content = "처음으로", Margin = new(0, 0, Tokens.Space.Gap, 0) };
     readonly Button _apply = new() { Content = "적용", Margin = new(0, 0, Tokens.Space.Gap, 0) };
     readonly FrameworkElement _screen;
-    readonly CheckBox _sample = new() { Content = "예시 보기", VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Card, 0, 0, 0),
-        ToolTip = "게임 화면 대신 예시 그림을 보여 줍니다. 칸을 그림 속 아이콘에 맞춰 보세요." };
+    readonly CheckBox _sample = new()
+    {
+        Content = "예시 보기", VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Card, 0, 0, 0),
+        ToolTip = "게임 화면 대신 예시 그림을 보여 줍니다. 칸을 그림 속 아이콘에 맞춰 보세요."
+    };
     double _zoom = MinZoom;
 
     /// <summary>적용 (also Enter) and 취소 (also Esc, closing the window); 되돌리기 (also Ctrl+Z) and 처음으로.</summary>

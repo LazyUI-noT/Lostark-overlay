@@ -27,9 +27,6 @@ public static class Letterbox
         return new(client.X, client.Y + bar, client.Width, client.Height - 2 * bar);
     }
 
-    /// <summary>Bar noise allowed for a video in 테스트 모드.</summary>
-    public const int VideoNoise = 8;
-
     /// <summary>Height over width of the game's forced 21:9 area (forced_219.png: 1920 × 810).</summary>
     private const double ForcedWide = 27.0 / 64;
 

@@ -51,24 +51,8 @@ public static class DebuffReader
     internal static Image ToReference(Image strip, double scale, Image? into = null) =>
         Math.Abs(scale - 1) < 0.01 ? strip : ImageOps.Resample(strip, new PixelRect(0, 0, strip.Width, strip.Height), 1 / scale, into);
 
-    /// <summary>The shares of an icon's frame band that are red (a debuff on the boss) and green (the boss's own buff).</summary>
-    internal static (double Red, double Green) FrameColours(Image area, PixelRect icon)
-    {
-        int band = Math.Max(1, (int)Math.Round(icon.Width * 2 / 31.0)), red = 0, green = 0, all = 0;
-        for (int y = icon.Y; y < icon.Bottom; y++)
-            for (int x = icon.X; x < icon.Right; x++)
-            {
-                if (x - icon.X >= band && icon.Right - 1 - x >= band && y - icon.Y >= band && icon.Bottom - 1 - y >= band) continue;
-                if (x < 0 || y < 0 || x >= area.Width || y >= area.Height) continue;
-                var (b, g, rr) = area.Pixel(x, y);
-                all++;
-                if (rr >= FrameMin && rr - Math.Max(g, b) >= FrameLead) red++;
-                else if (g >= FrameMin && g - Math.Max(rr, b) >= FrameLead) green++;
-            }
-        return all == 0 ? (0, 0) : (red / (double)all, green / (double)all);
-    }
-
-    /// <summary><see cref="FrameColours"/> for many windows over one image: each pixel's frame colour counted once into tables
+    /// <summary>The shares of an icon's frame band that are red (a debuff on the boss) and green (the boss's own buff), for many
+    /// windows over one image: each pixel's frame colour counted once into tables
     /// of sums, so a window's band is its outer box less its inner box, four lookups each (icon-gates.plan.md: the boss row's
     /// walk asked for the same pixels hundreds of times a pass). The same integers, so the same shares.</summary>
     internal sealed class FrameMap : IDisposable
@@ -111,7 +95,7 @@ public static class DebuffReader
             System.Buffers.ArrayPool<int>.Shared.Return(_green);
         }
 
-        /// <summary>The same as <see cref="FrameColours"/> on the image this map was made from.</summary>
+        /// <summary>The red and green shares of <paramref name="icon"/>'s frame band on the image this map was made from.</summary>
         public (double Red, double Green) Colours(PixelRect icon)
         {
             int band = Math.Max(1, (int)Math.Round(icon.Width * 2 / 31.0));
@@ -142,7 +126,7 @@ public static class DebuffReader
 
     // A frame pixel's own channel at least this, and this far over the other two: red (169,51,42), (124,6,0); green (114,174,88)
     // (bitam_80). Blue scenery fails both.
-    const int FrameMin = 90, FrameLead = 40;
+    internal const int FrameMin = 90, FrameLead = 40;
 
     // The six debuffrow shots: a filled box 0.22–0.78 (the frame's top-left is silver), an empty one 0.03 at most.
     const double MinFrame = 0.12;

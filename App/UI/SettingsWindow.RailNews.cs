@@ -10,6 +10,7 @@ using GaugeOverlay.Core.Domain;
 
 using static GaugeOverlay.App.UI.UiBuild;
 using NewsKind = GaugeOverlay.Core.Domain.RailNews.NewsKind;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -78,7 +79,7 @@ public partial class SettingsWindow
             if (!now.TryGetValue(tab, out var list)) now[tab] = list = [];
             list.AddRange(keys);
         }
-        foreach (var key in RailNews.RowKeys(_registry.All.Select(row => row.Id))) Add(key.Split('/')[0], [key]);
+        foreach (var key in RailNews.RowKeys(_registry.All.Select(row => row.Id).Where(id => !id.StartsWith(TopBarPath, StringComparison.Ordinal)))) Add(key.Split('/')[0], [key]);
         Add(AreaRaid, [_raidFingerprint.Value]);
         foreach (var (gateId, gate) in _s.Raids.Gates)
         {
@@ -125,11 +126,12 @@ public partial class SettingsWindow
     void ShowNews()
     {
         ClearNewsMarks();
-        if (_newsTab != _area.Name || _newsKeys.Count == 0) return;
+        if (_newsTab != _area.Name || _newsKeys.Count == 0 || _fold is { Sliding: true }) return;   // Settled draws them
         Dispatcher.BeginInvoke(() =>   // once laid out: a row gets its adorner layer when it is on screen
         {
             if (_newsTab != _area.Name) return;
-            foreach (var row in _registry.ElementsOf(_newsKeys))
+            // A row in a folded section is not on screen: its adorner would stay drawn at a stale place (the green dot on a page of folded sections).
+            foreach (var row in _registry.ElementsOf(_newsKeys).Where(row => row.IsVisible))
                 if (AdornerLayer.GetAdornerLayer(row) is { } layer)
                 {
                     var mark = new NewsDot(row, LegibleBrush(PatchColor, UiPalette.Background).Color);
@@ -173,7 +175,6 @@ public partial class SettingsWindow
         readonly Brush _fill = Frozen(new SolidColorBrush(color));
         readonly Brush _glow = Frozen(new SolidColorBrush(Color.FromArgb(0x55, color.R, color.G, color.B)));
 
-        static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
         protected override void OnRender(DrawingContext dc)
         {

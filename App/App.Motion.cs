@@ -11,7 +11,7 @@ namespace GaugeOverlay.App;
 /// <summary>--demo --motion=&lt;name&gt; [--motion-out=&lt;folder&gt;] [--motion-slow=4]: plays one 설정 or tray motion and grabs its frames
 /// (<see cref="MotionRecorder"/>, PrintWindow: no screen capture, no input sent; <see cref="UiMotion.DemoMouse"/> stands in for the
 /// click), writes them with a contact sheet, then exits. Names: page, page-off (애니메이션 off), map-open, raid-open, press,
-/// first-run, search-flash, map-line, tray. Normal starts never get here.</summary>
+/// first-run, status-card, search-flash, map-line, tray. Normal starts never get here.</summary>
 public partial class App
 {
     async Task RecordMotion(string name, string folder, Settings settings, double slow)
@@ -20,7 +20,6 @@ public partial class App
         {
             if (name.EndsWith("-off", StringComparison.Ordinal)) settings.Animations = false;
             UiMotion.DemoMouse = true;
-            FirstRunWindow? first = null;
             Func<nint> window = () => _settingsWindow.DemoHandle;
             Func<double?>? probe = _settingsWindow.DemoMinOpacity;   // what a frame shows is read against the number: the lowest opacity on the page
             bool fromFirstFrame = false;
@@ -34,6 +33,17 @@ public partial class App
                 case "page" or "page-off":
                     _settingsWindow.ShowTab("키·단축키");
                     start = () => _settingsWindow.ShowTab("테마·업데이트");
+                    break;
+                case "fold" or "fold-off":   // a section folded shut, then open again (user, 2026-12-03)
+                    _settingsWindow.DemoFoldPage();
+                    probe = _settingsWindow.DemoFoldHeight;
+                    start = () =>
+                    {
+                        _settingsWindow.DemoFoldClick();
+                        _ = Task.Delay(500).ContinueWith(_ => Dispatcher.Invoke(_settingsWindow.DemoFoldClick));
+                    };
+                    marks = [0, 40, 80, 120, 200, 300, 500, 560, 620, 700];
+                    after = 1200;
                     break;
                 case "map-open":
                     _settingsWindow.ShowTab("기능 맵");
@@ -58,10 +68,26 @@ public partial class App
                     after = 700;
                     break;
                 case "first-run":
-                    first = ShowFirstRun(() => { }, fitted: false);
-                    window = () => new WindowInteropHelper(first).Handle;
-                    probe = () => first.Page.Opacity;
-                    start = () => first.NextButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    var guide = new SetupGuideWindow(settings, capturable: true);   // 시작하기 opens over the game
+                    guide.Set(SetupGuide.Rows(DemoGuide(2), new HashSet<string>()));
+                    window = () => guide.DemoHandle;
+                    probe = () => guide.DemoOpacity;
+                    start = () => guide.Update(DemoView(), [], shown: true);
+                    fromFirstFrame = true;
+                    break;
+                case "status-card":
+                    var card = new StatusCardWindow(settings, capturable: true);
+                    var (title, rows) = DemoCard(2);
+                    window = () => card.DemoHandle;
+                    probe = () => card.DemoOpacity;
+                    start = () =>
+                    {
+                        card.Show(title, rows, DemoView(), []);
+                        _ = Task.Delay(400).ContinueWith(_ => Dispatcher.Invoke(() => card.Hide(atOnce: false)));   // in, then out
+                    };
+                    fromFirstFrame = true;
+                    marks = [0, 40, 80, 120, 200, 420, 480, 540];
+                    after = 800;
                     break;
                 case "search-flash":
                     _settingsWindow.ShowTab("테마·업데이트");
@@ -86,7 +112,7 @@ public partial class App
                     after = 400;
                     break;
                 default:
-                    throw new ArgumentException($"--motion={name}: page, page-off, map-open, raid-open, press, first-run, search-flash, map-line or tray");
+                    throw new ArgumentException($"--motion={name}: page, page-off, fold, fold-off, map-open, raid-open, press, first-run, status-card, search-flash, map-line or tray");
             }
 
             await Task.Delay(1800);   // the window up and laid out before the first frame

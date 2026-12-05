@@ -12,7 +12,7 @@ namespace GaugeOverlay.App.Services;
 /// the 줄 수 창 and its alerts. Each is read only while a window needs it (RaidReadPlan).</summary>
 public sealed partial class Engine
 {
-    static readonly TimeSpan NameEvery = TimeSpan.FromSeconds(1);   // a gate changes only between fights
+    static readonly TimeSpan NameEvery = RaidReadPlan.NameEvery;   // a gate changes only between fights
     RaidRecognitionState _raidRec = RaidRecognitionState.None;
     BarCountState _bar = BarCountState.None;
     string? _barGate;   // the gate _bar counts for
@@ -30,19 +30,18 @@ public sealed partial class Engine
 
     /// <summary>What to capture for 설정 → 레이드 this step: the name strip (once a second while a window on 자동 waits for it) and
     /// the count (every poll while the 줄 수 창 shows). A 줄 수 창 no longer shown is cleared here, since nothing is read for it.</summary>
-    (PixelRect? Name, PixelRect? Count, PixelRect? Hp) RaidRects(Config config, bool poll, TimeSpan now)
+    (PixelRect? Name, PixelRect? Count, PixelRect? Hp) RaidRects(Config config, bool poll, in StepView v)
     {
+        var now = v.Due;
         var plan = config.Raids is { } s ? RaidReadPlan.Of(s, config.RaidGates ?? [], _raidRec.Gate) : default;
         _raidWaits = plan.ReadName;
         if (!plan.ReadCount && _raid is not null) { _raid = null; Publish(now); }
-        if (!poll) return (null, null, null);
+        // The HUD hidden: nothing captured (RaidReadPlan.Areas); the count steps as a read that found no bar, as MeterRects' StepPaused.
+        if (poll && MeterAreas.Paused(v) && v.Fit is not null && config.Raids is not null && ReadRaid(config, null, null, null, now, unread: true)) Publish(now);
         // No boss to name outside a dungeon; the HP label (보스 체력 쉽게 보기) wants the name's end wherever the bar's HP is read.
-        bool name = (plan.ReadName && _presence.InDungeon(now) || LabelWantsName(config)) && Elapsed(now, _lastName, NameEvery);
-        // The boss's max HP (raids.json "hp") recognises a gate exactly, with its difficulty: read with the name. Both the count
-        // and the HP are read from the bar's whole text row (BossDigits.ReadBar), wherever a 21:9 or HUD size puts them.
-        var row = Geometry.BossTextRow(_vp, _fit!);
-        bool count = plan.ReadCount && _presence.InDungeon(now);   // 줄 수 only in a dungeon; cleared on leaving (StepPresence)
-        return (name ? Geometry.BossName(_vp, _fit!) : null, count ? row : null, name ? row : null);
+        // The boss's max HP (raids.json "hp") recognises a gate exactly, with its difficulty: read with the name. 줄 수 only in a
+        // dungeon; cleared on leaving (StepPresence). The rule: RaidReadPlan.Areas.
+        return RaidReadPlan.Areas(v, plan.ReadName, plan.ReadCount, LabelWantsName(config), poll, _lastName);
     }
 
     /// <summary>The HP label is on and the bar's HP is read: it is placed after the name's end and shown only with a name
@@ -84,8 +83,9 @@ public sealed partial class Engine
         config.Raids is { } s ? RaidReadPlan.DebuffRaid(s, config.RaidGates ?? [], _raidRec.Gate, _presence.InDungeon(now), config.DebuffPick) : Raid.없음;
 
     /// <summary>Reads the captured name and count (either may be null) and moves recognition and the alerts. True when the
-    /// 줄 수 창 changed.</summary>
-    bool ReadRaid(Config config, Image? name, Image? count, Image? hp, TimeSpan t)
+    /// 줄 수 창 changed. <paramref name="unread"/>: the HUD is hidden (<see cref="MeterAreas.Paused"/>), nothing was captured, and
+    /// the count steps as a read that found no bar, so the window clears and the alerts re-arm as when the bar was captured hidden.</summary>
+    bool ReadRaid(Config config, Image? name, Image? count, Image? hp, TimeSpan t, bool unread = false)
     {
         var s = config.Raids!;
         var gates = HpChange.Effective(config.RaidGates ?? [], s, _hpLearn.Fight);
@@ -136,12 +136,12 @@ public sealed partial class Engine
         if (plan is { ReadCount: true, Gate: { } gate })
         {
             if (gate.Id != _barGate) (_barGate, _bar) = (gate.Id, BarCountState.None);   // another gate: its own count
-            if (count is not null)
+            if (count is not null || unread)
             {
-                var bar = BossBar(count, hp: false);
-                if (bar.Count is not null) Saw(meter: false, boss: true, t);   // "X n" read: the boss bar is up
-                _bar = BarAlert.Update(_bar, ShadowRead.BarLines(bar.Count, _shadow), t, BarAlert.Thresholds(s.AlertsOf(gate), s.OffsetOf(gate.Id)));
-                if (config.Debug) ExtraDebug?.Invoke(new("줄 수", count.Copy(), bar.Count?.ToString() ?? "?", _bar.Shown?.ToString() ?? "?"));
+                int? lines = count is null ? null : BossBar(count, hp: false).Count;
+                if (lines is not null) Saw(meter: false, boss: true, t);   // "X n" read: the boss bar is up
+                _bar = BarAlert.Update(_bar, ShadowRead.BarLines(lines, _shadow), t, BarAlert.Thresholds(s.AlertsOf(gate), s.OffsetOf(gate.Id)));
+                if (config.Debug && count is not null) ExtraDebug?.Invoke(new("줄 수", count.Copy(), lines?.ToString() ?? "?", _bar.Shown?.ToString() ?? "?"));
             }
             bool glow = s.Glow && BarAlert.Glowing(_bar, s.GlowUntil, s.GlowSeconds, s.GlowBars, t);
             next = s.Shown(new(gate, _bar.Shown, glow));   // 빛날 때만 표시 hides it, the count above keeps tracking
@@ -178,7 +178,7 @@ public sealed partial class Engine
             _lastNameOcr = t;
             // The panel's raid and difficulty narrow the gates (종막 2-1 vs EX 2-1); a boss still of two goes to the one with a window on.
             var candidates = BossNameText.Candidates(gates, panel);
-            var on = (s.CountEnabled ? gates.Select(g => g.Id) : [])
+            var on = (s.CountRead ? gates.Select(g => g.Id) : [])
                 .Concat(s.DebuffsAuto ? gates.Where(g => g.DebuffRaid != Raid.없음).Select(g => g.Id) : []).ToHashSet();
             _ = Task.Run(() => ReadNameOcr(copy, candidates, on, scale, t, maxHp));
         }
@@ -199,8 +199,9 @@ public sealed partial class Engine
         try
         {
             // Small Hangul reads far better enlarged: at least 2×, more for a capture smaller than 1080p's.
-            var big = ImageOps.Resample(img, new PixelRect(0, 0, img.Width, img.Height), Math.Clamp(2 / scale, 2, 4));
+            var big = OcrScratch.Upscale(img, Math.Clamp(2 / scale, 2, 4));
             using var bmp = SoftwareBitmap.CreateCopyFromBuffer(big.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, big.Width, big.Height, BitmapAlphaMode.Premultiplied);
+            OcrScratch.Return(big);   // CreateCopyFromBuffer copied it
             var lines = await RecognizeLines(bmp, "OCR 보스 이름");
             var gate = BossNameText.Match(lines, gates, prefer);
             Volatile.Write(ref _nameOcr, new NameOcrRead(gate, at));

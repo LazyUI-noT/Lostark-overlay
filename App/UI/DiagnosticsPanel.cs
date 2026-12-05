@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Domain;
 using Geometry = GaugeOverlay.Core.Vision.Geometry;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -49,7 +50,7 @@ public sealed class DiagnosticsPanel : Grid
     {
         if (!_extra.TryGetValue(key, out var r)) return;
         r.Crop.Source = crop.Width > 0 && crop.Height > 0
-            ? BitmapSource.Create(crop.Width, crop.Height, 96, 96, PixelFormats.Bgr32, null, crop.Bgra, crop.Stride) : null;
+            ? crop.ToBitmap() : null;
         r.Reading.Text = reading;
         r.State.Text = state == "" ? "—" : state;
     }
@@ -59,7 +60,7 @@ public sealed class DiagnosticsPanel : Grid
     {
         var r = _rows[slot];
         if (crop is not null)
-            r.Crop.Source = BitmapSource.Create(crop.Width, crop.Height, 96, 96, PixelFormats.Bgr32, null, crop.Bgra, crop.Stride);
+            r.Crop.Source = crop.ToBitmap();
         r.Reading.Text = reading is { } x ? $"{x.Kind} {x.Value}\nt={x.At.TotalSeconds:0.000}" : "—";
         r.State.Text = state is { } s
             ? $"{s.Phase}{(s.Estimated ? " (추정)" : "")}" +

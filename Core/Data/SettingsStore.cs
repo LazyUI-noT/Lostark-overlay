@@ -8,10 +8,10 @@ namespace GaugeOverlay.Core.Data;
 
 /// <summary>Reads and writes <see cref="Settings"/> as indented JSON (PLAN §6). Saves are atomic: write
 /// settings.json.tmp, then swap it in with File.Replace, keeping the previous file as settings.json.bak.</summary>
-public sealed class SettingsStore(string path)
+public sealed class SettingsStore(string path, string? screensDir = null)
 {
     public static string DefaultPath { get; } =
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GaugeOverlay", "settings.json");
+        System.IO.Path.Combine(AppPaths.Roaming, "settings.json");
 
     /// <summary>Enum names (Korean) as keys and values; missing properties and dictionary entries keep their
     /// defaults (Populate), so a file from an older version loads with the new settings at default.</summary>
@@ -52,7 +52,9 @@ public sealed class SettingsStore(string path)
                 if (JsonSerializer.Deserialize<Settings>(text, Json) is { } s)
                 {
                     s.Version = Settings.CurrentVersion;
-                    return Normalize(s);
+                    var loaded = Normalize(s);
+                    MovePictures(loaded);
+                    return loaded;
                 }
             }
             catch (Exception e) when (e is JsonException or NotSupportedException) { }
@@ -66,6 +68,16 @@ public sealed class SettingsStore(string path)
             try { File.Copy(file, $"{file}.broken-{stamp}", overwrite: true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // best effort
         return new Settings { HomeworkWithoutKey = true };   // reset, but not a new install
+    }
+
+    /// <summary>The old shared image slots copied to each profile once (base-image.plan.md), saved at once so a crash before the next
+    /// save can't leave the copies without their areas. The pictures dir is the app's to give (tests use a temp one); without
+    /// it the copy waits for the app. A failed copy or save leaves the flag for the next start.</summary>
+    void MovePictures(Settings s)
+    {
+        if (screensDir is null || s.PicturesMigrated || !ProfilePictures.Migrate(screensDir, s)) return;
+        try { Save(s); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { s.PicturesMigrated = false; }
     }
 
     /// <summary>A hand edit can leave a class entry, or its 나 or 파티원 part, null: the entry is dropped, the part made default.</summary>
@@ -87,12 +99,28 @@ public sealed class SettingsStore(string path)
     static ManualScreen? Screenable(ManualScreen? s) =>
         s is { Width: >= 640 and <= 16384, Height: >= 480 and <= 16384 } ? s : null;
 
-    /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), pure. Files from
-    /// before the beta (settings version below 4) are no longer migrated: every beta release saved version 4.</summary>
-    const int OldRecordKeep = 20;   // 전투 기록's default before it went per character
+    [SettingsMigration("0.25", "boss debuff count 14 to the per-size maximum")]
+    static void MigrateShown(Settings s)
+    {
+        if (!s.ShownMigrated) (s.Debuffs.BossCount, s.ShownMigrated) = (s.Debuffs.BossCount == 14 ? Vision.Geometry.MaxIconsAny : s.Debuffs.BossCount, true);
+    }
+
+    /// <summary>스킬창 읽기 and 암흑수류탄 읽기 were kept per 직업각인 in each profile, 줄 수 읽기 per profile; now each is one for all:
+    /// on unless every entry (and the live value) had it off, so a read nobody turned off keeps working.</summary>
+    [SettingsMigration("0.29", "per-profile 스킬창 읽기, 암흑수류탄 읽기 and 줄 수 읽기 into one value for all")]
+    static void ShareReads(Settings s)
+    {
+        if (s.ReadsShared) return;
+        var entries = s.Profiles.SelectMany(p => p.Entries()).ToList();
+        s.Overlay.SkillRead = s.Overlay.SkillRead || entries.Any(e => e.Boxes?.SkillRead == true);
+        s.Amsu.On = s.Amsu.On || entries.Any(e => e.Amsu?.On == true);
+        s.Raids.CountRead = s.Raids.CountEnabled || entries.Any(e => e.RaidShow?.CountEnabled == true);   // each profile's own stays its 줄 수 창 표시
+        s.ReadsShared = true;
+    }
 
     /// <summary>Seen rows under today's ids and tabs (a hand edit: a null list); a renamed tab's rows move to their new key,
     /// 화면·인식's split by id (<see cref="FeatureMap.SeenKey"/>).</summary>
+    [SettingsMigration("0.25", "seen rows under renamed ids and tabs")]
     static Dictionary<string, List<string>> MigrateSeen(Dictionary<string, List<string>> seen)
     {
         var moved = new Dictionary<string, List<string>>();
@@ -108,10 +136,11 @@ public sealed class SettingsStore(string path)
         return moved;
     }
 
+    /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), pure. Files from
+    /// before the beta (settings version below 4) are no longer migrated: every beta release saved version 4.</summary>
     internal static Settings Normalize(Settings s)
     {
         RepairClasses(s);
-        if (!s.CooldownLooksMoved) ClassProfileMigration.MoveCooldownViews(s);   // after RepairClasses: no null entries
         PeerSlots(s);
         FiveProfiles(s);
         // Hand-edited, or saved by the old 70–130 slider: a preset, unless 값 직접 조정 is on (it saves any whole % in FitAdjust's range).
@@ -120,8 +149,6 @@ public sealed class SettingsStore(string path)
             if (f is null || !double.IsFinite(f.Hud) || f.Hud is < 50 or > 250 || !double.IsFinite(f.NudgeX) || !double.IsFinite(f.NudgeY)) s.Adjusts.Remove(key);
             else if (f.BossSize is not (null or >= Vision.FitAdjust.MinBoss and <= Vision.FitAdjust.MaxBoss)) s.Adjusts[key] = f with { BossSize = null };
         s.Cores ??= [];
-        if (s.AutoSubclass) (s.ClassDetect, s.AutoSubclass) = (ClassDetectMode.자동, false);   // merged into 클래스 인식 자동 (user, 2026-11-05)
-        if (!s.RecordKeepMigrated) (s.RecordKeep, s.RecordKeepMigrated) = (s.RecordKeep == OldRecordKeep ? new Settings().RecordKeep : s.RecordKeep, true);
         foreach (var (key, c) in s.Cores.ToList())   // CoreChoiceJson repaired what was malformed inside an entry; here: levels outside 1–3, an entry that was not an object
             if (c is null) s.Cores.Remove(key); else s.Cores[key] = c.Clamped();
         s.FillSuraCore();   // after the repair: a broken saved entry was dropped and starts on 322 like a new one
@@ -131,27 +158,31 @@ public sealed class SettingsStore(string path)
         s.DrawsPerSecond = DrawSteps.Clamp(s.DrawsPerSecond);
         s.Judgment ??= new();
         s.Judgment.Clamp();
+        s.SeenReads = (s.SeenReads ?? []).Where(kv => kv.Value is not null).ToDictionary();   // a hand edit: null
+        s.GuideDone ??= [];
+        s.SizeRefused ??= [];
         s.StackSkills ??= [];
         foreach (var (key, slots) in s.StackSkills.ToList())   // a hand edit: null, or a name that isn't a slot
             if (slots is null) s.StackSkills.Remove(key);
             else s.StackSkills[key] = [.. s.StackSkillsOf(key).Select(x => x.ToString())];
         (s.ManualScreen, s.DetectedScreen) = (Screenable(s.ManualScreen), Screenable(s.DetectedScreen));
-        if (!s.ShownMigrated) (s.Debuffs.BossCount, s.ShownMigrated) = (s.Debuffs.BossCount == 14 ? Vision.Geometry.MaxIconsAny : s.Debuffs.BossCount, true);
+        MigrateShown(s);
         s.Debuffs.BossCount = Math.Clamp(s.Debuffs.BossCount, 1, Vision.Geometry.MaxIconsAny);
         s.Debuffs.BossShown = ShownOrNull(s.Debuffs.BossShown);
         s.Buffs.Shown = ShownOrNull(s.Buffs.Shown);
-        s.Buffs.Migrate();   // per-bar 자동 → one 자동 (user, 2026-11-12)
         s.Buffs.Count = Math.Clamp(s.Buffs.Count, Vision.Geometry.MinBuffBoxCount, Vision.Geometry.MaxIconsAny);   // a hand edit
         if (s.Debuffs.BossIconSize is < Vision.FitAdjust.MinBuffSize or > Vision.FitAdjust.MaxBuffSize) s.Debuffs.BossIconSize = Vision.Geometry.RefBossSize;
         s.Raids ??= new();
-        s.Raids.Normalize(s.Debuffs);
+        s.Raids.Normalize();
         s.Meter ??= new();
         s.Meter.Normalize();
         foreach (var p in s.Profiles) p.Fill(s);
+        ShareReads(s);   // after the fill: every entry holds its boxes and 암수
         if (!s.DemColorMoved) s.Buffs.MoveDemColor(s.Profiles.SelectMany(p => p.Entries()).Select(e => e.BuffLook));   // after the fill: every entry has a look
         s.DemColorMoved = true;   // after 암수, 단심 and the meter are repaired: an older file's profiles take them
-        s.UnshareLooks();   // an older file's 모든 위치 프로필에 적용 marks: their value into every profile, none shared now
-        s.MigrateClasses();   // a 0.22 file: its 직업각인 spots become class entries, its 게이지 bars every profile's (after the fill and marks: entries clone them)
+        s.SharedLooks = [];   // an old file's marks are not read any more; written empty, as before
+        s.FillProfiles();   // every profile's entries, 게이지 bars, looks and shared per-profile windows (after the fill and marks: entries clone them)
+        s.MoveMeterHiding();   // after the fill: every entry holds today's 표시
         s.BossBook ??= [];
         s.MutedNotices ??= [];   // a hand edit: null
         if (s.RailSeen is not null) s.RailSeen = MigrateSeen(s.RailSeen);
@@ -162,7 +193,7 @@ public sealed class SettingsStore(string path)
         foreach (var (hp, e) in s.BossBook.ToList())   // a hand edit: no name, or a null entry
             if (e is null || string.IsNullOrWhiteSpace(e.Name)) s.BossBook.Remove(hp);
         s.FavoriteClasses = Distinct(s.FavoriteClasses);
-        s.FavoriteSettings = Distinct([.. (s.FavoriteSettings ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? ""))]);   // 2026-11-08 renames
+        s.FavoriteSettings = Distinct([.. (s.FavoriteSettings ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? ""))]);   // renamed rows
         return s;
     }
 
@@ -188,6 +219,7 @@ public sealed class SettingsStore(string path)
     /// <summary>Upgrades a file from before the image slots once (profile N's area → slot N, shown by profile N), then repairs:
     /// an area a hand edit would make throw where the editor lays the picture out, a pick outside 1–5, a picture file as
     /// 배경화면.</summary>
+    [SettingsMigration("0.26", "profile areas into image slots (when it expires, drop the SlotsMigrated branch; the repairs stay)")]
     static void ImageSlots(Settings s)
     {
         var areas = new PixelRect?[OverlayProfile.Count];
@@ -206,6 +238,14 @@ public sealed class SettingsStore(string path)
             p.ShotSlot = Math.Clamp(p.ShotSlot, 0, OverlayProfile.Count - 1);
         }
         s.SlotAreas = areas;
+        var pictures = new PixelRect?[OverlayProfile.Count];
+        Array.Copy(s.PictureAreas ?? [], pictures, Math.Min(s.PictureAreas?.Length ?? 0, pictures.Length));
+        for (int i = 0; i < pictures.Length; i++)
+            if (pictures[i] is { } a && !ScreenShots.SizeOk(a.Width, a.Height)) pictures[i] = null;
+        s.PictureAreas = pictures;
+        var cleared = new bool[OverlayProfile.Count];   // a hand edit: null or another length
+        Array.Copy(s.PicturesCleared ?? [], cleared, Math.Min(s.PicturesCleared?.Length ?? 0, cleared.Length));
+        s.PicturesCleared = cleared;
         s.SlotsMigrated = true;
         if (s.PreviewBack is { } back && !(back.StartsWith('#') && HexColor.TryParse(back, out _))) s.PreviewBack = null;
     }

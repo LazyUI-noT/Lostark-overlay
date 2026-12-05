@@ -16,11 +16,9 @@ sealed class CountdownWindow : Window
     static readonly Pen OutlinePen = new(Brushes.Black, Outline) { LineJoin = PenLineJoin.Round };
 
     readonly Digit _digit = new();
-    readonly bool _capturable;
 
-    CountdownWindow(Rect monitor, bool capturable)
+    CountdownWindow(Rect monitor)
     {
-        _capturable = capturable;
         (WindowStyle, AllowsTransparency, Background, Topmost, ShowInTaskbar, ShowActivated, ResizeMode) =
             (WindowStyle.None, true, Brushes.Transparent, true, false, false, ResizeMode.NoResize);
         (Width, Height) = (DigitSize * 1.5, DigitSize * 1.5);
@@ -33,14 +31,13 @@ sealed class CountdownWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         WindowStyles.Set(hwnd, ExStyle.ToolWindow | ExStyle.NoActivate | ExStyle.ClickThrough, true);
-        WindowStyles.SetExcludeFromCapture(hwnd, !_capturable);
+        WindowStyles.SetExcludeFromCapture(hwnd, true);
     }
 
     /// <summary>Counts <paramref name="from"/> … 1 a second apart over <paramref name="monitor"/> (DIP), then closes.</summary>
-    /// <param name="capturable">--demo --countdown only: in screenshots, so it can be checked.</param>
-    public static async Task Run(Rect monitor, int from = 3, bool capturable = false)
+    public static async Task Run(Rect monitor, int from = 3)
     {
-        var w = new CountdownWindow(monitor, capturable);
+        var w = new CountdownWindow(monitor);
         w.Show();
         try
         {

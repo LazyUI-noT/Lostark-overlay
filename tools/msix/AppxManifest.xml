@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store package (user-trust.plan.md). tools/msix/pack.ps1 fills the $…$ tokens: the identity comes from the
+     name reserved in Partner Center (Product identity), the version from the csproj (X.Y.Z.0; the Store needs the last part 0).
+     runFullTrust: a desktop app (WPF) that runs outside the app container. uap11 graphicsCapture*: borderless Windows Graphics
+     Capture of the game window (WgcCapture); ignorable, so Windows 10 (older than 19645) installs the package and WgcCapture
+     falls back as it does today. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap11 rescap">
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>GaugeOverlay</DisplayName>
+    <PublisherDisplayName>$PublisherName$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="ko-KR" />
+  </Resources>
+  <Applications>
+    <Application Id="GaugeOverlay" Executable="GaugeOverlay.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="GaugeOverlay" Description="로스트아크 전용 화면 오버레이" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <uap11:Capability Name="graphicsCaptureProgrammatic" />
+    <uap11:Capability Name="graphicsCaptureWithoutBorder" />
+  </Capabilities>
+</Package>

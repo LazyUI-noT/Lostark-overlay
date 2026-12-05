@@ -31,7 +31,8 @@ public sealed class PartyService : IDisposable
     string _rejoinName = "";
     readonly List<AdmissionChanges> _admission = [];
     TaskCompletionSource<bool>? _joining;
-    (Snapshot Mine, string Name, IReadOnlySet<SlotGroup> Send, bool Gauge)? _published;
+    (Snapshot Mine, string Name, IReadOnlySet<SlotGroup> Send, bool Gauge, GamePlace? Place)? _published;
+    IReadOnlyList<ulong>? _peerOrder;
     Look? _look;
 
     // Raised after the lock is released.
@@ -156,10 +157,18 @@ public sealed class PartyService : IDisposable
 
     /// <summary>The local snapshot as the engine publishes it, and what of it to send: pass a set the caller won't
     /// change afterwards (it is read on the network threads). Sent at most 20 Hz, only on change.</summary>
-    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge) => Locked(() =>
+    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge, GamePlace? place = null) => Locked(() =>
     {
-        _published = (mine, name, send, sendGauge);
-        _session?.Publish(mine, name, send, sendGauge, Now);
+        _published = (mine, name, send, sendGauge, place);
+        _session?.Publish(mine, name, send, sendGauge, Now, place);
+    });
+
+    /// <summary>The members whose windows are drawn, in order (게임 순서 따르기: my party by the game's slots); null = my host
+    /// party in join order. A change raises <see cref="PeersChanged"/>.</summary>
+    public void SetPeerOrder(IReadOnlyList<ulong>? ids) => Locked(() =>
+    {
+        if (ids is null ? _peerOrder is null : _peerOrder is not null && ids.SequenceEqual(_peerOrder)) return;
+        (_peerOrder, _peersDirty) = (ids is null ? null : [.. ids], true);
     });
 
     /// <summary>Your box colours, size and layout, for members who receive them: sent to the current session once
@@ -196,6 +205,9 @@ public sealed class PartyService : IDisposable
         Locked(() => done = _session?.SetParty(id, party) == true);
         return done;
     }
+
+    /// <summary>My id in the session, 0 outside one.</summary>
+    public ulong MyId { get { lock (_lock) return _session is { Ended: false } s ? s.Id : 0; } }
 
     /// <summary>True while hosting a session.</summary>
     public bool IsHost { get { lock (_lock) return _session is { Ended: false, IsHost: true }; } }
@@ -244,7 +256,7 @@ public sealed class PartyService : IDisposable
         _session?.Leave();   // never drop a live session without ending it
         Sync();
         (_udp, _session) = (udp, session);
-        if (_published is { } p) session.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now);
+        if (_published is { } p) session.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
         if (_look is { } look) session.PublishLook(look, Now);
         _timer.Change(Tick, Tick);
     }
@@ -280,7 +292,7 @@ public sealed class PartyService : IDisposable
         if (_rejoinToken is not { } token || _udp is not { } udp
             || PartySession.Join(token, _rejoinName, Now, udp.Send, Updater.Current, _device, rejoin: true) is not { } again) return false;
         _session = again;
-        if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now);
+        if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
         if (_look is { } look) again.PublishLook(look, Now);
         _peersDirty = _statusDirty = true;
         return true;
@@ -314,7 +326,7 @@ public sealed class PartyService : IDisposable
         lock (_lock)
         {
             (peersDirty, statusDirty) = (_peersDirty, _statusDirty);
-            if (peersDirty) _peers = _session?.Peers(Now) ?? [];
+            if (peersDirty) _peers = _peerOrder is { } order ? _session?.PeersIn(order, Now) ?? [] : _session?.Peers(Now) ?? [];
             if (statusDirty) _status = _session?.Status;
             (notice, _notice, _peersDirty, _statusDirty) = (_notice, null, false, false);
             admission = [.. _admission];

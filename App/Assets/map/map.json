@@ -112,5 +112,15 @@
       "Label": "",
       "File": "Shadow-0.gif"
     }
+  ],
+  "Support": [
+    {
+      "Label": "막대",
+      "File": "Support-0.gif"
+    },
+    {
+      "Label": "상자",
+      "File": "Support-1.gif"
+    }
   ]
 }

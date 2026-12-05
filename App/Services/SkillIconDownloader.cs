@@ -12,7 +12,7 @@ namespace GaugeOverlay.App.Services;
 /// is not retried this session and the cast keeps its name chip. Smilegate's CDN sees which icons are fetched (the IP and path).</summary>
 public static class SkillIconDownloader
 {
-    public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GaugeOverlay", "skillicons");
+    public static readonly string Root = Path.Combine(AppPaths.Roaming, "skillicons");
     const int MaxBytes = 64 * 1024;   // a 64×64 icon is ~10 KB
     const int MaxSide = 128;          // pixels: a small file may still declare a huge picture
     const int MaxAsked = 500;         // icons a session may request (an imported file can name many)

@@ -41,7 +41,7 @@ public static class BossDigits
             else return null;
         // Specks of the fill bar's frame below the line read as commas at either end (shadow_number 8, 19): not the number's.
         string number = text.ToString().Trim(',');
-        return Grouped.IsMatch(number) ? long.Parse(number.Replace(",", "")) : null;
+        return Grouped.IsMatch(number) ? ParseGrouped(number) : null;
     }
     // The line bounds (MinLine..MaxLine) scaled for the number: 13.6–27.2 px at 1080p HUD 110, around its 16 px glyphs (15%
     // under) and a 1.5× pop's 24 (13% over; 1.5 itself put 24 on the bound, and a pop rounding to 22 px at HUD 100 failed).
@@ -84,7 +84,7 @@ public static class BossDigits
     /// <summary>The HP text from its glyphs: exactly one '/', the rest digits grouped by commas.</summary>
     /// <param name="knownMax">The glyphs after the '/', up to as many as its digits (commas skipped), are taken as it; null:
     /// every glyph is read.</param>
-    static (long Current, long Max, long Shield)? ReadHpGlyphs(List<Glyph> g, bool soft, long? knownMax)
+    internal static (long Current, long Max, long Shield)? ReadHpGlyphs(List<Glyph> g, bool soft, long? knownMax)
     {
         double min = soft ? SoftGlyph : MinGlyph;
         var slash = Template('/');
@@ -105,18 +105,23 @@ public static class BossDigits
             else text.Append('?');   // a bracket, or a misread: only allowed after the max
         if (maxLeft > 0) return null;   // fewer glyphs than the known max has digits
         if (HpText.Match(soft ? Regrouped(text.ToString()) : text.ToString()) is not { Success: true } m) return null;
-        long current = long.Parse(m.Groups[1].Value.Replace(",", "")), max = long.Parse(m.Groups[2].Value.Replace(",", ""));
+        if (ParseGrouped(m.Groups[1].Value) is not { } current || ParseGrouped(m.Groups[2].Value) is not { } max) return null;
         long shield = 0;
         if (m.Groups[3].Value is { Length: > 0 } rest)
         {
             // More than the ')' after the last full group: the shield was cut off (a cursor over its digits), not read.
             if (ShieldText.Match(rest) is not { Success: true } sm || rest.Length - sm.Length > 1) return null;
-            shield = long.Parse(sm.Groups[1].Value.Replace(",", ""));
+            if (ParseGrouped(sm.Groups[1].Value) is not { } s) return null;
+            shield = s;
         }
         return current <= max ? (current, max, shield) : null;
     }
 
     const double SoftGlyph = 0.4;
+
+    /// <summary>"1,234" → 1234, or null when a misread grouped more digits than a long holds.</summary>
+    static long? ParseGrouped(string grouped) =>
+        long.TryParse(grouped.Replace(",", ""), NumberStyles.None, CultureInfo.InvariantCulture, out long n) ? n : null;
 
     /// <summary>"16897047862607/17126566042900(+1234" with the commas as the game puts them; what isn't digits is kept.</summary>
     static string Regrouped(string text) =>
@@ -151,11 +156,14 @@ public static class BossDigits
     // "X 12345" at HUD 110 1080p is under 60 px: a wider word is the HP text, not tried as a count.
     const double MaxCountWidth = 70;
 
-    /// <summary>The row cut at every run of blank columns wider than <see cref="WordGap"/> (a column margin kept each side).</summary>
+    /// <summary>The row cut at every run of blank columns wider than <see cref="WordGap"/>, with room each side for a whole glyph
+    /// box (<see cref="BoxWidth"/> of the tallest line, centred): a narrow last '1' cut 1 px after its ink had its box clamped
+    /// off-centre and misread (구원의 종탑's max, …761). Two margins stay under the gap, so no word takes a neighbour's ink.</summary>
     static List<PixelRect> Words(Image row, double scale)
     {
         var (grey, minInk) = Ink(row);
         int w = row.Width, h = row.Height, gap = (int)Math.Ceiling(WordGap * scale);
+        int margin = (int)Math.Ceiling(MaxLine * BoxWidth / 2 * scale);
         bool Inked(int x)
         {
             for (int y = 0; y < h; y++) if (grey[y * w + x] > minInk) return true;
@@ -167,7 +175,7 @@ public static class BossDigits
             bool ink = x < w && Inked(x);
             if (ink) { if (start < 0) start = x; last = x; continue; }
             if (start < 0 || (x < w && x - last <= gap)) continue;
-            int x0 = Math.Max(0, start - 1), x1 = Math.Min(w, last + 2);
+            int x0 = Math.Max(0, start - margin), x1 = Math.Min(w, last + 1 + margin);
             words.Add(new PixelRect(x0, 0, x1 - x0, h));
             start = -1;
         }
@@ -235,7 +243,7 @@ public static class BossDigits
         if (runs.Count == 0) return null;
         int tallest = runs.Max(r => r.Bottom - r.Top);
         var tall = runs.Where(r => r.Bottom - r.Top >= 0.6 * tallest).ToList();
-        int top = Median(tall.Select(r => r.Top)), bottom = Median(tall.Select(r => r.Bottom)), line = bottom - top;
+        int top = JeonbunReader.Median(tall.Select(r => r.Top)), bottom = JeonbunReader.Median(tall.Select(r => r.Bottom)), line = bottom - top;
         if (line < MinLine * scale || line > MaxLine * scale) return null;
         // Again within the line's rows (commas below it): a bright speck of the bar above or below the text would join two
         // glyphs' columns (a taller area over a compressed video: bosstop_2560's "954").
@@ -266,12 +274,6 @@ public static class BossDigits
         for (int i = 0, seen = 0; i < 256; i++)
             if ((seen += counts[i]) > v.Length / 2) return i;
         return 255;
-    }
-
-    static int Median(IEnumerable<int> values)
-    {
-        var v = values.Order().ToArray();
-        return v.Length % 2 == 1 ? v[v.Length / 2] : (v[v.Length / 2 - 1] + v[v.Length / 2]) / 2;
     }
 
     static float[] Resample(byte[] grey, int stride, int x0, int x1, int top, int bottom) =>
@@ -311,7 +313,7 @@ public static class BossDigits
         Words(row, scale).Select(w => Glyphs(row.Crop(w), scale) is { } g
             ? new string([.. g.Where(x => x.Grid is not null).Select(x => Best(x.Grid!, char.IsAsciiDigit).Ch)]) : "");
 
-    static float[] Template(char ch) => Templates.FirstOrDefault(t => t.Ch == ch).Grid ?? new float[GridW * GridH];
+    internal static float[] Template(char ch) => Templates.FirstOrDefault(t => t.Ch == ch).Grid ?? new float[GridW * GridH];
 
     static (char Ch, double Score) Best(float[] grid, Func<char, bool> among)
     {

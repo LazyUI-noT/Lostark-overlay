@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using GaugeOverlay.Core.Domain;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -45,7 +46,6 @@ public sealed partial class OverlayCanvas
     static readonly LinearGradientBrush GameBackdrop = Frozen(new LinearGradientBrush(
         [new(Color.FromRgb(0x6A, 0x6C, 0x6E), 0), new(Color.FromRgb(0x58, 0x55, 0x4E), 0.55), new(Color.FromRgb(0x3C, 0x36, 0x2E), 1)], 90));
 
-    static T Frozen<T>(T brush) where T : Freezable { brush.Freeze(); return brush; }
 
     Rectangle ScreenFrame() => new()
     {
@@ -55,6 +55,8 @@ public sealed partial class OverlayCanvas
 
     /// <summary>Whether a window is on in the real settings (the copy drawn has every window on).</summary>
     public Func<OverlayPart, bool>? IsOn { get; set; }
+    /// <summary>A window not shown whose read goes on (표시 안 함): named so, not 꺼짐 (TrayToggles.Reads).</summary>
+    public Func<OverlayPart, bool>? Reads { get; set; }
 
     /// <summary>A window of the scene was clicked.</summary>
     public event Action<OverlayPart>? ScenePicked;
@@ -68,7 +70,7 @@ public sealed partial class OverlayCanvas
     /// <summary>The window's part; the 기력·충격 창 counts as the gauge (the 아덴 게이지 page sets it).</summary>
     OverlayPart WindowPart(OverlayRenderer r) =>
         r == _buffs ? OverlayPart.Buffs : r == _gauge || r == _ring ? OverlayPart.Gauge : r == _debuffs ? OverlayPart.Debuffs : r == _judgment ? OverlayPart.Judgment : r == _amsu ? OverlayPart.Amsu
-        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
+        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r == _support ? OverlayPart.Support : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
 
     /// <summary>My window draws three parts: the gauge, the buff bars (not detached) and the skill boxes.</summary>
     OverlayPart ScenePart(OverlayRenderer r, Point at) => r != _mine ? WindowPart(r) : r.PartAt(at)?.Part switch
@@ -197,6 +199,8 @@ public sealed partial class OverlayCanvas
             {
                 // The skill window is named while on too: users couldn't find 스킬창 in the picture (user, 2026-11-13).
                 if (r == _mine) AddName(" 스킬창 ", l, t, perView);
+                // So is the meter: over a busy picture it reads as the game's own UI (user, 2026-12-03). Off, it isn't drawn here.
+                else if (r == _meter) AddName($" {Tray.PartNames.First(n => n.Part == OverlayPart.Meter).Name} ", l, t, perView);
                 continue;
             }
             var outline = new Rectangle
@@ -206,8 +210,8 @@ public sealed partial class OverlayCanvas
             };
             Add(outline, l, t);
             if (r.Peer > 0) continue;
-            string name = Tray.PartNames.First(n => n.Part == part).Name;
-            AddName($" {name} · 꺼짐 ", l, t, perView);
+            string name = r == _support ? "서포터 창" : Tray.PartNames.First(n => n.Part == part).Name;
+            AddName($" {name} · {(r != _support && Reads?.Invoke(part) == true ? "표시 안 함" : "꺼짐")} ", l, t, perView);
         }
     }
 

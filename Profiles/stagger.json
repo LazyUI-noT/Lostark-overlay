@@ -1,0 +1,10208 @@
+{
+ "about": "무력화 per skill and tripods, 전분기 scale (charts without -전분기 x 3.555555; 회오리 수류탄 = 288). skill-info.plan.md",
+ "classes": {
+  "디스트로이어": {
+   "source": "디스트로이어.jpg",
+   "rows": [
+    {
+     "skill": "헤비 크러쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "헤비 크러쉬",
+     "tripods": [
+      "여진"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "그라비티 임팩트",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "드레드노트",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "드레드노트",
+     "tripods": [
+      "빛나는 공격"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "드레드노트",
+     "tripods": [
+      "몰아치는 해머"
+     ],
+     "value": 327
+    },
+    {
+     "skill": "파워 스트라이크",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "파워 스트라이크",
+     "tripods": [
+      "끝없는 맹공"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [
+      "시간의 뒤틀림"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [
+      "중력반전"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [
+      "분쇄"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [
+      "시간의 뒤틀림",
+      "중력반전"
+     ],
+     "value": 320
+    },
+    {
+     "skill": "점핑 스매쉬",
+     "tripods": [
+      "시간의 뒤틀림",
+      "분쇄"
+     ],
+     "value": 516
+    },
+    {
+     "skill": "파워 숄더",
+     "tripods": [],
+     "value": 220
+    },
+    {
+     "skill": "파워 숄더",
+     "tripods": [],
+     "value": 57,
+     "note": "돌진만"
+    },
+    {
+     "skill": "파워 숄더",
+     "tripods": [],
+     "value": 164,
+     "note": "추가타만"
+    },
+    {
+     "skill": "어스 스매셔",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "러닝 크래쉬",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "러닝 크래쉬",
+     "tripods": [],
+     "value": 68,
+     "note": "마지막 타격만"
+    },
+    {
+     "skill": "그라비티 포스",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "그라비티 포스",
+     "tripods": [
+      "출렁이는 중력"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "인듀어 페인",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "어스 이터",
+     "tripods": [],
+     "value": 142,
+     "note": "뒤 찍기만"
+    },
+    {
+     "skill": "어스 이터",
+     "tripods": [],
+     "value": 292,
+     "note": "뒤 찍기 제외"
+    },
+    {
+     "skill": "어스 이터",
+     "tripods": [
+      "대지충격"
+     ],
+     "value": 334,
+     "note": "뒤 찍기 제외"
+    },
+    {
+     "skill": "어스 이터",
+     "tripods": [
+      "대지의 분노"
+     ],
+     "value": 772,
+     "note": "뒤 찍기 제외"
+    },
+    {
+     "skill": "어스 이터",
+     "tripods": [
+      "바위 폭풍"
+     ],
+     "value": 370,
+     "note": "뒤 찍기 제외"
+    },
+    {
+     "skill": "풀 스윙",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "풀 스윙",
+     "tripods": [
+      "야수의 눈"
+     ],
+     "value": 644
+    },
+    {
+     "skill": "풀 스윙",
+     "tripods": [
+      "광폭한 공격"
+     ],
+     "value": 363
+    },
+    {
+     "skill": "뉴트럴라이저",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "뉴트럴라이저",
+     "tripods": [
+      "불안정한 대지"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "뉴트럴라이저",
+     "tripods": [
+      "분열"
+     ],
+     "value": 597
+    },
+    {
+     "skill": "어스 웨이브",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "퍼펙트 스윙",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "퍼펙트 스윙",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 405
+    },
+    {
+     "skill": "퍼펙트 스윙",
+     "tripods": [
+      "학살의 시간"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "퍼펙트 스윙",
+     "tripods": [
+      "뇌진탕",
+      "학살의 시간"
+     ],
+     "value": 523
+    },
+    {
+     "skill": "그라비티 컴프레이션",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "사이즈믹 해머",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "사이즈믹 해머",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "사이즈믹 해머",
+     "tripods": [
+      "굶주린 힘"
+     ],
+     "value": 441
+    },
+    {
+     "skill": "사이즈믹 해머",
+     "tripods": [
+      "강화된 약점 포착"
+     ],
+     "value": 391
+    },
+    {
+     "skill": "사이즈믹 해머",
+     "tripods": [
+      "뇌진탕",
+      "굶주린 힘"
+     ],
+     "value": 619
+    },
+    {
+     "skill": "중력 가중영역",
+     "tripods": [],
+     "value": 25,
+     "note": "평타"
+    },
+    {
+     "skill": "중력 가중영역",
+     "tripods": [],
+     "value": 288,
+     "note": "볼텍스 그라비티"
+    },
+    {
+     "skill": "테라 브레이크",
+     "tripods": [],
+     "value": 316
+    },
+    {
+     "skill": "빅뱅",
+     "tripods": [],
+     "value": 288
+    }
+   ]
+  },
+  "워로드": {
+   "source": "워로드.jpg",
+   "rows": [
+    {
+     "skill": "날카로운 창",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "날카로운 창",
+     "tripods": [
+      "멈추지 않는 장격"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "라이징 스피어",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "라이징 스피어",
+     "tripods": [
+      "돌진"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "라이징 스피어",
+     "tripods": [
+      "대지파편"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "라이징 스피어",
+     "tripods": [
+      "연쇄폭발"
+     ],
+     "value": 466
+    },
+    {
+     "skill": "라이징 스피어",
+     "tripods": [
+      "돌진",
+      "연쇄폭발"
+     ],
+     "value": 498
+    },
+    {
+     "skill": "파이어 불릿",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "파이어 불릿",
+     "tripods": [
+      "공격창출"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "파이어 불릿",
+     "tripods": [
+      "한방포격"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "대쉬 어퍼 파이어",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "대쉬 어퍼 파이어",
+     "tripods": [
+      "멈추지 않는 포성"
+     ],
+     "value": 388
+    },
+    {
+     "skill": "차지 스팅거",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "차지 스팅거",
+     "tripods": [
+      "라스트 차지"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "카운터 스피어",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "카운터 스피어",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "카운터 스피어",
+     "tripods": [
+      "폭격창"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "카운터 스피어",
+     "tripods": [
+      "뇌진탕",
+      "폭격창"
+     ],
+     "value": 434
+    },
+    {
+     "skill": "스피어 샷",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "스피어 샷",
+     "tripods": [
+      "폭멸창"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "스피어 샷",
+     "tripods": [
+      "근접폭발"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "버스트 캐넌",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "버스트 캐넌",
+     "tripods": [
+      "집중포화"
+     ],
+     "value": 604
+    },
+    {
+     "skill": "방패 밀치기",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "방패 밀치기",
+     "tripods": [
+      "추가 타격"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "방패 밀치기",
+     "tripods": [
+      "눈 먼 충격"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "배쉬",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "배쉬",
+     "tripods": [
+      "전격 배쉬"
+     ],
+     "value": 434,
+     "note": "25%"
+    },
+    {
+     "skill": "배쉬",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 405
+    },
+    {
+     "skill": "배쉬",
+     "tripods": [
+      "전격 배쉬",
+      "뇌진탕"
+     ],
+     "value": 548,
+     "note": "25%"
+    },
+    {
+     "skill": "리프 어택",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "리프 어택",
+     "tripods": [
+      "전류지대"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "리프 어택",
+     "tripods": [
+      "충격파"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "리프 어택",
+     "tripods": [
+      "낮은 충격"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "리프 어택",
+     "tripods": [
+      "전류지대",
+      "낮은 충격"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "가디언의 낙뢰",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "가디언의 낙뢰",
+     "tripods": [
+      "피해 행운"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "가디언의 낙뢰",
+     "tripods": [
+      "번개 줄기"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "가디언의 낙뢰",
+     "tripods": [
+      "피해 행운",
+      "번개 줄기"
+     ],
+     "value": 473
+    },
+    {
+     "skill": "갈고리 사슬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "방패 돌진",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "방패 돌진",
+     "tripods": [
+      "끝나지 않은 공격"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "방패 돌진",
+     "tripods": [
+      "파괴 전차"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "증오의 함성",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "방패 격동",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "방패 격동",
+     "tripods": [
+      "두 번째 격동"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "전장의 방패",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "가디언의 수호",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "심판의 창",
+     "tripods": [],
+     "value": 288
+    }
+   ]
+  },
+  "배틀마스터": {
+   "source": "배마-전분기.png",
+   "rows": [
+    {
+     "skill": "삼연권",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "삼연권",
+     "tripods": [
+      "오연권"
+     ],
+     "value": 113
+    },
+    {
+     "skill": "붕천퇴",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "붕천퇴",
+     "tripods": [
+      "파쇄의 질풍각"
+     ],
+     "value": 185
+    },
+    {
+     "skill": "뇌명각",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "뇌명각",
+     "tripods": [
+      "천퇴"
+     ],
+     "value": 119
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "타격의 달인"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "뇌진탕",
+      "타격의달인"
+     ],
+     "value": 346
+    },
+    {
+     "skill": "선풍용류각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "선풍용류각",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "확섬각"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "화려한 발재간"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "만월각"
+     ],
+     "value": 335
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "확섬각",
+      "화려한 발재간"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "잠룡승천축",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "바람의 속삭임",
+     "tripods": [
+      "초강풍"
+     ],
+     "value": 78
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [
+      "분노의회축"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [
+      "극강의 수련"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "화조강림",
+     "tripods": [],
+     "value": 95
+    },
+    {
+     "skill": "화조강림",
+     "tripods": [
+      "멈추지 않는 기습"
+     ],
+     "value": 185
+    },
+    {
+     "skill": "용맹의 포효",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "방천격",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "방천격",
+     "tripods": [
+      "남다른 격"
+     ],
+     "value": 368
+    },
+    {
+     "skill": "방천격",
+     "tripods": [
+      "특출난 능력"
+     ],
+     "value": 259
+    },
+    {
+     "skill": "내공연소",
+     "tripods": [],
+     "value": 164
+    },
+    {
+     "skill": "내공연소",
+     "tripods": [
+      "최후의 속삭임"
+     ],
+     "value": 238
+    },
+    {
+     "skill": "내공연소",
+     "tripods": [
+      "최후의 속삭임"
+     ],
+     "value": 78,
+     "note": "폭발만"
+    },
+    {
+     "skill": "오의 : 나선경",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "오의 : 나선경",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "오의 : 화룡천상",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "과회전"
+     ],
+     "value": 371
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "휘몰아치는 폭풍"
+     ],
+     "value": 464
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "과회전",
+      "휘몰아치는 폭풍"
+     ],
+     "value": 555
+    },
+    {
+     "skill": "오의 : 폭쇄진",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "오의 : 폭쇄진",
+     "tripods": [
+      "대폭발"
+     ],
+     "value": 320
+    },
+    {
+     "skill": "오의 : 창룡패황권",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "극의 : 일순난격",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "극의 : 무극권",
+     "tripods": [],
+     "value": 206
+    }
+   ]
+  },
+  "슬레이어": {
+   "source": "슬레이어.jpg",
+   "rows": [
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [
+      "어깨치기"
+     ],
+     "value": 85
+    },
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [
+      "양단"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [
+      "난도질"
+     ],
+     "value": 302
+    },
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [
+      "공간 베기"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "크로스 블레이드",
+     "tripods": [
+      "어깨치기",
+      "양단",
+      "난도질"
+     ],
+     "value": 356
+    },
+    {
+     "skill": "퍼니싱 드로",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "퍼니싱 드로",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "퓨리어스 클로",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "퓨리어스 클로",
+     "tripods": [
+      "휘몰아치기"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "퓨리어스 클로",
+     "tripods": [
+      "끝나지 않는 공격"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "페이탈 소드",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "페이탈 소드",
+     "tripods": [
+      "충격파"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "페이탈 소드",
+     "tripods": [
+      "확인사살"
+     ],
+     "value": 516
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [
+      "돌진 준비"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [
+      "내려치기"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [
+      "지진 효과"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [
+      "분노 폭발"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "와일드 러시",
+     "tripods": [
+      "돌진 준비",
+      "분노 폭발"
+     ],
+     "value": 302
+    },
+    {
+     "skill": "그라운드 스매시",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "그라운드 스매시",
+     "tripods": [
+      "화염 소용돌이"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "퓨리 블레이드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "퓨리 블레이드",
+     "tripods": [
+      "플레임 러시"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "파이널 블로",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "파이널 블로",
+     "tripods": [
+      "휘몰아치기"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "파이널 블로",
+     "tripods": [
+      "폭풍 베기"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "와일드 스톰프",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "와일드 스톰프",
+     "tripods": [
+      "지진파"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "와일드 스톰프",
+     "tripods": [
+      "대지 충돌"
+     ],
+     "value": 181
+    },
+    {
+     "skill": "플래시 블레이드",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "플래시 블레이드",
+     "tripods": [
+      "절삭"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "플래시 블레이드",
+     "tripods": [
+      "역습"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "크루얼 피어스",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "크루얼 피어스",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "크루얼 피어스",
+     "tripods": [
+      "약육강식"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "크루얼 피어스",
+     "tripods": [
+      "충격파"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "플라잉 스트라이크",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "플라잉 스트라이크",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [
+      "빠른 준비"
+     ],
+     "value": 71
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [
+      "전진 베기"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [
+      "용오름"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "허리케인 소드",
+     "tripods": [
+      "지속력 강화",
+      "전진 베기",
+      "용오름"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "스피닝 소드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "스피닝 소드",
+     "tripods": [
+      "돌풍"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "스피닝 소드",
+     "tripods": [
+      "윈드 스위프트"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "마운틴 클리브",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "마운틴 클리브",
+     "tripods": [
+      "후폭풍"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "볼케이노 이럽션",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "볼케이노 이럽션",
+     "tripods": [
+      "용암 분출"
+     ],
+     "value": 427
+    },
+    {
+     "skill": "볼케이노 이럽션",
+     "tripods": [
+      "대지 뒤집기"
+     ],
+     "value": 398
+    },
+    {
+     "skill": "볼케이노 이럽션",
+     "tripods": [
+      "블러드 이럽션"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "볼케이노 이럽션",
+     "tripods": [
+      "용암 분출",
+      "대지 뒤집기"
+     ],
+     "value": 544
+    },
+    {
+     "skill": "길로틴",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "길로틴",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "브루탈 임팩트",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "브루탈 임팩트",
+     "tripods": [
+      "대지 강타"
+     ],
+     "value": 562
+    },
+    {
+     "skill": "스파이럴 블레이드",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "플레임 블레이드",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "폭주",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "블러드러스트",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "익스큐션",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "레이지 슬래셔",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "라그나 브레이크",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "라그나 블레이드",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "버서커": {
+   "source": "버서커.jpg",
+   "rows": [
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [
+      "어깨치기"
+     ],
+     "value": 85
+    },
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [
+      "양단"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [
+      "난도질"
+     ],
+     "value": 302
+    },
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [
+      "공간 베기"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "더블 슬래쉬",
+     "tripods": [
+      "어깨치기",
+      "양단",
+      "난도질"
+     ],
+     "value": 356
+    },
+    {
+     "skill": "어설트 블레이드",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "어설트 블레이드",
+     "tripods": [
+      "절삭"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "어설트 블레이드",
+     "tripods": [
+      "역습"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "크라임 해저드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "크라임 해저드",
+     "tripods": [
+      "플레임 러시"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "크라임 해저드",
+     "tripods": [
+      "레드 라이팅"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "피니쉬 스트라이크",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "피니쉬 스트라이크",
+     "tripods": [
+      "충격파"
+     ],
+     "value": 405
+    },
+    {
+     "skill": "피니쉬 스트라이크",
+     "tripods": [
+      "확인사살"
+     ],
+     "value": 519
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [
+      "연속 돌진"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [
+      "내려치기"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [
+      "지진 효과"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [
+      "분노 폭발"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "숄더 차지",
+     "tripods": [
+      "연속 돌진",
+      "분노 폭발"
+     ],
+     "value": 302
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [
+      "빠른 준비"
+     ],
+     "value": 71
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [
+      "전진 베기"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [
+      "용오름"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "휠윈드",
+     "tripods": [
+      "지속력 강화",
+      "전진 베기",
+      "용오름"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "파워 브레이크",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "파워 브레이크",
+     "tripods": [
+      "위력 축적"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "파워 브레이크",
+     "tripods": [
+      "소용돌이"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "템페스트 슬래쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "템페스트 슬래쉬",
+     "tripods": [
+      "휘몰아치기"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "템페스트 슬래쉬",
+     "tripods": [
+      "폭풍 베기"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "마운틴 크래쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "마운틴 크래쉬",
+     "tripods": [
+      "지진파"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "마운틴 크래쉬",
+     "tripods": [
+      "대지 충돌"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "다이빙 슬래쉬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "다이빙 슬래쉬",
+     "tripods": [
+      "검파편"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "헬 블레이드",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "헬 블레이드",
+     "tripods": [
+      "용암 분출"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "헬 블레이드",
+     "tripods": [
+      "대지 뒤집기"
+     ],
+     "value": 519
+    },
+    {
+     "skill": "헬 블레이드",
+     "tripods": [
+      "블러드 이럽션"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "헬 블레이드",
+     "tripods": [
+      "용암 분출",
+      "대지 뒤집기"
+     ],
+     "value": 661
+    },
+    {
+     "skill": "체인 소드",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "체인 소드",
+     "tripods": [
+      "섬멸"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "윈드 블레이드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "윈드 블레이드",
+     "tripods": [
+      "돌풍"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "윈드 블레이드",
+     "tripods": [
+      "윈드 스위프트"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "메일스톰",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "메일스톰",
+     "tripods": [
+      "화염 소용돌이"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "브레이브 슬래쉬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "브레이브 슬래쉬",
+     "tripods": [
+      "격노"
+     ],
+     "value": 181
+    },
+    {
+     "skill": "레드 더스트",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "소드 스톰",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "소드 스톰",
+     "tripods": [
+      "후폭풍"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "오버드라이브",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "오버드라이브",
+     "tripods": [
+      "무자비함"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "오버드라이브",
+     "tripods": [
+      "한계 돌파"
+     ],
+     "value": 473
+    },
+    {
+     "skill": "폭주",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "블러디 러쉬",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "다크 러쉬",
+     "tripods": [],
+     "value": 402,
+     "note": "광기 각인"
+    },
+    {
+     "skill": "체인 오브 벤전스",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "버서크 퓨리",
+     "tripods": [],
+     "value": 288
+    }
+   ]
+  },
+  "인파이터": {
+   "source": "인파.jpg",
+   "rows": [
+    {
+     "skill": "전진의 일격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "전진의 일격",
+     "tripods": [
+      "무자비한 전진"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "파쇄의 강타",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "파쇄의 강타",
+     "tripods": [
+      "일격 필살"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "맹호격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "맹호격",
+     "tripods": [
+      "광란한 폭격"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "용의 강림",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "용의 강림",
+     "tripods": [
+      "화신 출격"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "광인"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "상황 판단"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "추가 공격"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "보강된 타격"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "광인",
+      "보강된 타격"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "일망 타진",
+     "tripods": [
+      "추가 공격",
+      "보강된 타격"
+     ],
+     "value": 274
+    },
+    {
+     "skill": "순간 타격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "난타연권",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "난타연권",
+     "tripods": [
+      "무서운 의지"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "난타연권",
+     "tripods": [
+      "역회전 타격"
+     ],
+     "value": 274
+    },
+    {
+     "skill": "난타연권",
+     "tripods": [
+      "무서운 의지",
+      "역회전 타격"
+     ],
+     "value": 316
+    },
+    {
+     "skill": "밀고 나가기",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "밀고 나가기",
+     "tripods": [
+      "죽음의 문턱"
+     ],
+     "value": 462
+    },
+    {
+     "skill": "밀고 나가기",
+     "tripods": [
+      "난폭한 전진"
+     ],
+     "value": 519
+    },
+    {
+     "skill": "철포난격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "폭렬권",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "폭렬권",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "심판",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "심판",
+     "tripods": [
+      "무식한 타격"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "심판",
+     "tripods": [
+      "진정한 심판"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "심판",
+     "tripods": [
+      "무식한 타격",
+      "진정한 심판"
+     ],
+     "value": 377
+    },
+    {
+     "skill": "죽음의 선고",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "풍신권",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "풍신권",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "회심의 일격",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "회심의 일격",
+     "tripods": [
+      "통달"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "연환파신권",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "연환파신권",
+     "tripods": [
+      "노련한 행동"
+     ],
+     "value": 501
+    },
+    {
+     "skill": "연환파신권",
+     "tripods": [
+      "끝나지 않는 분노"
+     ],
+     "value": 519
+    },
+    {
+     "skill": "진 용출권",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "진 용출권",
+     "tripods": [
+      "기술 연마"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "진 용출권",
+     "tripods": [
+      "분노의 타격"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "진 용출권",
+     "tripods": [
+      "기술 연마",
+      "분노의 타격"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "파쇄격",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "파쇄격",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "초신성 폭발",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "초신성 폭발",
+     "tripods": [
+      "분노 폭발"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "초신성 폭발",
+     "tripods": [
+      "격투가의 긍지"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "초신성 폭발",
+     "tripods": [
+      "분노 폭발",
+      "격투가의 긍지"
+     ],
+     "value": 359
+    },
+    {
+     "skill": "열혈폭격",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "천지파권",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "대지 가르기",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "용왕불패",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "신룡창세",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "진 : 극멸권",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "극 : 파천섬멸권",
+     "tripods": [],
+     "value": 405,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "기공사": {
+   "source": "기공사.jpg",
+   "rows": [
+    {
+     "skill": "무공탄",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "무공탄",
+     "tripods": [
+      "관통하는 고통"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "무공탄",
+     "tripods": [
+      "무아지경"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "무공탄",
+     "tripods": [
+      "관통하는 고통",
+      "무아지경"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "파쇄장",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "파쇄장",
+     "tripods": [
+      "달인의 장법"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "벽력장",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "벽력장",
+     "tripods": [
+      "몰아치는 공격"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "회선격추",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "회선격추",
+     "tripods": [
+      "적극적인 공격"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "흡철장",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "탄지공",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "탄지공",
+     "tripods": [
+      "초신속 타격"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "기공장",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "기공장",
+     "tripods": [
+      "공간 팽창"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "기공장",
+     "tripods": [
+      "공간 수축"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "여래신장",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "여래신장",
+     "tripods": [
+      "화려한 공격"
+     ],
+     "value": 167
+    },
+    {
+     "skill": "순보",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "순보",
+     "tripods": [],
+     "value": 224,
+     "note": "3회"
+    },
+    {
+     "skill": "번천장",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "번천장",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "풍뢰일광포",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "풍뢰일광포",
+     "tripods": [
+      "표적 삭제"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "풍뢰일광포",
+     "tripods": [
+      "상황 종료"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "풍뢰일광포",
+     "tripods": [
+      "표적 삭제",
+      "상황 종료"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "낙영장",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "낙영장",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "환영격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "섭물진기",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "섭물진기",
+     "tripods": [
+      "필사적인 공격"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "섭물진기",
+     "tripods": [
+      "예리한 판단"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "난화격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "난화격",
+     "tripods": [
+      "냉정한 움직임"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "난화격",
+     "tripods": [
+      "잔상 공격"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "난화격",
+     "tripods": [
+      "냉정한 움직임",
+      "잔상 공격"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "섬열파",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "섬열파",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "섬열파",
+     "tripods": [
+      "혼신의 포격"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "섬열파",
+     "tripods": [
+      "뇌진탕",
+      "혼신의 포격"
+     ],
+     "value": 512
+    },
+    {
+     "skill": "내공 방출",
+     "tripods": [
+      "무도가의 함성"
+     ],
+     "value": 71
+    },
+    {
+     "skill": "천하군림보",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "천공참",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "천하섬멸옥",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "낙일멸천옥",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "극상마섬광",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "초신마섬광",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "창술사": {
+   "source": "창술사.jpg",
+   "rows": [
+    {
+     "skill": "이연격",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "이연격",
+     "tripods": [
+      "대지 베기"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "이연격",
+     "tripods": [
+      "공간 베기"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "이연격",
+     "tripods": [
+      "속성 강타"
+     ],
+     "value": 117
+    },
+    {
+     "skill": "이연격",
+     "tripods": [
+      "대지 베기",
+      "속성 강타"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [
+      "삼조격"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [
+      "치명적인 공격"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [
+      "광휘의 창"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "연환섬",
+     "tripods": [
+      "삼조격",
+      "뇌진탕",
+      "광휘의 창"
+     ],
+     "value": 320
+    },
+    {
+     "skill": "열공참",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "열공참",
+     "tripods": [
+      "단극회전"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "열공참",
+     "tripods": [
+      "초극회전"
+     ],
+     "value": 132
+    },
+    {
+     "skill": "선풍참혼",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "선풍참혼",
+     "tripods": [
+      "신속 전진"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "선풍참혼",
+     "tripods": [
+      "광휘의 창"
+     ],
+     "value": 117
+    },
+    {
+     "skill": "선풍참혼",
+     "tripods": [
+      "강화된 뇌진탕"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "선풍참혼",
+     "tripods": [
+      "신속 전진",
+      "강화된 뇌진탕"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "일섬각",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "일섬각",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "일섬각",
+     "tripods": [
+      "강회전"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "일섬각",
+     "tripods": [
+      "뇌진탕",
+      "강회전"
+     ],
+     "value": 139
+    },
+    {
+     "skill": "철량추",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "철량추",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "철량추",
+     "tripods": [
+      "지면 강타"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "철량추",
+     "tripods": [
+      "뇌진탕",
+      "지면 강타"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [
+      "회전 올려치기"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [
+      "이중 올려치기"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [
+      "돌격 베기"
+     ],
+     "value": 260
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [
+      "강풍 베기"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "반월섬",
+     "tripods": [
+      "회전 올려치기",
+      "이중 올려치기",
+      "돌격 베기"
+     ],
+     "value": 334
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [
+      "추가 베기"
+     ],
+     "value": 284
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [
+      "우회 베기"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [
+      "각성"
+     ],
+     "value": 306
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [
+      "추가 베기",
+      "각성"
+     ],
+     "value": 427
+    },
+    {
+     "skill": "맹룡열파",
+     "tripods": [
+      "우회 베기",
+      "각성"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "회선창",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "회선창",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "회선창",
+     "tripods": [
+      "연속 회전"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "회선창",
+     "tripods": [
+      "뇌진탕",
+      "연속 회전"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "공의연무",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "청룡출수",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "풍진격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "풍진격",
+     "tripods": [
+      "대회전"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "풍진격",
+     "tripods": [
+      "내려치기"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "질풍참",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "질풍참",
+     "tripods": [
+      "용맹한 행동"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "청룡진",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "청룡진",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "나선창",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "나선창",
+     "tripods": [
+      "어깨 치기"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "나선창",
+     "tripods": [
+      "연속 찌르기"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "나선창",
+     "tripods": [
+      "모아 찌르기"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "나선창",
+     "tripods": [
+      "기합 찌르기"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "나선창",
+     "tripods": [
+      "어깨 치기",
+      "모아 찌르기",
+      "기합 찌르기"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "사두룡격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "굉열파",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "굉열파",
+     "tripods": [
+      "공파섬"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "유성강천",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "유성강천",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "유성강천",
+     "tripods": [
+      "지면 폭발"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "유성강천",
+     "tripods": [
+      "뇌진탕",
+      "지면 폭발"
+     ],
+     "value": 473
+    },
+    {
+     "skill": "절룡세",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "절룡세",
+     "tripods": [
+      "정확한 공격"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "적룡포",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "적룡포",
+     "tripods": [
+      "진화하는 창술"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "맹룡난무",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "적룡필살",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "연가비기",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "연가창식: 은하유성탄",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "연가창식: 은하비섬창",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "연가창식: 적룡질풍격",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "연가창식: 마룡합일섬",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "스트라이커": {
+   "source": "스트라이커.jpg",
+   "rows": [
+    {
+     "skill": "삼연권",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "삼연권",
+     "tripods": [
+      "오연권"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "붕천퇴",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "붕천퇴",
+     "tripods": [
+      "파쇄의 질풍각"
+     ],
+     "value": 185
+    },
+    {
+     "skill": "뇌명각",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "뇌명각",
+     "tripods": [
+      "천퇴"
+     ],
+     "value": 117
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "타격의 달인"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "섬열란아",
+     "tripods": [
+      "뇌진탕",
+      "타격의 달인"
+     ],
+     "value": 345
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "확섬각"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "화려한 발재간"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "만월각"
+     ],
+     "value": 334
+    },
+    {
+     "skill": "월섬각",
+     "tripods": [
+      "확섬각",
+      "화려한 발재간"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "격호각",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "격호각",
+     "tripods": [
+      "내려차기"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "운룡각",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "잠룡승천축",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "광폭진",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "광폭진",
+     "tripods": [
+      "강직함"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "광폭진",
+     "tripods": [
+      "빙하폭발"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "광폭진",
+     "tripods": [
+      "화산폭발"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [
+      "분노의 회축"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "초풍각",
+     "tripods": [
+      "극강의 수련"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "화조강림",
+     "tripods": [],
+     "value": 92
+    },
+    {
+     "skill": "화조강림",
+     "tripods": [
+      "멈추지 않는 기습"
+     ],
+     "value": 185
+    },
+    {
+     "skill": "번개의 속삭임",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "방천격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "방천격",
+     "tripods": [
+      "남다른 격"
+     ],
+     "value": 366
+    },
+    {
+     "skill": "방천격",
+     "tripods": [
+      "특출난 능력"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "오의 : 나선경",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "오의 : 호왕출현",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "과회전"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "휘몰아치는 폭풍"
+     ],
+     "value": 455
+    },
+    {
+     "skill": "오의 : 풍신초래",
+     "tripods": [
+      "과회전",
+      "휘몰아치는 폭풍"
+     ],
+     "value": 544
+    },
+    {
+     "skill": "오의 : 폭쇄진",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "오의 : 폭쇄진",
+     "tripods": [
+      "대폭발"
+     ],
+     "value": 320
+    },
+    {
+     "skill": "오의 : 뇌호격",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "오의 : 뇌호격",
+     "tripods": [
+      "연속 차기"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "전진패도격",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "오의 : 청염각",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "극의 : 폭열각",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "극의 : 산군포효",
+     "tripods": [],
+     "value": 284,
+     "note": "초각성기"
+    },
+    {
+     "skill": "극의 : 진천각",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "극의 : 진천낙뢰각",
+     "tripods": [],
+     "value": 206,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "브레이커": {
+   "source": "브레이커.jpg",
+   "rows": [
+    {
+     "skill": "권왕의 진격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "연쇄 돌풍",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "비뢰격",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "유성 낙하",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "유성 낙하",
+     "tripods": [
+      "십자 분쇄"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "즉결타",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "즉결타",
+     "tripods": [
+      "암영권"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "연속전격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "연속전격",
+     "tripods": [
+      "암영격"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [
+      "암영권"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [
+      "다재다능"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [
+      "뇌진탕",
+      "암영권"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "백렬권",
+     "tripods": [
+      "뇌진탕",
+      "다재다능"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "금강난격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "금강난격",
+     "tripods": [
+      "암영보"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "금강난격",
+     "tripods": [
+      "암영타"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "금강난격",
+     "tripods": [
+      "불굴의 투지"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "징벌의 파도",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "징벌의 파도",
+     "tripods": [
+      "암영 폭풍"
+     ],
+     "value": 366
+    },
+    {
+     "skill": "징벌의 파도",
+     "tripods": [
+      "암영결"
+     ],
+     "value": 288,
+     "note": "최대 타격"
+    },
+    {
+     "skill": "척결",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "척결",
+     "tripods": [
+      "지면 폭발"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "휩쓸기",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "비상격",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "비상격",
+     "tripods": [
+      "추가 공격"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "대지파쇄권",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "대지파쇄권",
+     "tripods": [
+      "견고한 움직임"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "대지파쇄권",
+     "tripods": [
+      "격파"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "진 파공권",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "청월난무",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "청월난무",
+     "tripods": [
+      "끝나지 않는 회전"
+     ],
+     "value": 306
+    },
+    {
+     "skill": "연의붕권",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "연의붕권",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 398
+    },
+    {
+     "skill": "연의붕권",
+     "tripods": [
+      "난타"
+     ],
+     "value": 459
+    },
+    {
+     "skill": "연의붕권",
+     "tripods": [
+      "뇌진탕",
+      "난타"
+     ],
+     "value": 640
+    },
+    {
+     "skill": "천기심권",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "천기심권",
+     "tripods": [
+      "초집중"
+     ],
+     "value": 327
+    },
+    {
+     "skill": "파천섬광",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "천왕지무",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "성운멸쇄권",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "권왕십이식 : 낙화",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "권왕십이식 : 풍랑",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "수라결 평타 최대 타격",
+     "tripods": [],
+     "value": 352
+    },
+    {
+     "skill": "환무월명권",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "일월신권",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "천문격파",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "천견지종",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "데빌헌터": {
+   "source": "데빌헌터.jpg",
+   "rows": [
+    {
+     "skill": "나선의 추적자",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "나선의 추적자",
+     "tripods": [
+      "연속 사용"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "AT02 유탄",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "AT02 유탄",
+     "tripods": [
+      "불꽃놀이"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "AT02 유탄",
+     "tripods": [
+      "내부 발화"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "사형 집행",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "사형 집행",
+     "tripods": [
+      "무차별 난사"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "플라즈마 불릿",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "플라즈마 불릿",
+     "tripods": [
+      "연속 사용"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "플라즈마 불릿",
+     "tripods": [
+      "초전하 지대"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "플라즈마 불릿",
+     "tripods": [
+      "플라즈마 분열"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "플라즈마 불릿",
+     "tripods": [
+      "연속 사용",
+      "플라즈마 분열"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "메테오 스트림",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "메테오 스트림",
+     "tripods": [
+      "폭격 지원"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "메테오 스트림",
+     "tripods": [
+      "혜성 낙하"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "썸머솔트샷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "썸머솔트샷",
+     "tripods": [
+      "이단 점프"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "이퀄리브리엄",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "이퀄리브리엄",
+     "tripods": [
+      "섬멸 사격"
+     ],
+     "value": 117
+    },
+    {
+     "skill": "데스파이어",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "데스파이어",
+     "tripods": [
+      "연속 투척"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "민첩한 사격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "민첩한 사격",
+     "tripods": [
+      "날렵한 사격"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "민첩한 사격",
+     "tripods": [
+      "신속한 사격"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "퀵 샷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "퀵 샷",
+     "tripods": [
+      "트리플 샷"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "잔혹한 추적자",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "잔혹한 추적자",
+     "tripods": [
+      "연사력 강화"
+     ],
+     "value": 132
+    },
+    {
+     "skill": "잔혹한 추적자",
+     "tripods": [
+      "빠른 총 뽑기"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "잔혹한 추적자",
+     "tripods": [
+      "연사력 강화",
+      "빠른 총 뽑기"
+     ],
+     "value": 181
+    },
+    {
+     "skill": "데스페라도",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "데스페라도",
+     "tripods": [
+      "안식"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "데스페라도",
+     "tripods": [
+      "스타일 체인지"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "종말의 전조",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "종말의 전조",
+     "tripods": [],
+     "value": 53,
+     "note": "원거리"
+    },
+    {
+     "skill": "종말의 전조",
+     "tripods": [
+      "재앙의 여파"
+     ],
+     "value": 164
+    },
+    {
+     "skill": "심판의 날",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "심판의 날",
+     "tripods": [],
+     "value": 142,
+     "note": "원거리"
+    },
+    {
+     "skill": "심판의 날",
+     "tripods": [
+      "작별인사"
+     ],
+     "value": 380
+    },
+    {
+     "skill": "샷건 연사",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "샷건 연사",
+     "tripods": [],
+     "value": 103,
+     "note": "원거리"
+    },
+    {
+     "skill": "샷건의 지배자",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "샷건의 지배자",
+     "tripods": [],
+     "value": 71,
+     "note": "원거리"
+    },
+    {
+     "skill": "샷건의 지배자",
+     "tripods": [
+      "지배자의 의지"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "뜨거운 열기"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "더블 샷"
+     ],
+     "value": 327
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "연발 사격"
+     ],
+     "value": 370
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "뜨거운 열기",
+      "더블 샷"
+     ],
+     "value": 448
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "뜨거운 열기",
+      "연발 사격"
+     ],
+     "value": 427
+    },
+    {
+     "skill": "스파이럴 플레임",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "스파이럴 플레임",
+     "tripods": [
+      "냉기탄"
+     ],
+     "value": 164
+    },
+    {
+     "skill": "스파이럴 플레임",
+     "tripods": [
+      "맹렬한 불꽃"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "융단 폭격"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "영원한 재앙"
+     ],
+     "value": 448
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕",
+      "융단 폭격"
+     ],
+     "value": 572
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕",
+      "영원한 재앙"
+     ],
+     "value": 626
+    },
+    {
+     "skill": "원샷원킬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "원샷원킬",
+     "tripods": [
+      "할로우 포인트"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "원샷원킬",
+     "tripods": [
+      "공중 폭발"
+     ],
+     "value": 192
+    },
+    {
+     "skill": "원샷원킬",
+     "tripods": [
+      "할로우 포인트",
+      "공중 폭발"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "조준 사격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "조준 사격",
+     "tripods": [
+      "트리플 익스플로전"
+     ],
+     "value": 82
+    },
+    {
+     "skill": "퍼펙트 샷",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "퍼펙트 샷",
+     "tripods": [],
+     "value": 25,
+     "note": "실패"
+    },
+    {
+     "skill": "퍼펙트 샷",
+     "tripods": [
+      "근육 경련"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "래피드 파이어",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "둠스 데이",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "죽음의 표적",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "비밀 병기",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "클레이 폭격",
+     "tripods": [],
+     "value": 196
+    },
+    {
+     "skill": "데들리 케이지",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "버스팅 플레어",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "블라우어 블리츠",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "블래스터": {
+   "source": "블래스터.jpg",
+   "rows": [
+    {
+     "skill": "강화탄",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "강화탄",
+     "tripods": [
+      "내부 발화"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "산탄",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "산탄",
+     "tripods": [
+      "섬멸 산탄"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "산탄",
+     "tripods": [
+      "내부 발화"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "개틀링건",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "개틀링건",
+     "tripods": [
+      "파괴자의 의지"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "기동 포격"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "확산탄"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "연발 포격"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "집속탄"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "기동 포격",
+      "확산탄"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "기동 포격",
+      "연발 포격"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "고압열탄",
+     "tripods": [
+      "기동 포격",
+      "집속탄"
+     ],
+     "value": 316
+    },
+    {
+     "skill": "곡사포",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "곡사포",
+     "tripods": [
+      "섬광 포탄"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "곡사포",
+     "tripods": [
+      "불꽃놀이"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "네이팜탄",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "네이팜탄",
+     "tripods": [
+      "연쇄 폭발"
+     ],
+     "value": 466
+    },
+    {
+     "skill": "네이팜탄",
+     "tripods": [
+      "춤추는 화염"
+     ],
+     "value": 356
+    },
+    {
+     "skill": "다연장로켓포",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "다연장로켓포",
+     "tripods": [
+      "재빠른 포격"
+     ],
+     "value": 405
+    },
+    {
+     "skill": "다연장로켓포",
+     "tripods": [
+      "접근 불가"
+     ],
+     "value": 459
+    },
+    {
+     "skill": "다연장로켓포",
+     "tripods": [
+      "재빠른 포격",
+      "접근 불가"
+     ],
+     "value": 640
+    },
+    {
+     "skill": "화염방사기",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "화염방사기",
+     "tripods": [
+      "푸른 불꽃"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "휘두르기",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [
+      "발포 준비"
+     ],
+     "value": 78
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [
+      "무자비한 폭격"
+     ],
+     "value": 132
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [
+      "핵폭탄"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "공중 폭격",
+     "tripods": [
+      "뇌진탕",
+      "무자비한 폭격"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "점프 포격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "점프 포격",
+     "tripods": [
+      "3단 포격"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "포탑 소환",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "포탑 소환",
+     "tripods": [],
+     "value": 149,
+     "note": "2개"
+    },
+    {
+     "skill": "포탑 소환",
+     "tripods": [
+      "빅 팩"
+     ],
+     "value": 224,
+     "note": "3개"
+    },
+    {
+     "skill": "포탑 소환",
+     "tripods": [
+      "레이저 포탑"
+     ],
+     "value": 228,
+     "note": "2개"
+    },
+    {
+     "skill": "플라즈마 스톰",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "플라즈마 스톰",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "중력 폭발",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "중력 폭발",
+     "tripods": [
+      "기절 효과"
+     ],
+     "value": 270
+    },
+    {
+     "skill": "중력 폭발",
+     "tripods": [
+      "쓸어담기"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "중력 폭발",
+     "tripods": [
+      "기절 효과",
+      "쓸어담기"
+     ],
+     "value": 299
+    },
+    {
+     "skill": "전방 포격",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "전방 포격",
+     "tripods": [
+      "춤추는 폭발"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "전방 포격",
+     "tripods": [
+      "집중 포격"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "미사일 폭격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "미사일 폭격",
+     "tripods": [
+      "EMP 폭발"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "에너지 필드",
+     "tripods": [
+      "필드 방출"
+     ],
+     "value": 21
+    },
+    {
+     "skill": "포격 : 곡사포",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "포격 : 집중포화",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "포격 : 에너지 포",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "포격 : 스틸 레인",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "미사일 런처",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "A.C.T 호출",
+     "tripods": [],
+     "value": 75,
+     "note": "1기"
+    },
+    {
+     "skill": "포화 공격",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "미사일 포화",
+     "tripods": [],
+     "value": 277
+    },
+    {
+     "skill": "A.C.O.M : 폭격 지원",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "헤비 터렛",
+     "tripods": [],
+     "value": 306
+    },
+    {
+     "skill": "A.C.O.M : 출격",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "호크아이": {
+   "source": "호크아이.jpg",
+   "rows": [
+    {
+     "skill": "래피드 샷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "래피드 샷",
+     "tripods": [
+      "지속 사격"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "아토믹 애로우",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "애로우 해일",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "애로우 해일",
+     "tripods": [
+      "저속 탄환"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "애로우 해일",
+     "tripods": [
+      "멀티 해일"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "애로우 샤워",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "애로우 샤워",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "이동 베기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "블레이드 스톰",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "블레이드 스톰",
+     "tripods": [
+      "블레이드 댄스"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "크레모아 지뢰",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "크레모아 지뢰",
+     "tripods": [
+      "집중된 폭풍"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "차징 샷",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "차징 샷",
+     "tripods": [
+      "오버 페인"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "차징 샷",
+     "tripods": [
+      "즉발"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "일제 사격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "샤프 슈터",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "샤프 슈터",
+     "tripods": [
+      "집중 사격"
+     ],
+     "value": 345
+    },
+    {
+     "skill": "샤프 슈터",
+     "tripods": [
+      "확정 사격"
+     ],
+     "value": 139
+    },
+    {
+     "skill": "DM-42",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "DM-42",
+     "tripods": [
+      "화염 지뢰"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "집요한 추적",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "집요한 추적",
+     "tripods": [
+      "마무리 발차기"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "회피 사격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "회피 사격",
+     "tripods": [
+      "전략적 회피"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "급소 베기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "급소 베기",
+     "tripods": [
+      "이중 베기"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "연막 화살",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "연막 화살",
+     "tripods": [
+      "죽음의 안개"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "그림자 화살",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "그림자 화살",
+     "tripods": [],
+     "value": 228,
+     "note": "3회"
+    },
+    {
+     "skill": "그림자 화살",
+     "tripods": [
+      "과충전"
+     ],
+     "value": 302,
+     "note": "4회"
+    },
+    {
+     "skill": "호크 샷",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "호크 샷",
+     "tripods": [
+      "서리매"
+     ],
+     "value": 128
+    },
+    {
+     "skill": "호크 샷",
+     "tripods": [
+      "협동 전술"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "호크 샷",
+     "tripods": [
+      "서리매",
+      "협동 전술"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "스나이프",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "스파이럴 애로우",
+     "tripods": [],
+     "value": 281
+    },
+    {
+     "skill": "락온",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "실버호크",
+     "tripods": [],
+     "value": 7,
+     "note": "평타 1회"
+    },
+    {
+     "skill": "폭풍의 날개",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "최후의 습격",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "실버호크 강습",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "펜리르의 전령",
+     "tripods": [],
+     "value": 146,
+     "note": "4타"
+    },
+    {
+     "skill": "펜리르의 전령 즉시 발사",
+     "tripods": [],
+     "value": 75,
+     "note": "4타"
+    },
+    {
+     "skill": "기간틱 보우 : 펜리르",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "골든 아이",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "A.A.G.A : 데드 아이",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "스카우터": {
+   "source": "스카우터.jpg",
+   "rows": [
+    {
+     "skill": "불릿 해일",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "과충전 배터리",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "과충전 배터리",
+     "tripods": [
+      "폭발성 배터리"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "과충전 배터리",
+     "tripods": [
+      "연속 폭발"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "과충전 배터리",
+     "tripods": [
+      "즉시 폭발"
+     ],
+     "value": 46
+    },
+    {
+     "skill": "기동 타격",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "전술 사격",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "전술 사격",
+     "tripods": [
+      "지속 사격"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "전술 사격",
+     "tripods": [
+      "추가 사격"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "전술 사격",
+     "tripods": [
+      "추가 사격",
+      "진화 사격"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "백플립 스트라이크",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "백플립 스트라이크",
+     "tripods": [
+      "숙련된 움직임"
+     ],
+     "value": 64
+    },
+    {
+     "skill": "고전압탄",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "펄스 파이어",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "펄스 파이어",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "펄스 파이어",
+     "tripods": [
+      "펄스 차지"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "펄스 파이어",
+     "tripods": [
+      "뇌진탕",
+      "펄스 차지"
+     ],
+     "value": 324
+    },
+    {
+     "skill": "아발란체",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "아발란체",
+     "tripods": [
+      "간결한 마무리"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "명령 : M143 기관총",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "명령 : M143 기관총",
+     "tripods": [
+      "대구경 탄환"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "명령 : 액티브 펄스",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "명령 : 액티브 펄스",
+     "tripods": [
+      "파문 펄스"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "명령 : 액티브 펄스",
+     "tripods": [
+      "펄스 스택"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "명령 : 플레어 빔",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "명령 : 플레어 빔",
+     "tripods": [
+      "상흔"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "명령 : 블록케이드",
+     "tripods": [],
+     "value": 110
+    },
+    {
+     "skill": "명령 : 블록케이드",
+     "tripods": [
+      "완전 봉쇄"
+     ],
+     "value": 139
+    },
+    {
+     "skill": "명령 : 카펫",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "명령 : 카펫",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "명령 : 카펫",
+     "tripods": [
+      "화염 바다"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "명령 : 카펫",
+     "tripods": [
+      "뇌진탕",
+      "화염 바다"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "명령 : 베이비 드론",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "명령 : 레이드 미사일",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "명령 : 레이드 미사일",
+     "tripods": [
+      "오르간 미사일"
+     ],
+     "value": 405
+    },
+    {
+     "skill": "어나힐레이션 모드",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "어나힐레이션 모드",
+     "tripods": [
+      "편제 개편"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "어나힐레이션 모드",
+     "tripods": [
+      "사주 경계"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "이스케이프",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "이스케이프",
+     "tripods": [
+      "장거리 비행"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "에너지 버스터",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "에너지 버스터",
+     "tripods": [
+      "멜트 다운"
+     ],
+     "value": 725
+    },
+    {
+     "skill": "코멧 스트라이크",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "슬러그 샷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "레이저 블레이드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "레이저 블레이드",
+     "tripods": [],
+     "value": 174,
+     "note": "강화"
+    },
+    {
+     "skill": "엑셀리온 빔",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "버스트 블로우",
+     "tripods": [],
+     "value": 139
+    },
+    {
+     "skill": "크림슨 브레이커",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "네오 파이어",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "포인트 익스플로전",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "EX - 제로 포인트",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "에어 스트라이크",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "배틀쉽 오퍼레이션",
+     "tripods": [],
+     "value": 405,
+     "note": "초각성기"
+    },
+    {
+     "skill": "명령 : 파이널 익스플로전",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "플라즈마 이레이져",
+     "tripods": [],
+     "value": 405,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "건슬링어": {
+   "source": "건슬링어.png",
+   "rows": [
+    {
+     "skill": "AT02 유탄",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "AT02 유탄",
+     "tripods": [
+      "불꽃놀이"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "AT02 유탄",
+     "tripods": [
+      "내부 발화"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "레인 오브 불릿",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "레인 오브 불릿",
+     "tripods": [
+      "속사"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "프리즌 불릿",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "집행"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "더블 샷"
+     ],
+     "value": 459
+    },
+    {
+     "skill": "최후의 만찬",
+     "tripods": [
+      "연발사격"
+     ],
+     "value": 516
+    },
+    {
+     "skill": "샷건 연사",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "샷건 연사",
+     "tripods": [
+      "연장 사격"
+     ],
+     "value": 327
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [
+      "최후의 일격"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [
+      "뇌진탕",
+      "최후의 일격"
+     ],
+     "value": 572
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [
+      "반동 회피"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "절멸의 탄환",
+     "tripods": [
+      "뇌진탕",
+      "반동 회피"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "마탄의 사수",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "마탄의 사수",
+     "tripods": [
+      "가디언의 숨결"
+     ],
+     "value": 459
+    },
+    {
+     "skill": "세븐 샷건",
+     "tripods": [],
+     "value": 395
+    },
+    {
+     "skill": "스파이럴 플레임",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "스파이럴 플레임",
+     "tripods": [
+      "맹렬한 불꽃"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "융단 폭격"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "영원한 재앙"
+     ],
+     "value": 448
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕",
+      "융단 폭격"
+     ],
+     "value": 572
+    },
+    {
+     "skill": "대재앙",
+     "tripods": [
+      "뇌진탕",
+      "영원한 재앙"
+     ],
+     "value": 626
+    },
+    {
+     "skill": "퍼펙트 샷",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "퍼펙트 샷",
+     "tripods": [
+      "근육 경련"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "포커스 샷",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "포커스 샷",
+     "tripods": [
+      "빠른 마무리"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "포커스 샷",
+     "tripods": [
+      "최후의 일격"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "타겟 다운",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "타겟 다운",
+     "tripods": [
+      "대용량 탄창"
+     ],
+     "value": 274
+    },
+    {
+     "skill": "타겟 다운",
+     "tripods": [
+      "반자동 라이플"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "불스 아이",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "로즈 블로섬",
+     "tripods": [],
+     "value": 146
+    }
+   ]
+  },
+  "바드": {
+   "source": "바드.jpg",
+   "rows": [
+    {
+     "skill": "사운드 쇼크",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "사운드 쇼크",
+     "tripods": [
+      "폭파 유지"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "사운드 쇼크",
+     "tripods": [
+      "연사"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "사운드 쇼크",
+     "tripods": [
+      "폭파 유지",
+      "연사"
+     ],
+     "value": 196
+    },
+    {
+     "skill": "불협화음",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "사운드 웨이브",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "스티그마",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "스티그마",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "소나티네",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "빛의 광시곡",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "빛의 광시곡",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "윈드 오브 뮤직",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "윈드 오브 뮤직",
+     "tripods": [
+      "초고속 시전"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "음파 진동",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "음파 진동",
+     "tripods": [
+      "연쇄 진동"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "음파 진동",
+     "tripods": [
+      "진동 확산"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "음파 진동",
+     "tripods": [
+      "연쇄 진동",
+      "진동 확산"
+     ],
+     "value": 356
+    },
+    {
+     "skill": "리듬 벅샷",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "리듬 벅샷",
+     "tripods": [
+      "샷 집중"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "사운드 홀릭",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "사운드 홀릭",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "사운드 홀릭",
+     "tripods": [
+      "집중 포화"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "사운드 홀릭",
+     "tripods": [
+      "지속력 강화",
+      "집중 포화"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "폭풍의 서곡",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "폭풍의 서곡",
+     "tripods": [
+      "강력한 서곡"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "천상의 연주",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [],
+     "value": 121
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [
+      "도돌이표"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [
+      "음표 붕괴"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [
+      "무자비한 방출"
+     ],
+     "value": 75
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [
+      "선율의 낙인"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "음표 뭉치",
+     "tripods": [
+      "도돌이표",
+      "선율의 낙인"
+     ],
+     "value": 299
+    },
+    {
+     "skill": "죽음의 전주곡",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "죽음의 전주곡",
+     "tripods": [
+      "끝없는 연주"
+     ],
+     "value": 117
+    },
+    {
+     "skill": "죽음의 전주곡",
+     "tripods": [
+      "죽음의 아리아"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "죽음의 전주곡",
+     "tripods": [
+      "끝없는 연주",
+      "죽음의 아리아"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "율동의 하프",
+     "tripods": [],
+     "value": 14,
+     "note": "1타"
+    },
+    {
+     "skill": "율동의 하프",
+     "tripods": [
+      "거대 하프"
+     ],
+     "value": 25,
+     "note": "1타"
+    },
+    {
+     "skill": "행진곡",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "수호의 연주",
+     "tripods": [
+      "수호의 응징"
+     ],
+     "value": 75
+    },
+    {
+     "skill": "아리아",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "비바체",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "템페스트",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "심포니아",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "심포니 칸타빌레",
+     "tripods": [],
+     "value": 206,
+     "note": "초각성기"
+    },
+    {
+     "skill": "오라토리오",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "콘체르토",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "서머너": {
+   "source": "서머너.jpg",
+   "rows": [
+    {
+     "skill": "마력의 결정체",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "마력의 결정체",
+     "tripods": [
+      "연쇄 폭발"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "순간 폭발",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "쏜살 바람새",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "쏜살 바람새",
+     "tripods": [
+      "마법사의 지혜"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "쏜살 바람새",
+     "tripods": [
+      "어미 바람새"
+     ],
+     "value": 260
+    },
+    {
+     "skill": "쏜살 바람새",
+     "tripods": [
+      "마법사의 지혜",
+      "어미 바람새"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "마력의 질주",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "마력의 질주",
+     "tripods": [
+      "붕괴의 질주"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "마력의 질주",
+     "tripods": [
+      "파괴전차"
+     ],
+     "value": 523
+    },
+    {
+     "skill": "마력의 질주",
+     "tripods": [
+      "붕괴의 질주",
+      "파괴전차"
+     ],
+     "value": 601
+    },
+    {
+     "skill": "방출된 의지",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "윙드 스피릿",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "윙드 스피릿",
+     "tripods": [
+      "교감"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "전류 방출",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "전류 방출",
+     "tripods": [
+      "체인 방출"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "전류 방출",
+     "tripods": [
+      "초전류 지대"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "전류 방출",
+     "tripods": [
+      "체인 방출",
+      "초전류 지대"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "끈적이는 이끼늪",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "끈적이는 이끼늪",
+     "tripods": [
+      "올가미 이끼늪"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "대지 붕괴",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "대지 붕괴",
+     "tripods": [
+      "대균열"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "대지 붕괴",
+     "tripods": [
+      "여진"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "대지 붕괴",
+     "tripods": [
+      "흔들림"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "대지 붕괴",
+     "tripods": [
+      "대균열",
+      "여진"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "물의 정령",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "물의 정령",
+     "tripods": [
+      "정령의 지혜"
+     ],
+     "value": 110
+    },
+    {
+     "skill": "전기 폭풍",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "전기 폭풍",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 238
+    },
+    {
+     "skill": "전기 폭풍",
+     "tripods": [
+      "붉은 폭풍"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "전기 폭풍",
+     "tripods": [
+      "지속력 강화",
+      "붉은 폭풍"
+     ],
+     "value": 359
+    },
+    {
+     "skill": "고대의 창",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "고대의 창",
+     "tripods": [
+      "고대의 심판"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "고대의 창",
+     "tripods": [
+      "대지의 창"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "고대의 창",
+     "tripods": [
+      "고대의 힘"
+     ],
+     "value": 494
+    },
+    {
+     "skill": "고대의 창",
+     "tripods": [
+      "고대의 심판",
+      "대지의 창",
+      "고대의 힘"
+     ],
+     "value": 828
+    },
+    {
+     "skill": "파우루",
+     "tripods": [],
+     "value": 11,
+     "note": "소환"
+    },
+    {
+     "skill": "파우루",
+     "tripods": [],
+     "value": 11,
+     "note": "1타"
+    },
+    {
+     "skill": "파우루",
+     "tripods": [
+      "타오르는 불꽃"
+     ],
+     "value": 21,
+     "note": "3중첩 폭발"
+    },
+    {
+     "skill": "파우루",
+     "tripods": [
+      "푸른 불꽃 파우루"
+     ],
+     "value": 21,
+     "note": "스킬 사용"
+    },
+    {
+     "skill": "파우루",
+     "tripods": [
+      "화염의 파우루"
+     ],
+     "value": 14,
+     "note": "스킬 사용"
+    },
+    {
+     "skill": "엘씨드",
+     "tripods": [],
+     "value": 4,
+     "note": "1타"
+    },
+    {
+     "skill": "엘씨드",
+     "tripods": [
+      "엘리트 소환"
+     ],
+     "value": 18,
+     "note": "1타"
+    },
+    {
+     "skill": "마리린",
+     "tripods": [],
+     "value": 11,
+     "note": "1타"
+    },
+    {
+     "skill": "마리린",
+     "tripods": [
+      "돌진 명령"
+     ],
+     "value": 46,
+     "note": "스킬 사용"
+    },
+    {
+     "skill": "마리린",
+     "tripods": [
+      "무력화 명령"
+     ],
+     "value": 146,
+     "note": "스킬 사용"
+    },
+    {
+     "skill": "슈르디",
+     "tripods": [],
+     "value": 14,
+     "note": "1타"
+    },
+    {
+     "skill": "마리포사",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "이그나",
+     "tripods": [],
+     "value": 21,
+     "note": "1타"
+    },
+    {
+     "skill": "오쉬",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "오쉬",
+     "tripods": [],
+     "value": 50,
+     "note": "외곽 판정"
+    },
+    {
+     "skill": "알리마지",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "알리마지",
+     "tripods": [],
+     "value": 206,
+     "note": "상급 소환사 2타 합계"
+    },
+    {
+     "skill": "피닉스",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "피닉스",
+     "tripods": [],
+     "value": 21,
+     "note": "상급 소환사 추가 타격 명중 횟수당"
+    },
+    {
+     "skill": "자히아&리게아스",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "자히아&리게아스",
+     "tripods": [],
+     "value": 402,
+     "note": "상급 소환사"
+    },
+    {
+     "skill": "아키르",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "켈시온",
+     "tripods": [],
+     "value": 146,
+     "note": "소환"
+    },
+    {
+     "skill": "켈시온",
+     "tripods": [],
+     "value": 21,
+     "note": "1타"
+    },
+    {
+     "skill": "켈시온",
+     "tripods": [],
+     "value": 103,
+     "note": "번개"
+    },
+    {
+     "skill": "심판자 켈시온",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "바그론의 분노",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "바그론의 광란",
+     "tripods": [],
+     "value": 405,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "소서리스": {
+   "source": "아르카나.jpg (old copy, held 소서리스)",
+   "rows": [
+    {
+     "skill": "블레이즈",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "블레이즈",
+     "tripods": [
+      "불꽃 충전"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "블레이즈",
+     "tripods": [
+      "꺼지지 않는 불꽃"
+     ],
+     "value": 92
+    },
+    {
+     "skill": "블레이즈",
+     "tripods": [
+      "불꽃 충전",
+      "꺼지지 않는 불꽃"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "에너지 방출",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "에너지 방출",
+     "tripods": [
+      "에너지 난사"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [],
+     "value": 89
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [
+      "과열"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [
+      "사나운 번개"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [
+      "지속력 강화",
+      "과열"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "라이트닝 볼텍스",
+     "tripods": [
+      "지속력 강화",
+      "과열"
+     ],
+     "value": 306,
+     "note": "마력 해방"
+    },
+    {
+     "skill": "혹한의 부름",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "혹한의 부름",
+     "tripods": [
+      "불완전한 지배"
+     ],
+     "value": 167
+    },
+    {
+     "skill": "돌풍",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "숭고한 해일",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "숭고한 해일",
+     "tripods": [
+      "추가 폭발"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "인페르노",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "인페르노",
+     "tripods": [
+      "화염 지대"
+     ],
+     "value": 196
+    },
+    {
+     "skill": "인페르노",
+     "tripods": [
+      "불꽃 충전"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "천벌",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "천벌",
+     "tripods": [
+      "방전"
+     ],
+     "value": 388
+    },
+    {
+     "skill": "천벌",
+     "tripods": [
+      "방전"
+     ],
+     "value": 523,
+     "note": "마력 해방"
+    },
+    {
+     "skill": "리버스 그래비티",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "리버스 그래비티",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "리버스 그래비티",
+     "tripods": [
+      "전격 지대"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "리버스 그래비티",
+     "tripods": [
+      "뇌진탕",
+      "전격 지대"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "서릿발",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "서릿발",
+     "tripods": [
+      "서리 파편"
+     ],
+     "value": 192
+    },
+    {
+     "skill": "서릿발",
+     "tripods": [
+      "서리 지대"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "라이트닝 볼트",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "라이트닝 볼트",
+     "tripods": [],
+     "value": 284,
+     "note": "마력 해방"
+    },
+    {
+     "skill": "엘리멘탈 리액트",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "아이스 애로우",
+     "tripods": [],
+     "value": 210
+    },
+    {
+     "skill": "익스플로전",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "익스플로전",
+     "tripods": [
+      "소용돌이 화염"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "엘레기안의 손길",
+     "tripods": [
+      "파도의 분노"
+     ],
+     "value": 21
+    },
+    {
+     "skill": "종말의 날",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "종말의 날",
+     "tripods": [
+      "화염 지대"
+     ],
+     "value": 260
+    },
+    {
+     "skill": "종말의 날",
+     "tripods": [
+      "과열된 운석"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "라바 블래스트",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "러닝 글레이셔",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "마력 방출",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "엔비스카의 권능",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "초월자의 심판",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "종말의 부름",
+     "tripods": [],
+     "value": 21,
+     "note": "1타"
+    },
+    {
+     "skill": "아포칼립스",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "블레이드": {
+   "source": "블레이드.jpg",
+   "rows": [
+    {
+     "skill": "서프라이즈 어택",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "서프라이즈 어택",
+     "tripods": [
+      "검풍 잔영"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "서프라이즈 어택",
+     "tripods": [
+      "잔인한 공격"
+     ],
+     "value": 167
+    },
+    {
+     "skill": "어퍼 슬래쉬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "어퍼 슬래쉬",
+     "tripods": [
+      "대형 회오리"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "어퍼 슬래쉬",
+     "tripods": [
+      "날카로운 공격"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "어퍼 슬래쉬",
+     "tripods": [
+      "대형 회오리",
+      "날카로운 공격"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "윈드 컷",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "윈드 컷",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "윈드 컷",
+     "tripods": [
+      "검기 폭발"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "윈드 컷",
+     "tripods": [
+      "지속력 강화",
+      "검기 폭발"
+     ],
+     "value": 196
+    },
+    {
+     "skill": "폴스타",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "폴스타",
+     "tripods": [
+      "문 스타"
+     ],
+     "value": 295
+    },
+    {
+     "skill": "스핀 커터",
+     "tripods": [],
+     "value": 68
+    },
+    {
+     "skill": "스핀 커터",
+     "tripods": [
+      "트리플 스핀"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "블레이드 댄스",
+     "tripods": [],
+     "value": 110
+    },
+    {
+     "skill": "블레이드 댄스",
+     "tripods": [
+      "마무리 강화"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "다크 악셀",
+     "tripods": [],
+     "value": 96
+    },
+    {
+     "skill": "다크 악셀",
+     "tripods": [
+      "강회전"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "소울 앱소버",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "소울 앱소버",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "소울 앱소버",
+     "tripods": [
+      "반 가르기"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "소울 앱소버",
+     "tripods": [
+      "뇌진탕",
+      "반 가르기"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "데스 센텐스",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "데스 센텐스",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "데스 센텐스",
+     "tripods": [
+      "폭발"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "데스 센텐스",
+     "tripods": [
+      "뇌진탕",
+      "폭발"
+     ],
+     "value": 306
+    },
+    {
+     "skill": "트윈 쉐도우",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "트윈 쉐도우",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "트윈 쉐도우",
+     "tripods": [
+      "전진 베기"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "트윈 쉐도우",
+     "tripods": [
+      "뇌진탕",
+      "전진 베기"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [
+      "밀어내기"
+     ],
+     "value": 167
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [
+      "암흑 주입"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [
+      "대지 폭발"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "어스 슬래쉬",
+     "tripods": [
+      "뇌진탕",
+      "암흑 주입",
+      "대지 폭발"
+     ],
+     "value": 448
+    },
+    {
+     "skill": "헤드 헌트",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "헤드 헌트",
+     "tripods": [
+      "퀵 헌트"
+     ],
+     "value": 53
+    },
+    {
+     "skill": "문라이트 소닉",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "문라이트 소닉",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "터닝 슬래쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "터닝 슬래쉬",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "터닝 슬래쉬",
+     "tripods": [
+      "트리플 턴"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "터닝 슬래쉬",
+     "tripods": [
+      "뇌진탕",
+      "트리플 턴"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "마엘스톰",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "마엘스톰",
+     "tripods": [
+      "퀵 캐스트"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "페이탈 웨이브",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "블리츠 러시",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "블리츠 러시",
+     "tripods": [
+      "다크 차지"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [
+      "오버 슬래쉬"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [
+      "라이징 슬래쉬"
+     ],
+     "value": 192
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [
+      "뇌진탕",
+      "오버 슬래쉬"
+     ],
+     "value": 434
+    },
+    {
+     "skill": "보이드 스트라이크",
+     "tripods": [
+      "뇌진탕",
+      "라이징 슬래쉬"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "브레이킹 문",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "데스 슬래쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "블레이드 버스트",
+     "tripods": [],
+     "value": 206,
+     "note": "블레이드 오브 2 이상"
+    },
+    {
+     "skill": "블레이드 버스트",
+     "tripods": [],
+     "value": 103,
+     "note": "블레이드 오브 1~2"
+    },
+    {
+     "skill": "블레이드 버스트",
+     "tripods": [],
+     "value": 75,
+     "note": "블레이드 오브 1 이하"
+    },
+    {
+     "skill": "블레이드 버스트",
+     "tripods": [],
+     "value": 206,
+     "note": "버스트 각인"
+    },
+    {
+     "skill": "플래시 블링크",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "이터널 플래시",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    },
+    {
+     "skill": "블레이드 어설트",
+     "tripods": [],
+     "value": 316
+    },
+    {
+     "skill": "카오틱 블레이드",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "데모닉": {
+   "source": "데모닉.jpg",
+   "rows": [
+    {
+     "skill": "님블컷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "슬래셔",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "슬래셔",
+     "tripods": [
+      "전진 베기"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "슬래셔",
+     "tripods": [
+      "강력한 일격"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "슬래셔",
+     "tripods": [
+      "전진 베기",
+      "강력한 일격"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "데모닉 슬래쉬",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "데모닉 슬래쉬",
+     "tripods": [
+      "연속 돌진"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "스피닝 다이브",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "스피닝 다이브",
+     "tripods": [
+      "피니쉬 다이브"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "스피닝 다이브",
+     "tripods": [
+      "스피닝 마스터"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "크루얼 커터",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "크루얼 커터",
+     "tripods": [
+      "부메랑"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "쓰러스트 임팩트",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "쓰러스트 임팩트",
+     "tripods": [
+      "깊게 찌르기"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "브루탈 크로스",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "브루탈 크로스",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "그라인드 체인",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "그라인드 체인",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "데몰리션",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "데몰리션",
+     "tripods": [
+      "파상 공격"
+     ],
+     "value": 306
+    },
+    {
+     "skill": "데몰리션",
+     "tripods": [
+      "돌진 베기"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "데몰리션",
+     "tripods": [
+      "파상 공격",
+      "돌진 베기"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "스피닝 웨폰",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "스피닝 웨폰",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "스피닝 웨폰",
+     "tripods": [
+      "즉시 처결"
+     ],
+     "value": 128
+    },
+    {
+     "skill": "샤펀 컷",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "샤펀 컷",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "제노사이드",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "제노사이드",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "제노사이드",
+     "tripods": [
+      "파멸의 주먹"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "제노사이드",
+     "tripods": [
+      "잠식 강화"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "제노사이드",
+     "tripods": [
+      "연속 공격",
+      "잠식 강화"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "라이징 클로",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "라이징 클로",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "라이징 클로",
+     "tripods": [
+      "착취의 손아귀"
+     ],
+     "value": 167
+    },
+    {
+     "skill": "라이징 클로",
+     "tripods": [
+      "죽음의 손아귀"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "라이징 클로",
+     "tripods": [
+      "뇌진탕",
+      "죽음의 손아귀"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "데몬 비전",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "데몬 비전",
+     "tripods": [
+      "집중 방출"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "데몬 그랩",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "피어스 쏜",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "피어스 쏜",
+     "tripods": [
+      "부패한 지대"
+     ],
+     "value": 185
+    },
+    {
+     "skill": "피어스 쏜",
+     "tripods": [
+      "전진하는 가시"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "피어스 쏜",
+     "tripods": [
+      "부패한 지대",
+      "전진하는 가시"
+     ],
+     "value": 196
+    },
+    {
+     "skill": "하울링",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "하울링",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "데시메이트",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "데시메이트",
+     "tripods": [
+      "냉혹한 손"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "데시메이트",
+     "tripods": [
+      "집중 공략"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "루인 러쉬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "데스 클로",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "디스트럭션",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "고어 블리딩",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "리프 블로우",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "블러드 매서커",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "와일드 슬래쉬",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "블러드 마쉬",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "블러드 피어싱",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "스톰 그라인딩",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "게이트 오브 이럽션",
+     "tripods": [],
+     "value": 405
+    },
+    {
+     "skill": "다크니스 블라스트",
+     "tripods": [],
+     "value": 405,
+     "note": "초각성기"
+    },
+    {
+     "skill": "폴른 루인",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "레이 오브 루인",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "리퍼": {
+   "source": "리퍼.jpg",
+   "rows": [
+    {
+     "skill": "데스 사이드",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "데스 사이드",
+     "tripods": [
+      "데스 콜"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "쉐도우 닷",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "스피릿 캐치",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "스피릿 캐치",
+     "tripods": [
+      "그림자 잔상"
+     ],
+     "value": 85
+    },
+    {
+     "skill": "스피닝 대거",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "스피닝 대거",
+     "tripods": [
+      "그림자 잔상"
+     ],
+     "value": 220
+    },
+    {
+     "skill": "스피닝 대거",
+     "tripods": [
+      "끝없는 춤"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "샤벨 스팅거",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "이블리스토",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "팬텀 댄서",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "팬텀 댄서",
+     "tripods": [
+      "마무리 동작"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "팬텀 댄서",
+     "tripods": [
+      "폭풍의 춤"
+     ],
+     "value": 164
+    },
+    {
+     "skill": "디스토션",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "콜 오브 나이프",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "콜 오브 나이프",
+     "tripods": [
+      "지속되는 부름"
+     ],
+     "value": 128
+    },
+    {
+     "skill": "콜 오브 나이프",
+     "tripods": [
+      "절망의 부름"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "콜 오브 나이프",
+     "tripods": [
+      "지속되는 부름",
+      "절망의 부름"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "쉐도우 스톰",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "블링크",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "블링크",
+     "tripods": [
+      "소용돌이 표창"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "블랙 미스트",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "블랙 미스트",
+     "tripods": [
+      "퍼지는 안개"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "블랙 미스트",
+     "tripods": [
+      "안개 폭발"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "블랙 미스트",
+     "tripods": [
+      "퍼지는 안개",
+      "안개 폭발"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "쉐도우 트랩",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "쉐도우 트랩",
+     "tripods": [
+      "그림자 늪"
+     ],
+     "value": 128
+    },
+    {
+     "skill": "쉐도우 트랩",
+     "tripods": [
+      "그림자 올가미"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "쉐도우 트랩",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "라스트 그래피티",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "라스트 그래피티",
+     "tripods": [
+      "무력화 강화"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "라스트 그래피티",
+     "tripods": [
+      "유언"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "라스트 그래피티",
+     "tripods": [
+      "그림자 올가미"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "라스트 그래피티",
+     "tripods": [
+      "무력화 강화",
+      "유언"
+     ],
+     "value": 359
+    },
+    {
+     "skill": "레이지 스피어",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "레이지 스피어",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "레이지 스피어",
+     "tripods": [
+      "집중 공격"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "레이지 스피어",
+     "tripods": [
+      "뇌진탕",
+      "집중 공격"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "댄싱 오브 퓨리",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "사일런트 스매셔",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "사일런트 스매셔",
+     "tripods": [
+      "그림자 잔상"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "쉐도우 나이프",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "피니쉬 스텝",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "나이트메어",
+     "tripods": [],
+     "value": 96
+    },
+    {
+     "skill": "페이탈 스텝",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "월식 : 카덴차",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "카덴차 델 루나",
+     "tripods": [],
+     "value": 206,
+     "note": "초각성기"
+    },
+    {
+     "skill": "일식 : 레퀴엠",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "레퀴엠 델 솔",
+     "tripods": [],
+     "value": 288,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "소울이터": {
+   "source": "소울.jpg",
+   "rows": [
+    {
+     "skill": "하베스트",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "하베스트",
+     "tripods": [
+      "더블 크로스"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "하베스트",
+     "tripods": [
+      "사신 출현"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "하베스트",
+     "tripods": [
+      "더블 크로스",
+      "사신 출현"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [
+      "추가 베기"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [
+      "연속 회전"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [
+      "사신 출현"
+     ],
+     "value": 107
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [
+      "추가 베기",
+      "사신 출현"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "루나틱 엣지",
+     "tripods": [
+      "연속 회전",
+      "사신 출현"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "러스트 네일",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 199
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [
+      "사신 출현"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [
+      "라스트 스피닝"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [
+      "뇌진탕",
+      "사신 출현"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "리탈 스피닝",
+     "tripods": [
+      "뇌진탕",
+      "라스트 스피닝"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "스레싱",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "스레싱",
+     "tripods": [
+      "더블 사이드"
+     ],
+     "value": 92
+    },
+    {
+     "skill": "고스트 스텝",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "고스트 스텝",
+     "tripods": [
+      "더블 활츠"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "스펙트럴 코핀",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "스펙트럴 코핀",
+     "tripods": [
+      "언더 테이커"
+     ],
+     "value": 242
+    },
+    {
+     "skill": "데스 오더",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "데스 오더",
+     "tripods": [
+      "롱 오더"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "아스타로스",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "아스타로스",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "글러트니",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "소울 드레인",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "데스 야드",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "베스티지",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "베스티지",
+     "tripods": [
+      "후폭풍"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "베스티지",
+     "tripods": [
+      "두 개의 영혼"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "베스티지",
+     "tripods": [
+      "후폭풍",
+      "두 개의 영혼"
+     ],
+     "value": 352
+    },
+    {
+     "skill": "데스 위핑",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "데스 위핑",
+     "tripods": [
+      "부서진 나침반"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "소울 시너스",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "소울 시너스",
+     "tripods": [
+      "부서진 나침반"
+     ],
+     "value": 224
+    },
+    {
+     "skill": "소울 시너스",
+     "tripods": [
+      "연속 베기"
+     ],
+     "value": 245
+    },
+    {
+     "skill": "소울 시너스",
+     "tripods": [
+      "부서진 나침반",
+      "연속 베기"
+     ],
+     "value": 270
+    },
+    {
+     "skill": "길로틴 스윙",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "길로틴 스윙",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "길로틴 스윙",
+     "tripods": [
+      "크로스 스윙"
+     ],
+     "value": 267
+    },
+    {
+     "skill": "길로틴 스윙",
+     "tripods": [
+      "뇌진탕",
+      "크로스 스윙"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "데스 피날레",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "프랜지 사이드",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "영혼 참수",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "데스 브링어",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "데스 콤비네이션",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "디 엔드",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "더 페이탈리티",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "도화가": {
+   "source": "도화가-전분기.png",
+   "rows": [
+    {
+     "skill": "먹물세례",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "흩뿌리기",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "먹오름",
+     "tripods": [],
+     "value": 104
+    },
+    {
+     "skill": "먹오름",
+     "tripods": [
+      "먹물점정"
+     ],
+     "value": 121
+    },
+    {
+     "skill": "콩콩이",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "호접몽",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "호접몽",
+     "tripods": [
+      "봄의 정원"
+     ],
+     "value": 104
+    },
+    {
+     "skill": "난치기",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "범가르기",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "범가르기",
+     "tripods": [
+      "무력화강화"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "한획긋기",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "한획긋기",
+     "tripods": [
+      "연속긋기"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "한획긋기",
+     "tripods": [
+      "도화지생성"
+     ],
+     "value": 248
+    },
+    {
+     "skill": "한획긋기",
+     "tripods": [
+      "연속긋기",
+      "도화지생성"
+     ],
+     "value": 330
+    },
+    {
+     "skill": "달그리기",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "달그리기",
+     "tripods": [
+      "먹물 세례"
+     ],
+     "value": 93
+    },
+    {
+     "skill": "미리내",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [],
+     "value": 152
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [
+      "잉어 봉인해제!"
+     ],
+     "value": 147
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [
+      "(잉)어왕출현"
+     ],
+     "value": 152
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [
+      "무력화강화"
+     ],
+     "value": 204
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [
+      "무력화강화",
+      "잉어 봉인해제!"
+     ],
+     "value": 205
+    },
+    {
+     "skill": "옹달샘",
+     "tripods": [
+      "무력화강화",
+      "(잉)어왕출현"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "해우물",
+     "tripods": [],
+     "value": 104
+    },
+    {
+     "skill": "해우물",
+     "tripods": [
+      "마무리공격"
+     ],
+     "value": 125
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [
+      "학익진"
+     ],
+     "value": 207
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [
+      "두루미폭발"
+     ],
+     "value": 205
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [
+      "무력화강화"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [
+      "무력화강화",
+      "학익진"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "두루미나래",
+     "tripods": [
+      "무력화강화",
+      "두루미폭발"
+     ],
+     "value": 285
+    },
+    {
+     "skill": "올려치기",
+     "tripods": [],
+     "value": 148
+    },
+    {
+     "skill": "올려치기",
+     "tripods": [
+      "빙글빙글"
+     ],
+     "value": 145
+    },
+    {
+     "skill": "해그리기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "소떼몰이",
+     "tripods": [],
+     "value": 207
+    },
+    {
+     "skill": "소떼몰이",
+     "tripods": [
+      "돌진하는 먹"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "미르새김",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "몽유도원",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "몽중백화원",
+     "tripods": [],
+     "value": 206,
+     "note": "초각성기"
+    },
+    {
+     "skill": "진경산수",
+     "tripods": [],
+     "value": 200,
+     "note": "추정"
+    },
+    {
+     "skill": "파죽",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "떠오르는 달",
+     "tripods": [],
+     "value": 147
+    }
+   ]
+  },
+  "환수사": {
+   "source": "환수사.jpg",
+   "rows": [
+    {
+     "skill": "얍!",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "얍!",
+     "tripods": [
+      "환영 충전"
+     ],
+     "value": 149,
+     "note": "2스택"
+    },
+    {
+     "skill": "얍!",
+     "tripods": [
+      "압축된 기운"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "얍!",
+     "tripods": [
+      "분열"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "얍!",
+     "tripods": [
+      "환영 충전",
+      "분열"
+     ],
+     "value": 178,
+     "note": "2스택"
+    },
+    {
+     "skill": "얍!",
+     "tripods": [
+      "압축된 기운",
+      "분열"
+     ],
+     "value": 135
+    },
+    {
+     "skill": "할퀴기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "할퀴기",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "데굴방아",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "꼬리 바람",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "꼬리 바람",
+     "tripods": [
+      "환영 폭발"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "마구 쪼기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "마구 쪼기",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "까마귀 대소동",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "까마귀 대소동",
+     "tripods": [
+      "정신 교감"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "까마귀 대행진",
+     "tripods": [],
+     "value": 110
+    },
+    {
+     "skill": "빙글빙글 꽝",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "빙글빙글 꽝",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "빙글빙글 꽝",
+     "tripods": [
+      "불꽃 펀치"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "빙글빙글 꽝",
+     "tripods": [
+      "뇌진탕",
+      "불꽃 펀치"
+     ],
+     "value": 519
+    },
+    {
+     "skill": "여우 꼬리물기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "여우 꼬리물기",
+     "tripods": [],
+     "value": 213,
+     "note": "2스택"
+    },
+    {
+     "skill": "여우 꼬리물기",
+     "tripods": [
+      "칼날 충전"
+     ],
+     "value": 320,
+     "note": "3스택"
+    },
+    {
+     "skill": "여우 꼬리물기",
+     "tripods": [
+      "환영 급습"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "여우 꼬리물기",
+     "tripods": [
+      "칼날 충전",
+      "환영 급습"
+     ],
+     "value": 508,
+     "note": "3스택"
+    },
+    {
+     "skill": "여우 불꽃",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "여우 불꽃",
+     "tripods": [],
+     "value": 295,
+     "note": "2스택"
+    },
+    {
+     "skill": "여우 구슬",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "여우 구슬",
+     "tripods": [],
+     "value": 149,
+     "note": "2스택"
+    },
+    {
+     "skill": "여우 폴짝",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "여우 폴짝",
+     "tripods": [],
+     "value": 292,
+     "note": "2스택"
+    },
+    {
+     "skill": "여우 폴짝",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "여우 폴짝",
+     "tripods": [
+      "낙뢰"
+     ],
+     "value": 188
+    },
+    {
+     "skill": "여우 폴짝",
+     "tripods": [
+      "뇌진탕",
+      "낙뢰"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "슈웅 곰",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "슈웅 곰",
+     "tripods": [],
+     "value": 409,
+     "note": "2스택"
+    },
+    {
+     "skill": "슈웅 곰",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "뒤집 곰",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "뒤집 곰",
+     "tripods": [],
+     "value": 292,
+     "note": "2스택"
+    },
+    {
+     "skill": "뒤집 곰",
+     "tripods": [
+      "먹이사냥"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "어흥 곰",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "어흥 곰",
+     "tripods": [],
+     "value": 299,
+     "note": "2스택"
+    },
+    {
+     "skill": "어흥 곰",
+     "tripods": [
+      "두려움"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "바위 곰",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "바위 곰",
+     "tripods": [],
+     "value": 572,
+     "note": "2스택"
+    },
+    {
+     "skill": "바위 곰",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "바위 곰",
+     "tripods": [
+      "요동치는 대지"
+     ],
+     "value": 331
+    },
+    {
+     "skill": "바위 곰",
+     "tripods": [
+      "뇌진탕",
+      "요동치는 대지"
+     ],
+     "value": 462
+    },
+    {
+     "skill": "한방 곰",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "두둥실 여우곰",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "금술 : 여우 별 소나기",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "금술 : 꿎 곰",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "지진 방아",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "꿀밤 강타",
+     "tripods": [],
+     "value": 402,
+     "note": "초각성기"
+    },
+    {
+     "skill": "우당탕탕 대난투",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "여우불의 춤",
+     "tripods": [],
+     "value": 206,
+     "note": "초각성기"
+    }
+   ]
+  },
+  "차원술사": {
+   "source": "차원술사-전분기.png",
+   "rows": [
+    {
+     "skill": "시간의 굴레",
+     "tripods": [],
+     "value": 401
+    },
+    {
+     "skill": "무간의 옥",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "차원 가르기",
+     "tripods": [],
+     "value": 286
+    },
+    {
+     "skill": "찰나",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "시간선 붕괴",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "간섭",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "업의 경계",
+     "tripods": [],
+     "value": 279
+    },
+    {
+     "skill": "업의 경계",
+     "tripods": [
+      "퀀텀 프리즘"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "일념",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "공간 베기",
+     "tripods": [],
+     "value": 74
+    },
+    {
+     "skill": "분광",
+     "tripods": [],
+     "value": 208
+    },
+    {
+     "skill": "분광",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 286
+    },
+    {
+     "skill": "분광",
+     "tripods": [
+      "전방위 가속"
+     ],
+     "value": 204
+    },
+    {
+     "skill": "분광",
+     "tripods": [
+      "전방위 가속",
+      "뇌진탕"
+     ],
+     "value": 290
+    },
+    {
+     "skill": "진공",
+     "tripods": [],
+     "value": 205
+    },
+    {
+     "skill": "진공",
+     "tripods": [
+      "기둥 뽑기"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "경계 돌파",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "경계 돌파",
+     "tripods": [
+      "관통"
+     ],
+     "value": 136
+    },
+    {
+     "skill": "경계 돌파",
+     "tripods": [
+      "방출"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "일침",
+     "tripods": [],
+     "value": 74
+    },
+    {
+     "skill": "일침",
+     "tripods": [
+      "압축"
+     ],
+     "value": 94
+    },
+    {
+     "skill": "일침",
+     "tripods": [
+      "회수"
+     ],
+     "value": 97
+    },
+    {
+     "skill": "건너 찌르기",
+     "tripods": [],
+     "value": 106
+    },
+    {
+     "skill": "건너 찌르기",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 147
+    },
+    {
+     "skill": "건너 찌르기",
+     "tripods": [
+      "연계"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "건너 찌르기",
+     "tripods": [
+      "연계",
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "차원의 틈",
+     "tripods": [],
+     "value": 282
+    },
+    {
+     "skill": "차원의 틈",
+     "tripods": [
+      "정밀 중력"
+     ],
+     "value": 283
+    },
+    {
+     "skill": "차원의 틈",
+     "tripods": [
+      "항성"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [],
+     "value": 145
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 203
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [
+      "공간 지우개"
+     ],
+     "value": 227
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [
+      "공간 지우개",
+      "뇌진탕"
+     ],
+     "value": 317
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [
+      "가속"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "너머 베기",
+     "tripods": [
+      "가속",
+      "뇌진탕"
+     ],
+     "value": 287
+    },
+    {
+     "skill": "분절",
+     "tripods": [],
+     "value": 145
+    },
+    {
+     "skill": "분절",
+     "tripods": [
+      "통합"
+     ],
+     "value": 147
+    },
+    {
+     "skill": "전방 찌르기",
+     "tripods": [],
+     "value": 74
+    },
+    {
+     "skill": "역공",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "예고",
+     "tripods": [],
+     "value": 104
+    },
+    {
+     "skill": "예고",
+     "tripods": [
+      "반복"
+     ],
+     "value": 182
+    },
+    {
+     "skill": "예고",
+     "tripods": [
+      "회전"
+     ],
+     "value": 202
+    },
+    {
+     "skill": "일점 관통",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "일점 관통",
+     "tripods": [
+      "역행"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [],
+     "value": 284
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 395
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [
+      "차원 잔상"
+     ],
+     "value": 428
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [
+      "차원 잔상",
+      "뇌진탕"
+     ],
+     "value": 594
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [
+      "잔상 교차"
+     ],
+     "value": 284
+    },
+    {
+     "skill": "공간 절단",
+     "tripods": [
+      "잔상 교차",
+      "뇌진탕"
+     ],
+     "value": 391
+    },
+    {
+     "skill": "시간 분쇄",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "시간 분쇄",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "시간 분쇄",
+     "tripods": [
+      "측적"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "시간 분쇄",
+     "tripods": [
+      "측적",
+      "뇌진탕"
+     ],
+     "value": 286
+    },
+    {
+     "skill": "공간 조작",
+     "tripods": [],
+     "value": 74
+    },
+    {
+     "skill": "공간 조작",
+     "tripods": [
+      "차원 폭풍"
+     ],
+     "value": 223
+    }
+   ]
+  },
+  "가디언나이트": {
+   "source": "가디언나이트-전분기.png",
+   "rows": [
+    {
+     "skill": "클리브",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "와일드 어퍼",
+     "tripods": [],
+     "value": 32
+    },
+    {
+     "skill": "와일드 어퍼",
+     "tripods": [
+      "섬광"
+     ],
+     "value": 74
+    },
+    {
+     "skill": "와일드 어퍼",
+     "tripods": [
+      "돌진"
+     ],
+     "value": 106,
+     "note": "2타 까지"
+    },
+    {
+     "skill": "쓰러스트",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "쓰러스트",
+     "tripods": [
+      "연속돌진"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "길로틴 스핀",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "길로틴 스핀",
+     "tripods": [
+      "강화된 일격"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "길로틴 스핀",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 287
+    },
+    {
+     "skill": "임페일쇼크",
+     "tripods": [],
+     "value": 287
+    },
+    {
+     "skill": "미티어 크래시",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "미티어 크래시",
+     "tripods": [
+      "대지 붕괴"
+     ],
+     "value": 192,
+     "note": "롤틱"
+    },
+    {
+     "skill": "미티어 크래시",
+     "tripods": [
+      "화염 지옥"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "미티어 크래시",
+     "tripods": [
+      "파멸의 낙뢰"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "퀘이크 스매시",
+     "tripods": [],
+     "value": 403
+    },
+    {
+     "skill": "퀘이크 스매시",
+     "tripods": [
+      "말살"
+     ],
+     "value": 605
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 286
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "가디언의 송곳니"
+     ],
+     "value": 268
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "맹습"
+     ],
+     "value": 165
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "어둠의 발톱"
+     ],
+     "value": 350
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "화염 폭발"
+     ],
+     "value": 309
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "뇌진탕",
+      "어둠의 발톱"
+     ],
+     "value": 487
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "뇌진탕",
+      "화염 폭발"
+     ],
+     "value": 430
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "가디언의 송곳니",
+      "어둠의 발톱"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "뇌진탕",
+      "가디언의 송곳니",
+      "어둠의 발톱"
+     ],
+     "value": 573
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "가디언의 송곳니",
+      "화염 폭발"
+     ],
+     "value": 371
+    },
+    {
+     "skill": "프렌지 스윕",
+     "tripods": [
+      "뇌진탕",
+      "가디언의 송곳니",
+      "화염 폭발"
+     ],
+     "value": 516
+    },
+    {
+     "skill": "리벤지 블로우",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "리벤지 스피어",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "리벤지 스피어",
+     "tripods": [
+      "간결한 손놀림"
+     ],
+     "value": 89
+    },
+    {
+     "skill": "스피닝 플레임",
+     "tripods": [],
+     "value": 108
+    },
+    {
+     "skill": "스피닝 플레임",
+     "tripods": [
+      "추적하는 갑주",
+      "지속력 강화"
+     ],
+     "value": 165
+    },
+    {
+     "skill": "스피닝 플레임",
+     "tripods": [
+      "화염 폭풍",
+      "약점 포착"
+     ],
+     "value": 159
+    },
+    {
+     "skill": "아바돈 플레임",
+     "tripods": [],
+     "value": 145
+    },
+    {
+     "skill": "아바돈 플레임",
+     "tripods": [
+      "사전준비",
+      "무자비한 폭격"
+     ],
+     "value": 232
+    },
+    {
+     "skill": "아바돈 플레임",
+     "tripods": [
+      "원거리사격",
+      "업화"
+     ],
+     "value": 204
+    },
+    {
+     "skill": "윙 스팅어",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "윙 스팅어",
+     "tripods": [
+      "날개 응축",
+      "불굴의 강타"
+     ],
+     "value": 158
+    },
+    {
+     "skill": "윙 래시",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "윙 래시",
+     "tripods": [
+      "강화된 일격",
+      "공간 절단"
+     ],
+     "value": 200
+    },
+    {
+     "skill": "윙 래시",
+     "tripods": [
+      "천공의 날개",
+      "파멸의 날개"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "블레이즈 스윕",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "블레이즈 스윕",
+     "tripods": [
+      "꿰뚫는 진격",
+      "몰아치는 발톱"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "블레이즈 플래시",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "렌딩 피니셔",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "렌딩 피니셔",
+     "tripods": [
+      "약점 포착",
+      "공간절단"
+     ],
+     "value": 412
+    },
+    {
+     "skill": "익스플로전 피니셔",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "익스플로전 피니셔",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 403
+    },
+    {
+     "skill": "익스플로전 피니셔",
+     "tripods": [
+      "응축된 힘",
+      "붉은 심장"
+     ],
+     "value": 348
+    },
+    {
+     "skill": "익스플로전 피니셔",
+     "tripods": [
+      "뇌진탕",
+      "응축된 힘",
+      "붉은 심장"
+     ],
+     "value": 487
+    },
+    {
+     "skill": "인페르노버스트",
+     "tripods": [],
+     "value": 294
+    },
+    {
+     "skill": "소울 디바이드",
+     "tripods": [],
+     "value": 345
+    },
+    {
+     "skill": "딥 임팩트",
+     "tripods": [],
+     "value": 483
+    }
+   ]
+  },
+  "아르카나": {
+   "source": "아르카나.jpg",
+   "rows": [
+    {
+     "skill": "운명의 부름",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "운명의 부름",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "운명의 부름",
+     "tripods": [
+      "페이크 플립"
+     ],
+     "value": 64
+    },
+    {
+     "skill": "언리미티드 셔플",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "언리미티드 셔플",
+     "tripods": [
+      "파멸의 셔플"
+     ],
+     "value": 249
+    },
+    {
+     "skill": "언리미티드 셔플",
+     "tripods": [
+      "얼티밋 셔플"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "언리미티드 셔플",
+     "tripods": [
+      "파멸의 셔플",
+      "얼티밋 셔플"
+     ],
+     "value": 316
+    },
+    {
+     "skill": "리턴",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "리턴",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "신비한 쇄도",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "신비한 쇄도",
+     "tripods": [
+      "신비한 전략"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "신비한 쇄도",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 235
+    },
+    {
+     "skill": "다크 리저렉션",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "이보크",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "이보크",
+     "tripods": [
+      "분할 마법진"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "이보크",
+     "tripods": [
+      "중첩 마법진"
+     ],
+     "value": 256
+    },
+    {
+     "skill": "쿼드라 엑셀레이트",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "쿼드라 엑셀레이트",
+     "tripods": [
+      "카드 증가"
+     ],
+     "value": 78
+    },
+    {
+     "skill": "쿼드라 엑셀레이트",
+     "tripods": [
+      "헥사곤 강화"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "스크래치 딜러",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "스크래치 딜러",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "스파이럴 엣지",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "스파이럴 엣지",
+     "tripods": [
+      "무자비한 사격"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "스파이럴 엣지",
+     "tripods": [
+      "카드 폭풍"
+     ],
+     "value": 153
+    },
+    {
+     "skill": "스파이럴 엣지",
+     "tripods": [
+      "무자비한 사격",
+      "카드 폭풍"
+     ],
+     "value": 228
+    },
+    {
+     "skill": "댄싱 오브 스파인플라워",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "댄싱 오브 스파인플라워",
+     "tripods": [
+      "페이크 플립"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "체크메이트",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "체크메이트",
+     "tripods": [
+      "썬더 메이트"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "체크메이트",
+     "tripods": [
+      "약점 포착"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "체크메이트",
+     "tripods": [
+      "데드 라인"
+     ],
+     "value": 160
+    },
+    {
+     "skill": "체크메이트",
+     "tripods": [
+      "약점 포착",
+      "데드 라인"
+     ],
+     "value": 217
+    },
+    {
+     "skill": "스트림 오브 엣지",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "스트림 오브 엣지",
+     "tripods": [
+      "엣지 밤"
+     ],
+     "value": 124
+    },
+    {
+     "skill": "백 플러쉬",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "백 플러쉬",
+     "tripods": [
+      "더블 플러쉬"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "셀레스티얼 레인",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "셀레스티얼 레인",
+     "tripods": [
+      "폭우"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "포 카드",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "포 카드",
+     "tripods": [
+      "연속 공격"
+     ],
+     "value": 409
+    },
+    {
+     "skill": "세렌디피티",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "세렌디피티",
+     "tripods": [
+      "연속된 어둠"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "시크릿 가든",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "더 썬",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "더 데빌",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "프리즈매틱 미러",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "더 타워",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "죽음의 운명",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "데스",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "회오리 수류탄",
+     "tripods": [],
+     "value": 288
+    }
+   ]
+  },
+  "기상술사": {
+   "source": "기상술사.jpg",
+   "rows": [
+    {
+     "skill": "펼치기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "내려찍기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "내려찍기",
+     "tripods": [
+      "햇살 방출"
+     ],
+     "value": 146
+    },
+    {
+     "skill": "회오리 걸음",
+     "tripods": [],
+     "value": 142
+    },
+    {
+     "skill": "회오리 걸음",
+     "tripods": [
+      "회전 유지"
+     ],
+     "value": 174
+    },
+    {
+     "skill": "몰아치기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "몰아치기",
+     "tripods": [
+      "공간베기"
+     ],
+     "value": 171
+    },
+    {
+     "skill": "몰아치기",
+     "tripods": [
+      "상승기류"
+     ],
+     "value": 156
+    },
+    {
+     "skill": "돌개바람",
+     "tripods": [],
+     "value": 71
+    },
+    {
+     "skill": "돌개바람",
+     "tripods": [
+      "추가 공격"
+     ],
+     "value": 142
+    },
+    {
+     "skill": "돌개바람",
+     "tripods": [
+      "회전력 강화"
+     ],
+     "value": 92
+    },
+    {
+     "skill": "바람송곳",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "바람송곳",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 277
+    },
+    {
+     "skill": "바람송곳",
+     "tripods": [
+      "큰 센바람"
+     ],
+     "value": 263
+    },
+    {
+     "skill": "바람송곳",
+     "tripods": [
+      "뇌진탕",
+      "큰 센바람"
+     ],
+     "value": 363
+    },
+    {
+     "skill": "마주바람",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "칼바람",
+     "tripods": [],
+     "value": 146
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 281
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [
+      "바람 기둥"
+     ],
+     "value": 270
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [
+      "지속력 강화"
+     ],
+     "value": 292
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [
+      "뇌진탕",
+      "바람 기둥"
+     ],
+     "value": 373
+    },
+    {
+     "skill": "소용돌이",
+     "tripods": [
+      "뇌진탕",
+      "지속력 강화"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "소나기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "소나기",
+     "tripods": [
+      "낙뢰주의보"
+     ],
+     "value": 149
+    },
+    {
+     "skill": "소나기",
+     "tripods": [
+      "강수량 증가"
+     ],
+     "value": 213
+    },
+    {
+     "skill": "소나기",
+     "tripods": [
+      "낙뢰주의보",
+      "강수량 증가"
+     ],
+     "value": 299
+    },
+    {
+     "skill": "센바람",
+     "tripods": [],
+     "value": 103
+    },
+    {
+     "skill": "짙은 안개",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "짙은 안개",
+     "tripods": [
+      "탁월한 기동성"
+     ],
+     "value": 100
+    },
+    {
+     "skill": "짙은 안개",
+     "tripods": [
+      "습도 강화"
+     ],
+     "value": 103
+    },
+    {
+     "skill": "봄바람",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "날아가기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "싹쓸바람",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "싹쓸바람",
+     "tripods": [
+      "소멸"
+     ],
+     "value": 402
+    },
+    {
+     "skill": "뙤약볕",
+     "tripods": [],
+     "value": 277
+    },
+    {
+     "skill": "뙤약볕",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 377
+    },
+    {
+     "skill": "우레바람",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "여름 햇살",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "공간가르기",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "눈부신 나날들",
+     "tripods": [],
+     "value": 206
+    },
+    {
+     "skill": "풍랑주의보",
+     "tripods": [],
+     "value": 398
+    },
+    {
+     "skill": "아카샤의 너울",
+     "tripods": [],
+     "value": 402
+    },
+    {
+     "skill": "나르가의 칼날",
+     "tripods": [],
+     "value": 203
+    },
+    {
+     "skill": "칸의 영역",
+     "tripods": [],
+     "value": 288
+    },
+    {
+     "skill": "회오리 수류탄",
+     "tripods": [],
+     "value": 288
+    }
+   ]
+  },
+  "발키리": {
+   "source": "발키리.png (tripod numbers turned into names from a saved armory)",
+   "rows": [
+    {
+     "skill": "회오리 수류탄",
+     "tripods": [],
+     "value": 293
+    },
+    {
+     "skill": "간파 베기",
+     "tripods": [
+      "계시의 메아리"
+     ],
+     "value": 139
+    },
+    {
+     "skill": "간파 베기",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "계시의 검",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "단죄의 성흔",
+     "tripods": [
+      "계시의 성흔"
+     ],
+     "value": 272
+    },
+    {
+     "skill": "단죄의 성흔",
+     "tripods": [
+      "폭풍검"
+     ],
+     "value": 208
+    },
+    {
+     "skill": "단죄의 쇄도",
+     "tripods": [
+      "회검"
+     ],
+     "value": 148
+    },
+    {
+     "skill": "단죄의 쇄도",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 207
+    },
+    {
+     "skill": "단죄의 속삭임",
+     "tripods": [
+      "강화 베기",
+      "정밀한 검격",
+      "계시의 메아리"
+     ],
+     "value": 527
+    },
+    {
+     "skill": "단죄의 속삭임",
+     "tripods": [
+      "순례자",
+      "약점 포착",
+      "폭풍의 보호"
+     ],
+     "value": 404
+    },
+    {
+     "skill": "전진 찌르기",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "유성 찌르기",
+     "tripods": [],
+     "value": 75
+    },
+    {
+     "skill": "안식의 비",
+     "tripods": [
+      "꿰뚫는 빛",
+      "대천사의 검"
+     ],
+     "value": 209
+    },
+    {
+     "skill": "안식의 비",
+     "tripods": [
+      "운명의 빛",
+      "재림의 빛"
+     ],
+     "value": 206
+    },
+    {
+     "skill": "안식의 재",
+     "tripods": [
+      "즉결",
+      "악의 처단"
+     ],
+     "value": 293
+    },
+    {
+     "skill": "안식의 재",
+     "tripods": [
+      "즉결",
+      "처형"
+     ],
+     "value": 293
+    },
+    {
+     "skill": "안식의 재",
+     "tripods": [
+      "신성 집중",
+      "악의 처단"
+     ],
+     "value": 289
+    },
+    {
+     "skill": "안식의 재",
+     "tripods": [
+      "신성 집중",
+      "처형"
+     ],
+     "value": 288
+    },
+    {
+     "skill": "계시의 집행",
+     "tripods": [
+      "폭발하는 빛"
+     ],
+     "value": 271
+    },
+    {
+     "skill": "계시의 집행",
+     "tripods": [
+      "상승하는 빛"
+     ],
+     "value": 208
+    },
+    {
+     "skill": "개벽",
+     "tripods": [],
+     "value": 293
+    },
+    {
+     "skill": "브뢴디아의 계시",
+     "tripods": [],
+     "value": 292
+    }
+   ]
+  },
+  "홀리나이트": {
+   "source": "홀나-1..3.png",
+   "rows": [
+    {
+     "skill": "회전 베기",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "회전 베기",
+     "tripods": [
+      "연속공격"
+     ],
+     "value": 96
+    },
+    {
+     "skill": "회전 베기",
+     "tripods": [
+      "검의 흔적"
+     ],
+     "value": 92
+    },
+    {
+     "skill": "섬광 찌르기",
+     "tripods": [],
+     "value": 73
+    },
+    {
+     "skill": "섬광 찌르기",
+     "tripods": [
+      "연속공격"
+     ],
+     "value": 101
+    },
+    {
+     "skill": "섬광 찌르기",
+     "tripods": [
+      "섬광강화"
+     ],
+     "value": 76
+    },
+    {
+     "skill": "섬광 찌르기",
+     "tripods": [
+      "연속공격",
+      "섬광강화"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "돌진",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "돌진",
+     "tripods": [
+      "약육강식"
+     ],
+     "value": 137
+    },
+    {
+     "skill": "섬광 베기",
+     "tripods": [],
+     "value": 106
+    },
+    {
+     "skill": "섬광 베기",
+     "tripods": [
+      "변화된검술"
+     ],
+     "value": 148
+    },
+    {
+     "skill": "처단",
+     "tripods": [],
+     "value": 149
+    },
+    {
+     "skill": "처단",
+     "tripods": [
+      "뇌진탕"
+     ],
+     "value": 207
+    },
+    {
+     "skill": "처단",
+     "tripods": [
+      "이중강타"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "처단",
+     "tripods": [
+      "도약공격"
+     ],
+     "value": 178
+    },
+    {
+     "skill": "처단",
+     "tripods": [
+      "뇌진탕",
+      "이중강타"
+     ],
+     "value": 294
+    },
+    {
+     "skill": "처단",
+     "tripods": [
+      "뇌진탕",
+      "도약공격"
+     ],
+     "value": 207
+    },
+    {
+     "skill": "질주 베기",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "질주 베기",
+     "tripods": [
+      "무자비한질주"
+     ],
+     "value": 97
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [],
+     "value": 209
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [
+      "성흔"
+     ],
+     "value": 230
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [
+      "넓게베기"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [
+      "성흔",
+      "넓게베기"
+     ],
+     "value": 231
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [
+      "집행자의일격"
+     ],
+     "value": 286
+    },
+    {
+     "skill": "집행자의 검",
+     "tripods": [
+      "성흔",
+      "집행자의일격"
+     ],
+     "value": 307
+    },
+    {
+     "skill": "정의 집행",
+     "tripods": [],
+     "value": 104
+    },
+    {
+     "skill": "정의 집행",
+     "tripods": [
+      "분노표출"
+     ],
+     "value": 54
+    },
+    {
+     "skill": "정의 집행",
+     "tripods": [
+      "빛의폭발"
+     ],
+     "value": 115
+    },
+    {
+     "skill": "신성검",
+     "tripods": [],
+     "value": 293
+    },
+    {
+     "skill": "신성검",
+     "tripods": [
+      "성흔"
+     ],
+     "value": 323
+    },
+    {
+     "skill": "신성검",
+     "tripods": [
+      "빛의해방"
+     ],
+     "value": 504
+    },
+    {
+     "skill": "신성검",
+     "tripods": [
+      "성흔",
+      "빛의해방"
+     ],
+     "value": 534
+    },
+    {
+     "skill": "빛의 충격",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "빛의 충격",
+     "tripods": [
+      "빛나는구체"
+     ],
+     "value": 115
+    },
+    {
+     "skill": "심판의 빛",
+     "tripods": [],
+     "value": 147
+    },
+    {
+     "skill": "심판의 빛",
+     "tripods": [
+      "지속력강화"
+     ],
+     "value": 143
+    },
+    {
+     "skill": "심판의 빛",
+     "tripods": [
+      "정의의빛"
+     ],
+     "value": 150
+    },
+    {
+     "skill": "심판의 빛",
+     "tripods": [
+      "지속력강화",
+      "빛의기도"
+     ],
+     "value": 195
+    },
+    {
+     "skill": "심판의 빛",
+     "tripods": [
+      "정의의빛",
+      "빛의기도"
+     ],
+     "value": 209
+    },
+    {
+     "skill": "정의의 검",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "정의의 검",
+     "tripods": [
+      "폭발의검"
+     ],
+     "value": 86
+    },
+    {
+     "skill": "정의의 검",
+     "tripods": [
+      "눈부신빛의검"
+     ],
+     "value": 78
+    },
+    {
+     "skill": "정의의 검",
+     "tripods": [
+      "폭발의검",
+      "눈부신빛의검"
+     ],
+     "value": 88
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [],
+     "value": 105
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [
+      "숙달된지혜"
+     ],
+     "value": 116
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [
+      "율법강화"
+     ],
+     "value": 138
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [
+      "빛의수호자"
+     ],
+     "value": 159
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [
+      "숙달된지혜",
+      "빛의수호자"
+     ],
+     "value": 170
+    },
+    {
+     "skill": "신의 율법",
+     "tripods": [
+      "율법강화",
+      "빛의수호자"
+     ],
+     "value": 192
+    },
+    {
+     "skill": "신의 분노",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "신의 분노",
+     "tripods": [
+      "빛의수호자"
+     ],
+     "value": 114
+    },
+    {
+     "skill": "신성 지역",
+     "tripods": [],
+     "value": 78
+    },
+    {
+     "skill": "신성 지역",
+     "tripods": [
+      "신성한표식"
+     ],
+     "value": 94
+    },
+    {
+     "skill": "신성 지역",
+     "tripods": [
+      "빛의결집"
+     ],
+     "value": 112
+    },
+    {
+     "skill": "신성 지역",
+     "tripods": [
+      "신성한표식",
+      "빛의결집"
+     ],
+     "value": 144
+    },
+    {
+     "skill": "신성 폭발",
+     "tripods": [],
+     "value": 150
+    },
+    {
+     "skill": "신성 폭발",
+     "tripods": [
+      "준비된폭발"
+     ],
+     "value": 195
+    },
+    {
+     "skill": "신성 폭발",
+     "tripods": [
+      "폭발의여파"
+     ],
+     "value": 210
+    },
+    {
+     "skill": "천상의 축복",
+     "tripods": [],
+     "value": 76
+    },
+    {
+     "skill": "신성파도",
+     "tripods": [],
+     "value": 107
+    },
+    {
+     "skill": "신성한 정의",
+     "tripods": [],
+     "value": 210
+    },
+    {
+     "skill": "판결 집행",
+     "tripods": [],
+     "value": 293
+    },
+    {
+     "skill": "알리사노스의 심판",
+     "tripods": [],
+     "value": 150
+    },
+    {
+     "skill": "알리사노스의 빛",
+     "tripods": [],
+     "value": 293
+    }
+   ]
+  }
+ }
+}

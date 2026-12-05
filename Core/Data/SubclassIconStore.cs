@@ -30,7 +30,6 @@ public sealed class SubclassIconStore(string dir)
     {
         Directory.CreateDirectory(dir);
         var path = PathOf(cls, sub);
-        File.WriteAllBytes(path + ".tmp", icon.ToBytes());
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllBytes(path, icon.ToBytes());
     }
 }

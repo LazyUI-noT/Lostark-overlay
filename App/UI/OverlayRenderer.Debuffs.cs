@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Domain;
 using GaugeOverlay.Core.Vision;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -28,10 +29,7 @@ public sealed partial class OverlayRenderer
 
     static ImageSource DebuffImage(DebuffKind kind)
     {
-        var icon = DebuffReader.Icon(kind);
-        var bmp = BitmapSource.Create(icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra, icon.Stride);
-        bmp.Freeze();
-        return bmp;
+        return DebuffReader.Icon(kind).ToBitmap();
     }
 
     /// <summary>The debuff window: your raid debuffs alone (PLAN §4 디버프).</summary>

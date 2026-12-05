@@ -77,8 +77,17 @@ public sealed class NewShots
 
     /// <summary>바꾸기: the shot's file becomes image <paramref name="slot"/> in <paramref name="slotsDir"/> (through a temp
     /// file), its area goes to <see cref="Settings.SlotAreas"/>, and the shot leaves the list. False when its file is gone
-    /// (the shot is dropped) or the file can't be written (the shot stays).</summary>
-    public bool PutInSlot(NewShot shot, int slot, string slotsDir, Settings settings)
+    /// (the shot is dropped) or the file can't be written (the shot stays). Kept until the App uses <see cref="PutInProfile"/>.</summary>
+    public bool PutInSlot(NewShot shot, int slot, string slotsDir, Settings settings) =>
+        Put(shot, ScreenShots.PathOf(slotsDir, slot), area => settings.SlotAreas[slot] = area);
+
+    /// <summary>The shot's file becomes profile <paramref name="profile"/>'s own picture (<c>profile-N.png</c> in
+    /// <paramref name="dir"/>, through a temp file), its area goes to <see cref="Settings.PictureAreas"/>, and the shot leaves the
+    /// list. False when its file is gone (the shot is dropped) or the file can't be written (the shot stays).</summary>
+    public bool PutInProfile(NewShot shot, int profile, string dir, Settings settings) =>
+        Put(shot, ProfilePictures.PathOf(dir, profile), area => settings.PictureAreas[profile] = area);
+
+    bool Put(NewShot shot, string target, Action<PixelRect?> setArea)
     {
         bool put = false;
         lock (_gate)
@@ -93,11 +102,11 @@ public sealed class NewShots
             {
                 try
                 {
-                    Directory.CreateDirectory(slotsDir);
-                    Write(ScreenShots.PathOf(slotsDir, slot), File.ReadAllBytes(from));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    Write(target, File.ReadAllBytes(from));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
-                settings.SlotAreas[slot] = shot.Area;
+                setArea(shot.Area);
                 TryDelete(from);
                 _list = [.. _list.Where(e => e.File != shot.File)];
                 Save();

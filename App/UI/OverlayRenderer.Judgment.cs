@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GaugeOverlay.Core.Domain;
 using GaugeOverlay.Core.Vision;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -18,11 +19,8 @@ public sealed partial class OverlayRenderer
     const double JudgmentIconText = 0.55;                               // the seconds, share of the icon's height
     static readonly Color JudgmentFlash = Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF);
     static readonly Color ConvictionColor = Color.FromRgb(0xFF, 0xD5, 0x4A);   // 단죄's 3 s (user, 2026-11-10: yellow)
-    static readonly BitmapSource JudgmentIcon = JudgmentImage(JudgmentReader.Icon), ConvictionIcon = JudgmentImage(JudgmentReader.ConvictionIcon);
+    static readonly BitmapSource JudgmentIcon = JudgmentReader.Icon.ToBitmap(), ConvictionIcon = JudgmentReader.ConvictionIcon.ToBitmap();
     static readonly ImageSource JudgmentGrey = Frozen(new FormatConvertedBitmap(JudgmentIcon, PixelFormats.Gray8, null, 0));   // the cooldown
-
-    static BitmapSource JudgmentImage(Image icon) =>
-        Frozen(BitmapSource.Create(icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra, icon.Stride));
 
     /// <summary>The 단심 window: 심판's cycle alone.</summary>
     public bool JudgmentOnly { get; set; }

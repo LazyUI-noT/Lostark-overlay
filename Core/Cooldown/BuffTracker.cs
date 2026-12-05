@@ -80,7 +80,9 @@ public static class BuffTracker
             return seen with
             {
                 EndsAt = end < lo ? lo : end > hi ? hi : end,
-                Total = holdLong ? seen.Total : Fit(seen.Kind, seconds, refreshed ? null : seen.Total), Estimated = false, Pending = null,
+                Total = holdLong ? seen.Total : Fit(seen.Kind, seconds, refreshed ? null : seen.Total),
+                Estimated = false,
+                Pending = null,
                 Resets = holdLong ? seen.Resets + 1 : refreshed ? 0 : seen.Resets,
             };
 

@@ -11,15 +11,15 @@ public static class ReadingGrid
     /// <param name="own">The class's own 아덴1/아덴2 spots (classes.json "adenRects", 발키리 and 브레이커), as the reader uses.</param>
     public static IReadOnlyList<GridLine> Of(string id, Viewport vp, Fit fit, int buffSize, int buffCount, int bossSize, PixelRect? panel,
         IReadOnlyDictionary<SlotId, PixelRect>? own = null) => id switch
-    {
-        "skill" => [.. SlotInfo.All.SelectMany(s => Frame(Geometry.Slot(s, vp, fit, own)))],
-        "buff" => Row(Geometry.BuffBoxes(vp, fit, buffSize, buffCount)),
-        DetectPlace.DebuffRow => Row(Geometry.DebuffBoxes(vp, fit, buffSize)),
-        "amsu" => BossSlots(vp, fit, bossSize),
-        "boss" => BossBar(vp, fit),
-        "g-jeonbun" when panel is { } p => Jeonbun(p),
-        _ => [],
-    };
+        {
+            "skill" => [.. SlotInfo.All.SelectMany(s => Frame(Geometry.Slot(s, vp, fit, own)))],
+            "buff" => Row(Geometry.BuffBoxes(vp, fit, buffSize, buffCount)),
+            DetectPlace.DebuffRow => Row(Geometry.DebuffBoxes(vp, fit, buffSize)),
+            "amsu" => BossSlots(vp, fit, bossSize),
+            "boss" => BossBar(vp, fit),
+            "g-jeonbun" when panel is { } p => Jeonbun(p),
+            _ => [],
+        };
 
     static IEnumerable<GridLine> Frame(PixelRect r) =>
         [new(r.X, r.Y, r.Right, r.Y), new(r.X, r.Bottom, r.Right, r.Bottom), new(r.X, r.Y, r.X, r.Bottom), new(r.Right, r.Y, r.Right, r.Bottom)];

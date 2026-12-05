@@ -92,9 +92,9 @@ sealed class PreviewPlayer
 
     /// <summary>Sample boxes for the active class, or for <paramref name="target"/> (the 직업각인 picked in 설정): its class (for the
     /// gauge's splits and glow) and 아덴 slots.</summary>
-    public static Player SampleFor(CharacterService c, PreviewTarget? target = null)
+    public static Player SampleFor(CharacterService c, PreviewTarget? target = null, bool? gameOrder = null)
     {
-        var (self, _) = DemoSnapshots.Sample(Clock.Now(), target?.AdenSlots ?? c.AdenSlots);
+        var (self, _) = DemoSnapshots.Sample(Clock.Now(), target?.AdenSlots ?? c.AdenSlots, gameOrder);
         return new Player(self.Name, self.Snapshot with { ClassId = target?.ClassId ?? c.ClassId });
     }
 

@@ -8,7 +8,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>What the 표시 map's 게임 설정 boxes hold when opened (pyosi-map.plan.md): 해상도 · 비율 (값 출처, 직접 입력, 스킬창
-/// 맞추기), the sizes (HUD, 버프, 타겟 UI 버프 (보스), 데미지 폰트) with 감지 개수, and the 값 직접 조정 switch. The same
+/// 맞추기), the sizes (HUD, 버프, 타겟 UI 버프 (보스)) with 감지 개수, and the 값 직접 조정 switch. The same
 /// settings and setters as 화면·인식 and 버프/디버프; the boxes are narrow, so the fields stack.</summary>
 public partial class SettingsWindow
 {
@@ -28,20 +28,16 @@ public partial class SettingsWindow
             case "g-res": ResolutionBody(p); break;
             case "g-hud": HudBody(p); break;
             case "g-buff":
-                p.Children.Add(Field("버프 크기 (%)", BuffSizeCombo()));
+                p.Children.Add(Field("버프 크기 (%)", Marked(GameSize.Buff, BuffSizeCombo(), "map")));
                 p.Children.Add(Field("버프 표시", BuffShownCombo()));
                 p.Children.Add(Field("읽을 칸 수", CompactSlider(Core.Vision.Geometry.MinBuffBoxCount, Core.Vision.Geometry.MaxIconsAny, _s.Buffs.Count, v => $"{v:0}칸", v => _s.Buffs.Count = v)));
                 p.Children.Add(Small("버프 줄 오른쪽 끝에서부터 읽을 칸 수입니다. 칸이 많을수록 컴퓨터를 조금 더 씁니다. 버프가 많이 떠서 놓칠 때만 늘리세요."));
                 break;
             case "g-debuff":
-                p.Children.Add(Field("타겟 UI 버프 크기 (%)", BossSizeCombo()));
+                p.Children.Add(Field("타겟 UI 버프 크기 (%)", Marked(GameSize.Boss, BossSizeCombo(), "map")));
                 p.Children.Add(Field("타겟 UI 버프 표시", BossShownCombo()));
                 p.Children.Add(Field("읽을 칸 수", CompactSlider(1, Core.Vision.Geometry.MaxIconsAny, _s.Debuffs.BossCount, BossCountText, v => _s.Debuffs.BossCount = v)));
                 p.Children.Add(Small(BossCountNote));
-                break;
-            case "g-font":
-                p.Children.Add(Field("데미지 폰트 크기 (%)", FontSizeCombo()));
-                p.Children.Add(Small("게임 설정의 데미지 폰트 크기와 같게 맞추세요. 단심이 캐릭터 위의 '심판' 글자를 읽을 때 씁니다."));
                 break;
             default: return null;
         }
@@ -100,20 +96,22 @@ public partial class SettingsWindow
         p.Children.Add(Field("값 출처", FitModeToggles("mapFitMode", () => Dispatcher.BeginInvoke(FillShow))));
         p.Children.Add(Small(FitModeNote(mode)));
         if (mode == FitMode.직접입력 && _s.ManualHud is not null) ScreenRows(p, () => Dispatcher.BeginInvoke(FillShow), compact: true);
-        var refit = new Button { Content = "스킬창 맞추기", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Hair), Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight) };
-        refit.Click += (_, _) => RefitRequested?.Invoke();
+        var refit = new Button { Content = FitList.FitButton(_s), HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Hair), Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight) };
+        refit.Click += (_, _) => { if (mode == FitMode.수동조정) AutoFitAsked(); else RefitRequested?.Invoke(); };
         p.Children.Add(refit);
-        p.Children.Add(Small("누를 때만 맞춥니다. 스킬을 쓸 수 있는 곳에서 쿨타임이 끝난 채로 서서 누르세요."));
+        p.Children.Add(Small(_s.AutoFit && mode == FitMode.자동 ? "처음 보는 화면 크기는 마을이나 필드에서 알아서 맞춥니다. 다시 맞출 때는 쿨타임이 끝난 채로 서서 누르세요."
+            : "누를 때만 맞춥니다. 스킬을 쓸 수 있는 곳에서 쿨타임이 끝난 채로 서서 누르세요."));
     }
 
     void HudBody(StackPanel p)
     {
-        if (_s.FitMode == FitMode.직접입력 && _s.ManualHud is not null) p.Children.Add(Field("HUD 크기 (%)", HudControl()));
+        if (_s.FitMode == FitMode.직접입력 && _s.ManualHud is not null) p.Children.Add(Field("HUD 크기 (%)", Marked(GameSize.Hud, HudControl(), "map")));
+        else p.Children.Add(Field("HUD 크기 (%)", Marked(GameSize.Hud, Value(FitHud?.Invoke() is { } hud ? $"{Settings.NearestHud(hud)}" : "맞춘 뒤 표시"), "map")));
         p.Children.Add(Small(_s.FitMode switch
         {
-            FitMode.직접입력 => "스킬창 맞추기가 찾지 않고 이 값을 씁니다.",
+            FitMode.직접입력 => "자동 맞추기가 찾지 않고 이 값을 씁니다.",
             FitMode.수동조정 => "수동 위치 조정에서 옮기고 적용한 값입니다.",
-            _ => "스킬창 맞추기가 찾은 값입니다. 직접 정하려면 해상도 · 비율에서 직접 입력을 고르세요.",
+            _ => "자동 맞추기가 찾은 값입니다. 직접 정하려면 해상도 · 비율에서 직접 입력을 고르세요.",
         }));
     }
 
@@ -142,7 +140,7 @@ public partial class SettingsWindow
     FrameworkElement SizeControl(GameSize kind, Func<int> get, Action<int> set, Action again)
     {
         void Done() { Changed(); Dispatcher.BeginInvoke(() => { again(); if (_secShow.IsVisible) FillShow(); }); }
-        if (FineOn && GameSizes.Range(kind) is not null)
+        if (FineOn)
         {
             var value = new TextBlock { Text = $"{get()}%", MinWidth = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Button Step(string text, int direction)

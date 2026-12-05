@@ -31,7 +31,7 @@ public static partial class WindowStyles
     /// <summary>Puts the window at <paramref name="r"/> in screen pixels, topmost, without taking focus: a layer exactly over the
     /// game area whatever the monitor's DPI.</summary>
     public static void PlaceInPixels(IntPtr hwnd, GaugeOverlay.Core.Domain.PixelRect r) =>
-        SetWindowPos(hwnd, HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE);
+        SetWindowPos(hwnd, HWND_TOPMOST, r.X + Displays.OffscreenShift, r.Y, r.Width, r.Height, SWP_NOACTIVATE);   // the dev switch: off screen with the rest
 
     private static readonly IntPtr HWND_TOPMOST = -1;
     private const uint SWP_NOACTIVATE = 0x0010;
@@ -40,8 +40,10 @@ public static partial class WindowStyles
 
     [LibraryImport("user32.dll")] private static partial nint GetWindowLongPtrW(IntPtr hwnd, int index);
     [LibraryImport("user32.dll")] private static partial nint SetWindowLongPtrW(IntPtr hwnd, int index, nint value);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }

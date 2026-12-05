@@ -68,6 +68,7 @@ sealed class MeterScene
     public void DrawRectangle(Brush? brush, Pen? pen, Rect r) => Dc.DrawRectangle(brush, pen, r);
     public void DrawRoundedRectangle(Brush? brush, Pen? pen, Rect r, double rx, double ry) => Dc.DrawRoundedRectangle(brush, pen, r, rx, ry);
     public void DrawText(FormattedText text, Point at) => Dc.DrawText(text, at);
+    public void DrawImage(ImageSource image, Rect r) => Dc.DrawImage(image, r);
     public void DrawLine(Pen pen, Point a, Point b) => Dc.DrawLine(pen, a, b);
     public void DrawGeometry(Brush? brush, Pen? pen, Geometry g) => Dc.DrawGeometry(brush, pen, g);
     public void PushOpacity(double opacity) { Dc.PushOpacity(opacity); _depth++; }

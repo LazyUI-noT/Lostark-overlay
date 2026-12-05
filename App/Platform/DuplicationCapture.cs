@@ -73,33 +73,33 @@ public sealed class DuplicationCapture : ICaptureSource
         _lastOpen = Stopwatch.GetTimestamp();
         using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
         for (uint a = 0; factory.EnumAdapters1(a, out var adapter).Success; a++)
-        using (adapter)
-        {
-            for (uint o = 0; adapter.EnumOutputs(o, out var output).Success; o++)
-            using (output)
+            using (adapter)
             {
-                var desc = output.Description;
-                if (desc.Monitor != _monitor) continue;
-                try
-                {
-                    D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.BgraSupport,
-                        [FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0], out ID3D11Device device, out ID3D11DeviceContext context).CheckError();
-                    _device = device;
-                    _copier = new RegionCopier(device, context);
-                    using var output1 = output.QueryInterface<IDXGIOutput1>();
-                    _dup = output1.DuplicateOutput(_device);
-                }
-                catch (SharpGen.Runtime.SharpGenException)
-                {
-                    // E_ACCESSDENIED on the secure desktop (UAC, lock screen); retried on the next call.
-                    Close();
-                    return false;
-                }
-                var c = desc.DesktopCoordinates;
-                _bounds = new(c.Left, c.Top, c.Right - c.Left, c.Bottom - c.Top);
-                return true;
+                for (uint o = 0; adapter.EnumOutputs(o, out var output).Success; o++)
+                    using (output)
+                    {
+                        var desc = output.Description;
+                        if (desc.Monitor != _monitor) continue;
+                        try
+                        {
+                            D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.BgraSupport,
+                                [FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0], out ID3D11Device device, out ID3D11DeviceContext context).CheckError();
+                            _device = device;
+                            _copier = new RegionCopier(device, context);
+                            using var output1 = output.QueryInterface<IDXGIOutput1>();
+                            _dup = output1.DuplicateOutput(_device);
+                        }
+                        catch (SharpGen.Runtime.SharpGenException)
+                        {
+                            // E_ACCESSDENIED on the secure desktop (UAC, lock screen); retried on the next call.
+                            Close();
+                            return false;
+                        }
+                        var c = desc.DesktopCoordinates;
+                        _bounds = new(c.Left, c.Top, c.Right - c.Left, c.Bottom - c.Top);
+                        return true;
+                    }
             }
-        }
         return false;
     }
 

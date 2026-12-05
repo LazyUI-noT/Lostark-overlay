@@ -1,3 +1,4 @@
+using GaugeOverlay.Core.Data;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -12,7 +13,7 @@ namespace GaugeOverlay.App.Services;
 static class DeviceKeyFile
 {
     public static string DefaultPath { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GaugeOverlay", "device.key");
+        Path.Combine(AppPaths.Local, "device.key");
 
     public static DeviceIdentity Load(string path)
     {
@@ -36,9 +37,7 @@ static class DeviceKeyFile
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var tmp = path + ".tmp";
-            File.WriteAllBytes(tmp, bytes);
-            File.Move(tmp, path, overwrite: true);
+            Core.Data.AtomicFile.WriteAllBytes(path, bytes);
         }
         // Still usable for this run; the next start makes another, and hosts ask again.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[party] device.key not saved: {e.Message}"); }

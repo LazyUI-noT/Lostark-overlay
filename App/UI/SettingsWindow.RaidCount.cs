@@ -16,10 +16,14 @@ public partial class SettingsWindow
         var r = _s.Raids;
         void Again() => Dispatcher.BeginInvoke(() => { FillRaidCount(); FillRaid(); });   // 레이드 greys its gates by the switch
         var p = Refill(_secRaidCount, "줄 수 창");
-        p.Children.Add(DefaultedCheck(Check("줄 수 읽기 (모든 레이드)", r.CountEnabled, v => r.CountEnabled = v, () => { Changed(); Again(); },
-            "끄면 모든 레이드에서 줄 수(예: X 494)를 읽지 않고 줄 수 창을 숨깁니다. 관문마다 켜 둔 줄 수 창 설정은 남아서, 다시 켜면 돌아옵니다. " +
-            "디버프 창은 따르지 않습니다. 트레이 메뉴의 레이드에도 있습니다."), s => s.Raids.CountEnabled, (s, v) => s.Raids.CountEnabled = v));
-        if (!r.CountEnabled) p.Children.Add(Note("줄 수 읽기가 꺼져 있습니다. 관문마다 켠 줄 수 창 설정은 남아서, 다시 켜면 돌아옵니다."));
+        // The section's main switch, in its header; the rows grey while it is off (copy-merge.plan.md B).
+        // 줄 수 읽기 is one for all, 줄 수 창 표시 one per profile (scope-list.plan.md 2d).
+        _secRaidCount.SetHeaderSwitch(Check("줄 수 읽기 (모든 레이드)", r.CountRead, v => r.CountRead = v, () => { Changed(); Again(); },
+            "끄면 모든 레이드에서 줄 수(예: X 494)를 읽지 않고 줄 수 창도 숨깁니다. 관문마다 켜 둔 줄 수 창 설정은 남아서, 다시 켜면 돌아옵니다. " +
+            "디버프 창은 따르지 않습니다. 트레이 메뉴의 레이드에도 있습니다."), () => r.CountRead);
+        p.Children.Add(Defaulted(HelpRow("줄 수 창 표시", "표시 안 함: 창만 숨기고 줄 수는 계속 읽습니다.",
+            EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], r.CountEnabled ? ThreeWay.켜기 : ThreeWay.표시안함, v => { r.CountEnabled = v == ThreeWay.켜기; Again(); })),
+            s => s.Raids.CountEnabled, (s, v) => s.Raids.CountEnabled = v));
 
         p.Children.Add(SubHeading("빛남", "레이드에서 관문마다 정한 줄 수가 되면 창이 빛납니다."));
         p.Children.Add(DefaultedCheck(Check("빛나기", r.Glow, v => r.Glow = v, () => { Changed(); Again(); }), s => s.Raids.Glow, (s, v) => s.Raids.Glow = v));

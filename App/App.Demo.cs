@@ -50,6 +50,14 @@ public partial class App
     {
         Trace.Listeners.Add(new TextWriterTraceListener(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo.log")));
         Trace.AutoFlush = true;
+        if (CommandLine.Unknown(args) is { Count: > 0 } unknown)   // a typo is an error, not a silent default (user, 2026-11-29)
+        {
+            Trace.WriteLine($"[demo] unknown flag(s): {string.Join(" ", unknown)}");
+            Console.Error.WriteLine($"GaugeOverlay --demo: unknown flag(s): {string.Join(" ", unknown)}");
+            Shutdown(2);
+            return;
+        }
+        if (SkillInfoShot(args)) return;
 
         // --from=<settings.json> [--profile=N]: a copy of a real settings file (never saved here), with overlay profile N, for screenshots.
         var settingsFile = args.FirstOrDefault(a => a.StartsWith("--from=", StringComparison.Ordinal))?["--from=".Length..];
@@ -57,6 +65,18 @@ public partial class App
         if (settingsFile is not null && int.TryParse(args.FirstOrDefault(a => a.StartsWith("--profile=", StringComparison.Ordinal))?["--profile=".Length..], out int profile))
             settings.SwitchProfile(profile - 1);
         string? Flag(string name) => args.FirstOrDefault(a => a.StartsWith($"--{name}="))?[(name.Length + 3)..];
+        // --demo-screen=WxH[w]|monitor, --demo-hud=N, --no-picture: the 기본 화면 as if 자동 맞추기 had
+        // read that screen (shot.ps1; base-image.plan.md).
+        if (Flag("demo-screen") is { } demoScreen)
+        {
+            var mon = UI.OverlayCanvas.GameScreen().Monitor;
+            settings.DetectedScreen = demoScreen == "monitor" ? new(mon.Width, mon.Height, false)
+                : demoScreen.TrimEnd('w').Split('x') is [var sw, var sh] && int.TryParse(sw, out int dw) && int.TryParse(sh, out int dh) ? new(dw, dh, demoScreen.EndsWith('w')) : null;
+            if (settings.DetectedScreen is { } ds && double.TryParse(Flag("demo-hud"), System.Globalization.CultureInfo.InvariantCulture, out double dhud))
+                settings.Fits[ScreenSummary.AreaKey(ds)] = new Fit(dhud);
+        }
+        if (args.Contains("--no-picture")) UI.SettingsWindow.NoPictures = true;
+        if (args.Contains("--store")) Platform.PackageIdentity.DemoStore = true;   // 설정's 업데이트 area as the Store copy shows it
         BuffUnlock.Start(settings);
         BuffUnlock.Forced = Flag("buff-lock") switch { "on" => true, "off" => false, _ => null };   // screenshots of either look
         // 쿨 진행 표시 is per class: the flags set 기본 and every 개별 class, as an older file's global value moves.
@@ -72,17 +92,22 @@ public partial class App
             settings.SeenSupport = [.. ClassSupport.Keys(new CharacterService(settings, CharacterService.DefaultProfilesDir).Support(s => s.ToString()))
                 .Where(k => !k.StartsWith(unseen + "/", StringComparison.Ordinal))];
         if (Enum.TryParse(Flag("theme"), out UiTheme theme)) settings.Theme = theme;
-        if (args.Contains("--receive")) (settings.Party.ReceiveSize, settings.Party.ReceiveLayout) = (true, true);
         if (args.Contains("--side-buffs")) settings.Buffs.Side = true;
         if (args.Contains("--detach-buffs") || args.Contains("--apart")) settings.Apart = true;   // 따로
         if (args.Contains("--gauge-upright")) settings.Gauge.Upright = true;
+        if (args.Contains("--gauge-off")) ClassProfiles.Edit(settings, ClassProfiles.Template).Mine.Gauge = false;   // its rows greyed (shot.ps1)
         if (args.Contains("--debuffs") || args.Contains("--duelist"))
         {
             settings.Debuffs.Raid = Raid.모르둠;
         }
         if (args.Contains("--meter")) (settings.Meter.On, settings.Meter.Scope) = (true, MeterScope.파티별);
+        if (Flag("meter-at") is { } at && at.Split(',') is [var meterLeft, var meterTop]
+            && double.TryParse(meterLeft, System.Globalization.CultureInfo.InvariantCulture, out var ml) && double.TryParse(meterTop, System.Globalization.CultureInfo.InvariantCulture, out var mt))
+            (settings.Meter.Left, settings.Meter.Top) = (ml, mt);   // --meter-at=300,300: where the meter window is saved (screenshots of the page previews)
         if (Enum.TryParse<MeterLook>(Flag("meter-look"), out var look)) (settings.Meter.Look, settings.Meter.Graph) = (look, true);
-        if (Enum.TryParse<MeterRange>(Flag("meter-range"), out var range)) settings.Meter.Range = range;
+        if (int.TryParse(Flag("meter-range"), out int minutes)) settings.Meter.SetRange(minutes);   // 0 = 전체
+        else if (Enum.TryParse<MeterRange>(Flag("meter-range"), out var range)) settings.Meter.SetRange(range == MeterRange.최근1분 ? 1 : 0);
+        DemoSnapshots.MeterWaiting = args.Contains("--meter-waiting");
         if (args.Contains("--meter-solo"))   // my DPS only, no buff rows (the map's GIFs: user, 2026-11-10)
             (settings.Meter.Scope, settings.Meter.BuffBars, settings.Meter.BuffShareOff, settings.Meter.Other) = (MeterScope.나, false, true, false);
         if (Flag("meter-skill") is { } skill)
@@ -96,7 +121,6 @@ public partial class App
         }
         if (args.Contains("--raid")) settings.Raids.Gate(RaidSettings.MordumGate).CountAuto = false;
         OverlayRenderer.DemoReducedMotion = args.Contains("--reduced");
-        if (args.Contains("--bound-party")) settings.Party.Together = true;
         if (args.Contains("--glow"))
         {
             var fx = ClassProfiles.Edit(settings, ClassProfiles.Template).Mine;
@@ -131,6 +155,12 @@ public partial class App
         }
         if (args.Any(a => a == "--amsu" || a.StartsWith("--amsu="))) { settings.Amsu.On = true; (settings.Amsu.Left, settings.Amsu.Top) = (828, 500); }
         if (Enum.TryParse(Flag("amsu-look"), out AmsuLook amsuLook)) settings.Amsu.Look = amsuLook;
+        if ((args.Contains("--support-hp") || Flag("support-hp") is not null)) settings.SupportHp.SetMode(settings.ActiveCharacter, SupportHpMode.켜기);
+        UI.DemoSnapshots.DemoSupport = Flag("support-hp");
+        foreach (var pair in (Flag("support-look") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))   // --support-look=View=상자,SlotPos=오른쪽: any 서포터 setting, for screenshots
+            if (pair.Split('=') is [var key, var value] && typeof(SupportHpSettings).GetProperty(key) is { CanWrite: true } prop)
+                try { prop.SetValue(settings.SupportHp, prop.PropertyType.IsEnum ? Enum.Parse(prop.PropertyType, value) : Convert.ChangeType(value, prop.PropertyType, System.Globalization.CultureInfo.InvariantCulture)); }
+                catch (Exception e) when (e is ArgumentException or FormatException) { System.Diagnostics.Trace.WriteLine($"[demo] --support-look {pair}: {e.Message}"); }
         if (args.Contains("--judgment")) { settings.Judgment.Set("워로드 · 고독한기사", true); (settings.Judgment.Left, settings.Judgment.Top) = (828, 588); }   // above the demo overlay
         if (args.Contains("--judgment-icon")) { settings.Judgment.Set("워로드 · 고독한기사", true); settings.Judgment.Display = JudgmentDisplay.ReadyIcon; }
         if (args.Contains("--cores")) settings.SetCore("워로드 · 고독한기사", new CoreChoice { Apply = true, Sun = 3 }.WithSlot("버스트 캐넌", SlotId.일반3));
@@ -153,9 +183,12 @@ public partial class App
         var demoCharacters = new CharacterService(settings, CharacterService.DefaultProfilesDir);
         ClassProfileMigration.EnsureOwn(settings, demoCharacters.Classes);   // as at the real start
         BuildUi(settings, demoCharacters, ApplyUi);
-        if (args.Contains("--saved-icons"))   // the active 직업각인's saved icons (IconStore), as the live start draws them
-            foreach (var (slot, icon) in new IconStore(IconStore.DefaultDir).Load(settings.Characters[settings.ActiveCharacter].Class, settings.Characters[settings.ActiveCharacter].Subclass))
-                _overlay.Renderer.SetIcon(slot, icon);
+        if (Flag("settings-list") is { } listPath)   // every 설정 row with its scope mark, then exit: no window shown (scope list A)
+        {
+            _settingsWindow.WriteSettingsList(listPath);
+            Shutdown(0);
+            return;
+        }
         if (args.Contains("--records"))   // two made-up fights in a folder of their own, never the real records
         {
             var dir = Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-records");
@@ -164,10 +197,11 @@ public partial class App
             foreach (var r in DemoSnapshots.DemoRecords()) store.Save(r);
             if (Flag("records-from") is { } extra)   // copies of saved fights beside them, to look at a real one
                 foreach (var file in Directory.GetFiles(extra, "*.json.gz")) File.Copy(file, Path.Combine(dir, Path.GetFileName(file)));
-            if (args.Contains("--records-bin"))   // every fight to the 휴지통: its chip is the only one, so it opens picked
-                foreach (var (file, _) in store.List()) store.Delete(file);
             _settingsWindow.Records = store;
-            _settingsWindow.RefreshRecords();        }
+            _settingsWindow.RefreshRecords();
+            if (args.Contains("--records-open")) _settingsWindow.OpenNewestRecord();   // the timeline page, for shot.ps1
+            if (Flag("timeline-fold") is { } folded) _settingsWindow.SetTimelineFolds(folded);   // skills,buffs | none
+        }
         _tray.SetParty("호스트 중 (3/4)");
         if (args.Contains("--auto-test")) SetAutoAsAlways(true);   // the 설정 banner and the tray check, for shot.ps1
         var demoFit = FitText(new Viewport(0, 0, 1920, 1080), new Fit(100), "");
@@ -192,6 +226,7 @@ public partial class App
             _judgment.Update(self);
             _amsu.Update(self);
             _ring.Update(self);
+            _support.Update(self);
             _raid.Update(self);
             _meter.Update(self);
             ShowPeers(peers);
@@ -210,20 +245,17 @@ public partial class App
         foreach (var w in Others) w.Show();
         (_meterInUse, _countInUse) = (true, true);   // the demo's figures are always "read": --meter and --raid show their windows
         UpdateVisibility();
-        if (args.Contains("--grid-tags"))   // 숙제 tags as under the grid's cards and 전투력 beside the levels, at goal.png's spots
-            _homeworkTags.Update(new Viewport(0, 0, 1920, 1080), [(new PixelRect(846, 426, 245, 19), [new HomeworkTag("세나메", HomeworkColor.Purple, false, 0), new HomeworkTag("종하↓", HomeworkColor.Orange, true, 0)])],
-                [new PowerTag(new PixelRect(972, 426, 0, 12), "2,345", Role.딜러), new PowerTag(new PixelRect(440, 704, 0, 11), "5,004", Role.서포터)], allowed: true);
-        if (args.Contains("--no-key")) CredentialVault.PretendNoKey();   // the key gate as a new install without a key sees it
         if (args.Contains("--homework-demo")) DemoHomework(settings);
         if (args.Contains("--settings")) _settingsWindow.Show();
-        if (new[] { "map-open", "map-pin", "map-fail", "map-seen", "map-preview", "map-scroll", "map-line", "map-cut", "map-hover", "map-chip" }.Any(f => Flag(f) is not null))
-            _settingsWindow.DemoMap(Flag("map-open"), Flag("map-pin"), Flag("map-fail"), Flag("map-seen"), Flag("map-preview"), Flag("map-scroll"), Flag("map-line"), Flag("map-cut"), Flag("map-hover"), Flag("map-chip"));
+        if (new[] { "map-open", "map-pin", "map-fail", "map-seen", "map-past", "map-preview", "map-scroll", "map-line", "map-cut", "map-hover", "map-chip", "map-line-hover" }.Any(f => Flag(f) is not null))
+            _settingsWindow.DemoMap(Flag("map-open"), Flag("map-pin"), Flag("map-fail"), Flag("map-seen"), Flag("map-preview"), Flag("map-scroll"), Flag("map-line"), Flag("map-cut"), Flag("map-hover"), Flag("map-chip"), Flag("map-line-hover"), Flag("map-past"));
         if (Flag("hp-table") is { } hpScroll) _settingsWindow.DemoHpTable(hpScroll);
         if (Flag("raid-open") is { } raidOpen) _settingsWindow.DemoRaidOpen(raidOpen, Flag("raid-scroll"));
         if (Flag("scroll") is { } scroll) _settingsWindow.DemoScroll(scroll);
         if (Flag("reading") is { } readingPng) _settingsWindow.DemoReading(readingPng, Flag("reading-show"), Flag("reading-open"), args.Contains("--reading-sample"));
         if (args.Contains("--resources")) _settingsWindow.DemoResources();
         if (args.Contains("--map-hover-test")) _settingsWindow.DemoHoverTest();
+        if (Flag("fold") is { } fold) _settingsWindow.DemoFold(fold);   // before the page is built
         if (Flag("tab") is { } tab) _settingsWindow.ShowTab(tab);
         if (args.Contains("--preview-others") || args.Contains("--preview-move") || Flag("preview-zoom") is not null)   // the page preview's switches, for shot.ps1
             _settingsWindow.DemoPreview(args.Contains("--preview-others"),
@@ -237,11 +269,16 @@ public partial class App
         if (Flag("edit-as") is { } entry) _settingsWindow.PickEntry(entry);
         if (args.Contains("--first-run"))
         {
-            var first = ShowFirstRun(ApplyUi, fitted: false);
-            first.FitRequested += () => first.SetFitResult(true, demoFit);
-            // --first-run-page=2|3: that step, for a screenshot (shot.ps1 -Window 시작하기)
-            for (int page = int.TryParse(Flag("first-run-page"), out int n) ? n : 1; page > 1; page--)
-                first.NextButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            // --first-run-page=1–6: new, class, key, guardian, wrong, done, for a screenshot (shot.ps1 -Window 시작하기)
+            var guide = new SetupGuideWindow(settings, capturable: true);
+            guide.Set(SetupGuide.Rows(DemoGuide(int.TryParse(Flag("first-run-page"), out int n) ? n : 1), new HashSet<string>()));
+            guide.Update(DemoView(), [], shown: true);
+            guide.CloseRequested += guide.Close;
+        }
+        if (args.Contains("--status-card"))   // --status-page=1–3: after a fit, a size wrong, a size switched (shot.ps1 -Window "상태 카드")
+        {
+            var (title, rows) = DemoCard(int.TryParse(Flag("status-page"), out int n) ? n : 1);
+            new StatusCardWindow(settings, capturable: true).Show(title, rows, DemoView(), []);
         }
         if (args.Contains("--debug")) _settingsWindow.ShowDiagnostics();
         if (args.Contains("--adjust"))   // the layer over the primary screen, as over a 1920×1080 game at HUD 100 (no engine: edits go nowhere)
@@ -263,7 +300,6 @@ public partial class App
         if (args.Contains("--tray-menu")) Dispatcher.BeginInvoke(() => _tray.DemoShowMenu(Flag("tray-shot")), DispatcherPriority.ApplicationIdle);
         if (args.Contains("--join")) Dispatcher.BeginInvoke(() => JoinDialog.Ask(settings.Theme), DispatcherPriority.ApplicationIdle);
         if (args.Contains("--token")) Dispatcher.BeginInvoke(() => TokenDialog.ShowToken("demo-token-1234567890abcdef", settings.Party.HostPort, settings.Theme), DispatcherPriority.ApplicationIdle);
-        if (args.Contains("--countdown")) _ = CountdownWindow.Run(new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight), capturable: true);
         // --render-to=<folder>: the shown overlay windows drawn together, each at its place, into <folder>\f0000.png … with their
         // transparency (no screen capture), then the demo exits. For README/post pictures and GIFs laid over a game frame.
         // --render-frames=N (1) every --render-every=ms (100) from --render-at=s (4.5); --render-hide=<text>: leave out windows
@@ -314,9 +350,7 @@ public partial class App
                 }
             var full = new System.Windows.Media.Imaging.RenderTargetBitmap((int)region.Width, (int)region.Height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             full.Render(screen);
-            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(full));
-            using (var file = File.Create(Path.Combine(dir, $"f{n:0000}.png"))) png.Save(file);
+            Platform.Png.Save(Path.Combine(dir, $"f{n:0000}.png"), full);
             times.Add(clock.Elapsed.TotalSeconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
             if (++n < frames) return;
             timer.Stop();
@@ -331,8 +365,13 @@ public partial class App
     /// <summary>The windows that draw <paramref name="part"/> (skills, gauge and undetached buffs share the main one).</summary>
     OverlayWindow[] WindowsOf(OverlayPart part) => part switch
     {
-        OverlayPart.Debuffs => [_debuffs], OverlayPart.Judgment => [_judgment], OverlayPart.Amsu => [_amsu],
-        OverlayPart.BarCount => [_raid], OverlayPart.Meter => [_meter], OverlayPart.Party => [.. _peers],
+        OverlayPart.Debuffs => [_debuffs],
+        OverlayPart.Judgment => [_judgment],
+        OverlayPart.Amsu => [_amsu],
+        OverlayPart.BarCount => [_raid],
+        OverlayPart.Meter => [_meter],
+        OverlayPart.Party => [.. _peers],
+        OverlayPart.Support => [_support],
         _ => [_overlay, _buffs, _gauge],
     };
 

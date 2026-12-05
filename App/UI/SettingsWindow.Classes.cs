@@ -56,8 +56,11 @@ public partial class SettingsWindow
         if (cls != ClassProfiles.Template)
         {
             bool starred = _s.FavoriteClasses.Contains(cls);
-            var star = new Button { Content = starred ? "★" : "☆", MinWidth = 0, Padding = new(Tokens.Space.Gap, Tokens.Space.Hair, Tokens.Space.Gap, Tokens.Space.Hair), Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = starred ? "즐겨찾기에서 빼기" : "즐겨찾는 직업각인: 목록과 트레이 메뉴의 맨 위에 둡니다" };
+            var star = new Button
+            {
+                Content = starred ? "★" : "☆", MinWidth = 0, Padding = new(Tokens.Space.Gap, Tokens.Space.Hair, Tokens.Space.Gap, Tokens.Space.Hair), Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = starred ? "즐겨찾기에서 빼기" : "즐겨찾는 직업각인: 목록과 트레이 메뉴의 맨 위에 둡니다"
+            };
             star.Click += (_, _) => { if (!_s.FavoriteClasses.Remove(cls)) _s.FavoriteClasses.Add(cls); Changed(); FillContext(); FillCharacter(); };   // 직업 인식's ★ too
             _context.Children.Add(star);
         }
@@ -130,8 +133,11 @@ public partial class SettingsWindow
     void GlowRows(Panel p, MineProfile read, Func<MineProfile> edit)
     {
         if (!read.CustomGlow) return;
-        var white = new Button { Content = "빛 색 모두 흰색으로", HorizontalAlignment = HorizontalAlignment.Left,
-            ToolTip = "칸 옵션에서 고른 빛 색을 끄고 모든 칸이 흰색으로 빛나게 합니다." };
+        var white = new Button
+        {
+            Content = "빛 색 모두 흰색으로", HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "칸 옵션에서 고른 빛 색을 끄고 모든 칸이 흰색으로 빛나게 합니다."
+        };
         white.Click += (_, _) =>
         {
             var e = edit();
@@ -184,9 +190,9 @@ public partial class SettingsWindow
             [.. Enum.GetValues<SlotGroup>().Where(g => g != SlotGroup.아덴스킬).Select(GroupCheck)]));
         p.Children.Add(Row(Described("숨길 칸", "빈 칸 등을 숨깁니다. 자리는 비워 둡니다"),
             [.. SlotInfo.All.Where(id => !ClassProfiles.AdenSlots.Contains(id)).Select(HideCheck)]));
-        // 아덴 apart (user, 2026-11-12): set on any 직업각인, drawn only where it has 아덴; 복사 → 표시 leaves it alone.
+        // 아덴 apart (user, 2026-11-12): set on any 직업각인, drawn only where it has 아덴; 복사 → 스킬 칸 leaves it alone.
         p.Children.Add(SubHeading("아덴", "아덴 게이지와 아덴스킬이 없는 직업각인에서도 켜고 끌 수 있지만, 그 직업각인에서는 보이지 않습니다. "
-            + "복사의 '표시'는 아덴을 바꾸지 않습니다. 아덴도 복사하려면 '아덴'을 고르세요."));
+            + "복사에서는 아덴 게이지를 골라야 함께 복사합니다."));
         p.Children.Add(Row("표시", GroupCheck(SlotGroup.아덴스킬), Check("아덴 게이지", read.Gauge, v => edit().Gauge = v, Changed)));
         p.Children.Add(Row(Described("숨길 칸", "자리는 비워 둡니다"), [.. SlotInfo.All.Where(ClassProfiles.AdenSlots.Contains).Select(HideCheck)]));
     }

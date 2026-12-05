@@ -24,6 +24,15 @@ public static class Png
         stream.Write(Encode(img));
     }
 
+    /// <summary>A rendered bitmap (RenderTargetBitmap, a captured picture) as a PNG file.</summary>
+    public static void Save(string path, BitmapSource bitmap)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
     /// <summary>The PNG bytes of <paramref name="img"/>; safe off the UI thread.</summary>
     public static byte[] Encode(Image img)
     {

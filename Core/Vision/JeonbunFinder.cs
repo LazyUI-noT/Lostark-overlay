@@ -23,6 +23,17 @@ public static class JeonbunFinder
         return null;
     }
 
+    /// <summary>테스트 모드 (user, 2026-11-29): whether the panel's frame (timer, titles, green row) shows at <paramref name="scale"/>,
+    /// its digits read or not. A compressed video (added.mp4: 21:9 scaled to 1920×802) blurs the digits past reading at every
+    /// size, so <see cref="Find"/> misses each search and the panel waited for the measuring search (every 4th miss, 12 s);
+    /// a frame seen here runs that search at once.</summary>
+    public static bool FrameShows(Image screen, double scale)
+    {
+        foreach (var (left, top) in Blocks(screen, scale))
+            if (Block(screen, left, top, scale) && At(screen, left, top, scale, JeonbunReader.Shows, nudge: false) is not null) return true;
+        return false;
+    }
+
     const double MinScale = 0.5, MaxScale = 2.5;   // 540p to past 4K's 2.0: a zoomed video's panel
     // The green run down a cell's left edge at 1080p: about 25 px for one row, about 51 when the row below is green too
     // (no dark line between them), measured on jeonbun_2/15/19/22.

@@ -11,6 +11,7 @@ using GaugeOverlay.Core.Domain;
 using Forms = System.Windows.Forms;
 
 using static GaugeOverlay.App.UI.UiBuild;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
@@ -25,11 +26,11 @@ public partial class SettingsWindow : Window
     /// <summary>Raised after every edit (and after a reset).</summary>
     public event Action? SettingsChanged;
 
-    /// <summary>캐릭터·인식 → 스킬창 → "스킬창 다시 맞추기".</summary>
+    /// <summary>인게임 설정 → "자동 맞추기".</summary>
     public event Action? RefitRequested;
 
     /// <summary>인게임 설정 → "시작하기 다시 보기".</summary>
-    public event Action? FirstRunRequested;
+    public event Action? GuideRequested;
     /// <summary>인게임 설정 → 스킬창 → "위치 조정".</summary>
     public event Action? AdjustRequested;
 
@@ -142,7 +143,13 @@ public partial class SettingsWindow : Window
         BuildCanvasPage();
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible) return;
+            if (!IsVisible)
+            {
+                // Closing only hides 설정: the 기능 맵's decoded pictures would stay all session (memory, 2026-12-02).
+                MapPreview.LetGo();
+                FeatureMapView.LetGoPictures();
+                return;
+            }
             // Opened: 편집 중 starts on the character's 직업각인 again (user, 2026-11-13), whatever was picked last time.
             bool reset = _classShown is not null && _classShown != ClassProfiles.ActiveKey(_s);
             if (reset) _classShown = null;
@@ -167,6 +174,7 @@ public partial class SettingsWindow : Window
         RefreshPlacement();
         PreviewChanged();
         RefreshRowMarks();
+        QueueScopeRows();
         RecordChange();
         SettingsChanged?.Invoke();
     }
@@ -220,6 +228,7 @@ public partial class SettingsWindow : Window
         FillClassSections();
         Collect(null);   // the box options are one box's
         FillBox();
+        ReportCaptureHidden();   // the top bar's switch, after Collect(null) so its copy in 즐겨찾기 isn't listed again
     }
 
     /// <summary>Clears a section and starts it with its title and what it is for.</summary>
@@ -227,6 +236,7 @@ public partial class SettingsWindow : Window
     {
         Collect(p);   // its rows go into the search registry (while BuildAll collects)
         ForgetRowMarks(p);
+        (p as CardStack)?.ClearHeaderSwitch();
         p.Children.Clear();
         // A section named as its area has the page's title: the ? goes there, not on a second copy of the word.
         if (FeatureMap.Rail.Any(g => g.Areas.Contains(title))) { if (lead is null) _areaHelp.Remove(title); else _areaHelp[title] = lead; }
@@ -340,134 +350,6 @@ public partial class SettingsWindow : Window
         Changed();
     }
 
-    /// <summary>인게임 설정 (reading-place.plan.md A): 화면 맞추기, 게임 설정 값, 표시할 화면, 인식이 어긋날 때, 스킬 등록.</summary>
-    void FillFit()
-    {
-        FillScreenBox();   // the canvas box shows the same values
-        var p = Refill(_secFit, SecFit, "게임 화면에 스킬창을 맞추고, 게임 설정 값과 오버레이를 띄울 모니터를 앱에 알려 줍니다.");
-        FitRows(p);
-        GameSizeRows(p);
-        ScreenDisplayRows(p);
-        AdjustRows(p);
-        SkillRows(p);
-    }
-
-    /// <summary>화면 맞추기: the fits there are, 스킬창 위치 and 직접 입력's values, 자동으로 맞추기 (not under 자동), then 스킬창 (다시)
-    /// 맞추기 and its result.</summary>
-    void FitRows(StackPanel p)
-    {
-        p.Children.Add(SubHeading("화면 맞추기", "스킬을 쓸 수 있는 곳에서 모든 스킬 쿨타임이 끝난 채로 가만히 서서 스킬창 다시 맞추기를 누르세요 (수련장에서는 쿨초). 해상도나 HUD 크기를 바꾼 뒤에도 다시 맞추세요. 맞추면서 클래스도 확인하고, 직업각인은 기억한 값이 있으면 그 값을 씁니다."));
-        // ponytail: read when the page fills (open, game found/lost, a fit); a test fit found later shows on the next refill
-        bool test = GameWindow.TestMode;
-        foreach (var row in FitList.Rows(_s, GameArea?.Invoke(), test, test ? FitHud?.Invoke() : null))
-        {
-            var name = Label(row.Label, row.InUse ? 1 : 0.6);
-            if (row.InUse) name.FontWeight = FontWeights.SemiBold;
-            p.Children.Add(Row(name, Value(row.Value + (row.InUse ? "  · 사용 중" : ""))));
-        }
-        // 스킬창 위치: 자동 / 직접 입력 / 수동 조정 (the last only once one was applied in 수동 위치 조정).
-        var mode = _s.FitMode;
-        p.Children.Add(Row(HelpLabel("스킬창 위치", FitModeNote(mode) + (mode == FitMode.자동 && _s.Adjusts.Count == 0 ? " 수동 조정은 수동 위치 조정에서 위치를 적용한 뒤 고를 수 있습니다." : "")), FitModeToggles("fitMode", FillFit)));
-        if (mode == FitMode.직접입력 && _s.ManualHud is not null)
-        {
-            p.Children.Add(Row("HUD 크기 (%)", HudControl()));
-            ScreenRows(p);
-        }
-        if (mode != FitMode.자동)   // under 자동 it would do nothing: a greyed second fit button read as a choice (ui-audit P2)
-        {
-            var auto = new Button { Content = "자동으로 맞추기", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Block, 0, 0) };
-            auto.Click += (_, _) => { _s.SetFitMode(FitMode.자동); FillFit(); Changed(); RefitRequested?.Invoke(); };
-            p.Children.Add(Wrap(auto, HelpMark("해상도, 화면 비율, HUD 크기만 자동으로 찾아 맞춥니다. 직접 입력과 수동 조정의 값은 쓰지 않습니다.")));
-        }
-        var refit = new Button { Content = FitList.FitButton(_s, GameArea?.Invoke(), test), HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, 0) };
-        refit.Click += (_, _) => RefitRequested?.Invoke();
-        Themes.Primary(refit);   // the section's main action; the others fix a fit that went wrong
-        var check = HelpMark(ClassCheckNote());   // the class is checked by this button, so what it checks is said here
-        check.ToolTipOpening += (_, _) => ((TextBlock)check.ToolTip).Text = ClassCheckNote();   // the hotkey may have changed in 앱 단축키
-        var again = new Button { Content = "시작하기 다시 보기", Margin = new(Tokens.Space.Gap, Tokens.Space.Gap, 0, 0) };
-        again.Click += (_, _) => FirstRunRequested?.Invoke();
-        p.Children.Add(Wrap(refit, check, again));
-        if (_fitResult is not { } result) return;
-        p.Children.Add(new TextBlock { Text = result, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Gap, 0, 0) });
-        if (!_fitCanRevert) return;
-        var revert = new Button { Content = "되돌리기", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Tight, 0, 0), ToolTip = "자동 맞춤 전의 위치로 돌아갑니다." };
-        revert.Click += (_, _) => { _fitCanRevert = false; RevertFitRequested?.Invoke(); FillFit(); };
-        p.Children.Add(revert);
-    }
-
-    /// <summary>게임 설정 값: the in-game sizes the reads follow, all in one place (user, 2026-11-12).</summary>
-    void GameSizeRows(StackPanel p)
-    {
-        p.Children.Add(SubHeading("게임 설정 값", "게임 설정 → 화면과 같은 값으로 맞추세요. 다르면 스킬창, 버프, 단심을 엉뚱한 곳에서 읽습니다."));
-        p.Children.Add(HelpRow("버프 크기 (%)", "게임 설정의 버프 크기와 같게 맞추세요. 다르면 버프·디버프를 엉뚱한 곳에서 읽습니다. 스킬창 다시 맞추기로는 찾지 못하는 값입니다. 120%에서 가장 잘 읽힙니다.", BuffSizeCombo()));
-        p.Children.Add(HelpRow("버프 표시", BuffShownNote, BuffShownCombo()));
-        p.Children.Add(HelpRow("데미지 폰트 크기 (%)", "게임 설정의 데미지 폰트 크기와 같게 맞추세요. 단심이 캐릭터 위의 '심판' 글자를 읽을 때 씁니다.", FontSizeCombo()));
-        p.Children.Add(HelpRow("타겟 UI 버프 크기 (보스) (%)", "게임 설정의 타겟 UI 버프 크기와 같게 맞추세요. 보스 체력바 아래 아이콘(암수 · 빛암, 모르둠 문양)과 빨강·파랑 숫자를 이 크기로 읽습니다. 내 버프·디버프 크기(게임의 버프 크기)와는 별개입니다.", BossSizeCombo()));
-        p.Children.Add(HelpRow("타겟 UI 버프 표시", BossShownNote, BossShownCombo()));
-        p.Children.Add(Defaulted(SliderRow("타겟 UI 버프 읽을 칸 수", 1, Core.Vision.Geometry.MaxIconsAny, _s.Debuffs.BossCount, 1, v => BossCountText((int)v), v => _s.Debuffs.BossCount = (int)Math.Round(v), Changed, BossCountNote),
-            s => s.Debuffs.BossCount, (s, v) => s.Debuffs.BossCount = v));
-    }
-
-    /// <summary>인식이 어긋날 때: 수동 위치 조정, the layer over the game with every box.</summary>
-    void AdjustRows(StackPanel p)
-    {
-        p.Children.Add(SubHeading("인식이 어긋날 때"));
-        var adjust = WhyTip(new Button { Content = "수동 위치 조정", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Tight, 0, Tokens.Space.Tight), IsEnabled = _gameRunning },
-            "게임(테스트 모드: 고른 창)이 실행 중일 때 쓸 수 있습니다.");
-        adjust.Click += (_, _) => AdjustRequested?.Invoke();
-        p.Children.Add(Wrap(adjust, HelpMark("게임 화면 위에 읽는 상자를 모두 띄웁니다. 스킬창과 버프·디버프·보스 줄을 끌거나 화살표 키로 맞춘 뒤 적용하세요. 잘 읽히면 상자가 초록색이 됩니다. 적용하기 전의 위치는 이 화면이 열려 있는 동안만 쓰입니다. 한 칸만 맞출 때는 화면 인식 설정에서 그 칸을 고르세요.")));
-    }
-
-    const double SavedSkillIcon = 28;   // the saved skills' icons beside their 직업각인
-
-    /// <summary>스킬 등록 for 편집할 직업각인 (reading-place.plan.md A): what each 직업각인 of its class has saved, 스킬 등록 and
-    /// 등록된 스킬 지우기 (Danger, asks first). Off for 기본, with why.</summary>
-    void SkillRows(StackPanel p)
-    {
-        p.Children.Add(SubHeading("스킬 등록", "편집할 직업각인으로 플레이하면서 일반 스킬이 모두 준비됐을 때 누르세요. 그 직업각인의 스킬로 저장됩니다.\n초각스 아이콘으로 직업각인을 못 읽을 때(마을처럼 스킬창이 회색일 때) 등록한 스킬로 고릅니다. 일반 스킬 8개 중 5개 이상이 맞는 직업각인을 고르고, 스킬 위치는 상관없습니다. 두 직업각인이 같이 쓰는 스킬은 빼고 비교합니다. 등록하지 않은 직업각인은 스킬로 고르지 않습니다.\n다른 스킬 구성도 더 등록할 수 있습니다."));
-        var into = ShownSubclass;
-        var saved = into is { } t ? _chars.SavedSkills(t.Class) : null;   // ponytail: read from disk at each refill; a pool is a few small files
-        if (into is { } shown && saved is not null)
-            foreach (var (sub, skills) in saved)
-                p.Children.Add(Row(SkillOwner(shown.Class.Name, sub, sub == shown.Sub), SavedSkillsView(skills)));
-        string? blocked = into is null ? "기본에는 스킬을 등록하지 않습니다. 위의 편집할 직업각인에서 직업각인을 고르세요." : CharacterService.SkillsBlockedFor(into);
-        var submit = WhyTip(new Button { Content = "스킬 등록", Margin = new(0, 0, Tokens.Space.Gap, 0), IsEnabled = blocked is null }, blocked ?? "");
-        submit.Click += (_, _) => SkillsSubmitRequested?.Invoke(into);
-        int count = into is { } c && saved!.TryGetValue(c.Sub, out var mine) ? mine.Count : 0;
-        var clear = UiBuild.Danger(WhyTip(new Button { Content = "등록된 스킬 지우기", IsEnabled = count > 0 }, "이 직업각인에 저장된 스킬이 없습니다."));
-        clear.Click += (_, _) =>
-        {
-            if (into is not { } target) return;
-            // read again: the tray may have registered skills since the page was filled
-            int now = _chars.SavedSkills(target.Class).TryGetValue(target.Sub, out var current) ? current.Count : 0;
-            if (now == 0) { FillFit(); return; }
-            if (MessageBox.Show(this, $"{target.Class.Name} · {target.Sub}에 저장된 스킬 {now}개를 지울까요? 다시 쓰려면 스킬을 새로 등록해야 합니다.", SecFit, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            SkillsClearRequested?.Invoke(target);
-        };
-        p.Children.Add(new WrapPanel { Children = { submit, clear }, Margin = new(0, Tokens.Space.Gap, 0, 0) });
-        if (into is { Class.SameSkills: true } same) p.Children.Add(Note($"{same.Class.Name}: 두 직업각인의 스킬이 같아 스킬로 구분할 수 없으므로 등록하지 않습니다."));
-        if (_skillsResult is { } result) p.Children.Add(new TextBlock { Text = result, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Gap, 0, 0) });
-    }
-
-    /// <summary>"클래스 · 직업각인", the one 스킬 등록 saves to in bold.</summary>
-    TextBlock SkillOwner(string cls, string sub, bool target)
-    {
-        var name = Label($"{cls} · {sub}" + (target ? " (편집할 직업각인)" : ""), target ? 1 : 0.6);
-        if (target) name.FontWeight = FontWeights.SemiBold;
-        return name;
-    }
-
-    /// <summary>"N개 저장됨" with the saved icons, or "저장된 스킬 없음".</summary>
-    FrameworkElement SavedSkillsView(IReadOnlyList<Core.Domain.Image> skills)
-    {
-        if (skills.Count == 0) return Value("저장된 스킬 없음");
-        var w = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        w.Children.Add(new TextBlock { Text = $"{skills.Count}개 저장됨", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
-        foreach (var icon in skills)
-            w.Children.Add(new System.Windows.Controls.Image { Source = OverlayRenderer.ToBitmap(icon), Width = SavedSkillIcon, Height = SavedSkillIcon, Margin = new(0, 0, Tokens.Space.Hair, 0) });
-        return w;
-    }
-
     /// <summary>설정 → 시스템 성능 (user, 2026-11-11): the two rates, moved here from 스킬창 맞추기.</summary>
     void FillPerformance()
     {
@@ -476,6 +358,10 @@ public partial class SettingsWindow : Window
             "화면을 1초에 몇 번 읽을지 정합니다. 높을수록 정확하지만 CPU를 더 씁니다. 모니터 주사율(60·144 Hz)과 상관없이 이 횟수를 넘지 않습니다. 프레임이 떨어지면 낮춰 보세요. 기본 20."));
         p.Children.Add(SliderRow("초당 그리기 횟수", DrawSteps.Min, DrawSteps.Max, _s.DrawsPerSecond, 1, v => $"{v:0}회", v => _s.DrawsPerSecond = (int)v, Changed,
             "줄어드는 막대, 반짝임, 깜빡임처럼 움직이는 것이 있을 때 오버레이를 1초에 몇 번 다시 그릴지 정합니다. 높을수록 부드럽지만 CPU를 조금 더 씁니다. 움직이는 것이 없으면 다시 그리지 않습니다. 모니터 주사율에 맞춰 가까운 횟수로 그립니다(60 Hz에서 45는 30처럼). 기본 30."));
+        // The 서포터 창's HP read (user, 2026-11-29): the same setting as 서포터 → 읽기 빈도, shown here beside the other rates.
+        var h = _s.SupportHp;
+        p.Children.Add(SliderRow("서포터 체력 읽기", SupportHpSettings.MinRate, SupportHpSettings.MaxRate, h.SafeRate, 1, v => $"{v:0}회",
+            v => h.Rate = (int)Math.Round(v), Changed, "서포터 → 읽기 빈도와 같은 값입니다. 높을수록 파티원 체력이 빨리 바뀌지만 CPU를 더 씁니다. 서포터 창이 꺼져 있으면 읽지 않습니다. 기본 5."));
     }
 
     /// <summary>A hotkey as shown, or that there is none.</summary>
@@ -483,7 +369,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>클래스 확인, which 스킬창 다시 맞추기 does: what it compares, or why it can't for this class.</summary>
     string ClassCheckNote() => _chars.ClassCheckable
-        ? $"클래스 확인: 스킬창 다시 맞추기({KeyOrNone(_s.Hotkeys.DetectCharacter)})를 누를 때 합니다. 인식 방식이 '자동'이면 전투 밖에서 스킬창이 다시 보일 때도 합니다. 스킬창 가운데나 초각스 아이콘이 고른 클래스와 다르면 아덴 게이지가 빨갛게 깜빡이고 게이지 예측을 멈춥니다. 가만히 서서 누르면 가장 정확합니다."
+        ? $"클래스 확인: 자동 맞추기({KeyOrNone(_s.Hotkeys.DetectCharacter)})를 누를 때 합니다. 인식 방식이 '자동'이면 전투 밖에서 스킬창이 다시 보일 때도 합니다. 스킬창 가운데나 초각스 아이콘이 고른 클래스와 다르면 아덴 게이지가 빨갛게 깜빡이고 게이지 예측을 멈춥니다. 가만히 서서 누르면 가장 정확합니다."
         : ClassProfiles.ActiveClass(_s) is null
             ? "클래스 확인: 캐릭터를 고르면 그 클래스가 맞는지 게임 화면과 비교합니다."
             : "클래스 확인: 이 클래스는 비교할 그림(Profiles/aden, Profiles/subclass)과 초각스가 없어 클래스를 확인하지 못합니다. 고른 클래스가 맞는지 직접 확인하세요.";
@@ -497,13 +383,12 @@ public partial class SettingsWindow : Window
         UIElement? opacityRow = null;   // 오버레이 표시 and 스킬창이 안 보이면 숨기기: 설정 → 기능 Map (FillShow)
         var plate = Target.Overlay;   // 판 is 편집 중's look (방송·캡처에서 숨김 is in the top bar, BuildTopBar)
         p.Children.Add(Check("배경판", plate.ShowPlate,
-            v => { plate.ShowPlate = v; opacityRow!.Visibility = Shown(v); }, Changed, "내 오버레이와 파티원 창 뒤에 깔리는 배경판입니다. 분리된 버프 창에는 배경판이 없습니다."));
+            v => { plate.ShowPlate = v; opacityRow!.IsEnabled = v; }, Changed, "내 오버레이와 파티원 창 뒤에 깔리는 배경판입니다. 분리된 버프 창에는 배경판이 없습니다."));
         p.Children.Add(opacityRow = SliderRow("배경판 불투명도", 0.3, 1, plate.Opacity, 0.05, v => $"{v * 100:0}%", v => plate.Opacity = v, Changed));
-        opacityRow.Visibility = Shown(plate.ShowPlate);
+        opacityRow.IsEnabled = plate.ShowPlate;
 
         // 칸 모양: how every box shows its cooldown, 초각스, 금테 (the skill inspector)
         p = Refill(_secSkillLook, "칸 모양");
-        p.Children.Add(CardBadge(LookGroup.스킬칸));
         var box = Target.Overlay;   // 편집 중's look; 스킬창 읽기 is global (o)
         p.Children.Add(DefaultedCheck(Check("스킬창 읽기", o.SkillRead, v => o.SkillRead = v, Changed,
             "끄면 스킬 쿨을 읽지 않습니다. 쿨타임, 타임라인의 스킬 아이콘, 파티로 보내기가 모두 멈춥니다. 켜 둔 채 스킬 칸만 숨기면 타임라인에 쓰려고 계속 읽습니다."),
@@ -519,20 +404,21 @@ public partial class SettingsWindow : Window
         FillBuffs();
         FillJudgment();
         FillAmsu();
+        FillSupportHp();
     }
 
-    /// <summary>What every class's boxes share: 칸 불투명도 and 쿨 숫자 크기. The same rows in 내 오버레이 → 칸 모양 and in
+    /// <summary>The boxes' 칸 불투명도 and 쿨 숫자 크기 (편집 중's). The same rows in 내 오버레이 → 칸 모양 and in
     /// the editor's 창 전체; the class's own 쿨 진행 표시 and 남은 쿨 (초) are <see cref="ClassCooldownRows"/>.</summary>
     void CooldownLookRows(Panel p)
     {
         var o = _s.Overlay;
-        var box = Target.Overlay;   // 편집 중's look; 쿨 숫자 크기 is global (o)
+        var box = Target.Overlay;   // 편집 중's look, 쿨 숫자 크기 too (scope-list.plan.md 2f); the box size is the live one (o)
         p.Children.Add(Defaulted(SliderRow("불투명도", 0.2, 1, box.BoxOpacity, 0.05, v => $"{v * 100:0}%", v => box.BoxOpacity = v, Changed),
             s => s.Overlay.BoxOpacity, (s, v) => s.Overlay.BoxOpacity = v, Target));
         double maxFont = Math.Max(OverlayRenderer.MinTimerFont, OverlayRenderer.MaxTimerFont(o.Width, o.Height));   // the box size is the editor's
-        p.Children.Add(Defaulted(SliderRow("쿨 숫자 크기", OverlayRenderer.MinTimerFont, maxFont, Math.Min(o.TimerFont, maxFont),
-            OverlayRenderer.TimerFontStep, v => $"{v:0.#}", v => o.TimerFont = v, Changed, "모든 클래스의 남은 쿨 숫자 크기입니다. 칸에 들어가는 크기보다 커지지 않습니다."),
-            s => s.Overlay.TimerFont, (s, v) => s.Overlay.TimerFont = v));
+        p.Children.Add(Defaulted(SliderRow("쿨 숫자 크기", OverlayRenderer.MinTimerFont, maxFont, Math.Min(box.TimerFont, maxFont),
+            OverlayRenderer.TimerFontStep, v => $"{v:0.#}", v => box.TimerFont = v, Changed, "남은 쿨 숫자 크기입니다. 칸에 들어가는 크기보다 커지지 않습니다."),
+            s => s.Overlay.TimerFont, (s, v) => s.Overlay.TimerFont = v, Target));
     }
 
     /// <summary>The class's 쿨 진행 표시 (style, and beside it the direction of a fill) and 남은 쿨 (초) (display-split.plan.md
@@ -550,65 +436,6 @@ public partial class SettingsWindow : Window
         p.Children.Add(Check("남은 쿨 (초)", read.ShowTimer, v => edit().ShowTimer = v, () => { Changed(); Again(); }));
     }
 
-    /// <summary>버프/디버프: the buff bars, then under a line the raid debuffs, each part with its own reset.</summary>
-    void FillBuffs()
-    {
-        var b = _s.Buffs;
-        var p = Refill(_secBuffs, "버프", "내 버프 줄에서 공증, 아덴 피증, 초각스 피증, 초각성기 뎀증을 찾아 남은 시간을 막대로 보여 줍니다. 낙인은 보스 체력바 아래 디버프 줄에서 찾고, 보이는 동안 막대를 가득 채웁니다. 파티원에게는 보내지 않습니다. 모두 끄면 버프 줄을 읽지 않습니다.");
-        p.Children.Add(CardBadge(LookGroup.버프막대));
-        _buffHeads.Clear();
-        _debuffHeads.Clear();
-        p.Children.Add(Defaulted(HelpRow("모든 버프", "버프 막대 모두에 적용됩니다. 막대마다는 아래에서 켜기 / 끄기만 고릅니다.", BuffAutoCheck()),
-            s => s.Buffs.RaidOnly, (s, v) => s.Buffs.RaidOnly = v));
-        p.Children.Add(Note("버프 크기는 인게임 설정 → 게임 설정 값에서 맞춥니다."));
-        p.Children.Add(Defaulted(SliderRow("버프 읽을 칸 수", Core.Vision.Geometry.MinBuffBoxCount, Core.Vision.Geometry.MaxIconsAny, b.Count, 1, v => $"{v:0}칸",
-            v => b.Count = (int)Math.Round(v), Changed,
-            "버프 줄 오른쪽 끝에서부터 몇 칸을 읽을지 정합니다. 이보다 왼쪽에 뜬 버프는 못 읽습니다. 버프가 많이 뜨면 늘리세요. 칸이 늘수록 CPU를 조금 더 씁니다. " +
-            "게임은 한 줄에 버프 표시만큼만 그리고 나머지는 '+숫자' 아이콘으로 접습니다 (버프 크기 120%에서 최대 12칸, 100%에서 14칸, 80%에서 17칸이며, 칸 수는 게임 설정의 버프 표시입니다). 그보다 많이 읽어도 더 찾지 못합니다."),
-            s => s.Buffs.Count, (s, v) => s.Buffs.Count = v));
-        p.Children.Add(ApartRow());
-        p.Children.Add(DirectionRow(DockGroup.Buffs, "세로는 막대를 세워 옆으로 나란히 두고, 남은 초는 표시하지 않습니다. 가로는 눕혀서 위아래로 쌓습니다.",
-            s => s.Buffs.Side, (s, v) => s.Buffs.Side = v));
-        p.Children.Add(Defaulted(Row("움직임", Check("유지시간 비례 감소", b.Drain, v => b.Drain = v, Changed, "끄면 버프가 있는 동안 막대가 가득 찬 채로 있습니다.")), s => s.Buffs.Drain, (s, v) => s.Buffs.Drain = v));
-        p.Children.Add(Defaulted(Row("비었을 때", Check("끊긴 버프 막대 숨김", b.HideWhenEmpty, v => b.HideWhenEmpty = v, Changed,
-            "버프가 없는 동안 그 막대를 숨깁니다. 다른 막대는 움직이지 않습니다. 편집 모드와 미리보기에서는 옮길 수 있게 흐리게 보입니다.")), s => s.Buffs.HideWhenEmpty, (s, v) => s.Buffs.HideWhenEmpty = v));
-        foreach (var k in BuffOrder.Shown)
-        {
-            var i = b.Of(k);
-            bool timed = k != BuffKind.낙인;   // 낙인 is read by its icon alone: no time to show or flash
-            string name = k switch { BuffKind.아덴피증 => "아덴 피증", BuffKind.초각스피증 => "초각스 피증", BuffKind.뎀증 => "초각성기 뎀증", _ => k.ToString() };
-            var label = Check("남은 초", i.ShowLabel, v => b.Edit(k).ShowLabel = v, Changed);
-            var flash = Check("끊기기 1초 전 깜빡임", b.EndFlash(k), v => b.Edit(k).EndFlash = v, Changed);
-            flash.ToolTip = "남은 시간이 1초 아래로 내려가면 막대가 줄어드는 방향으로 빛이 지나갑니다.";
-            var more = Stack([Defaulted(ColorRow(Label("색"), i.Color, v => b.Edit(k).Color = v, swatch: false), s => s.Buffs.Of(k).Color, (s, v) => s.Buffs.Edit(k).Color = v),
-                .. BuffSizeSliders(k)]);
-            void Show(bool on) => (label.Visibility, flash.Visibility, more.Visibility) = (Shown(on && timed), Shown(on && timed), Shown(on));
-            Show(i.Visible);
-            p.Children.Add(_buffHeads[k] = SubHeading(name));
-            // One ↺ for 표시 · 남은 초 · 깜빡임; 이 캐릭터에서 숨김 is the character's, not a default to put back.
-            p.Children.Add(Defaulted(Row("표시", BuffShowCombo(k, Show), BuffHideHere(k), label, flash),
-                s => (s.Buffs.Of(k).Visible, s.Buffs.Of(k).ShowLabel, s.Buffs.EndFlash(k)),
-                (s, v) => { var e = s.Buffs.Edit(k); bool f; (e.Visible, e.ShowLabel, f) = v; e.EndFlash = f == new BuffSettings().EndFlash(k) ? null : f; }));
-            p.Children.Add(more);
-        }
-
-        p.Children.Add(Divider());
-        p.Children.Add(Heading("디버프", first: true, help: "디버프 창에 내 색, 교체 때 데려갈 인원(빨강과 파랑이 반반이 되도록), 번개(남은 초, 깜빡임)를 보여 줍니다. " + "레이드의 디버프 창 자동을 켜거나 트레이에서 디버프 창을 켜면 MP 바 위 디버프 줄(버프 줄 반대편)과 보스 체력바 아래 빨강·파랑 숫자를 읽습니다. 번개 칸에는 결투자도 보입니다(4에서 0까지 카운트다운 뒤 아이콘, 처음 보인 뒤 30초 유지). 편집 모드에서 창을 옮기고 크기를 바꿉니다. " + "보스 숫자는 아직 0, 1, 4, 6, 8만 읽습니다. 둘 다 확실히 읽히지 않으면 데려갈 인원 칸에 ?를 띄웁니다."));
-        // The box sizes only while a gate's 디버프 창 is on (레이드): otherwise there is no debuff window to size.
-        var sizes = new CardStack { Visibility = Shown(_s.Raids.DebuffShown(_s.Debuffs)) };
-        var toRaid = new Button { Content = "레이드 열기", Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };
-        toRaid.Click += (_, _) => Go(AreaRaid);
-        string debuffState = _s.Debuffs.Raid != Raid.없음 ? "켜짐 (트레이에서 켬: 레이드 안에서 늘)" : _s.Raids.DebuffsAuto ? "자동 (보스를 알아본 레이드에서)" : "꺼짐 (레이드에서 자동을 켭니다)";
-        p.Children.Add(Row("디버프 창", Value(debuffState), toRaid));
-        p.Children.Add(Note("타겟 UI 버프 크기(보스)는 인게임 설정 → 게임 설정 값에서 맞춥니다."));
-        sizes.Children.Add(Defaulted(Row("비었을 때", Check("디버프 없을 때 숨김", _s.Debuffs.HideWhenEmpty, v => _s.Debuffs.HideWhenEmpty = v, Changed,
-            "디버프가 없는 칸(색을 아직 모를 때, 교체·번개·결투자가 없을 때)을 숨깁니다. 다른 칸은 움직이지 않습니다. 편집 모드와 미리보기에서는 옮길 수 있게 흐리게 보입니다.")), s => s.Debuffs.HideWhenEmpty, (s, v) => s.Debuffs.HideWhenEmpty = v));
-        sizes.Children.Add(SubHeading("칸 크기", "칸마다 너비와 높이를 바꿉니다 (100% = 창 크기에 맞춘 칸). 창은 칸에 맞춰 커집니다. " + "화면에서 칸의 오른쪽 아래 모서리를 끌어도 됩니다."));
-        for (int i = 0; i < DebuffSettings.BoxCount; i++)
-            foreach (var row in DebuffSizeSliders(i, DebuffNames[i] + " ")) { sizes.Children.Add(row); _debuffHeads.TryAdd(i, row); }
-        p.Children.Add(sizes);
-    }
-
     /// <summary>A buff bar's 두께, 100% = its spot in the layout (its 길이 is set by dragging its box on 내 오버레이); in 버프/디버프
     /// and in the 레이아웃 편집기's 칸 옵션.</summary>
     UIElement[] BuffSizeSliders(BuffKind k, string indent = "")
@@ -616,7 +443,7 @@ public partial class SettingsWindow : Window
         var b = _s.Buffs;
         var i = b.Of(k);
         // Of (not Edit) in the getters: it reads the shared defaults without adding an entry to them.
-        return [Defaulted(SliderRow(indent + "두께", BarSizes.MinThickness, BarSizes.MaxThickness, i.Thickness, 0.25, v => $"{v * 100:0}%", v => b.Edit(k).Thickness = v, Changed, "두께는 모든 프로필에 적용됩니다. 막대 길이는 내 오버레이 화면에서 막대 끝(가로는 오른쪽, 세로는 위)을 끌어 바꿉니다. 자유 배치에서는 칸의 모서리를 끕니다."),
+        return [Defaulted(SliderRow(indent + "두께", BarSizes.MinThickness, BarSizes.MaxThickness, i.Thickness, 0.25, v => $"{v * 100:0}%", v => b.Edit(k).Thickness = v, Changed, "두께는 이 프로필에만 적용됩니다. 막대 길이는 내 오버레이 화면에서 막대 끝(가로는 오른쪽, 세로는 위)을 끌어 바꿉니다. 자유 배치에서는 칸의 모서리를 끕니다."),
                 s => s.Buffs.Of(k).Thickness, (s, v) => s.Buffs.Edit(k).Thickness = v)];
     }
 
@@ -648,7 +475,7 @@ public partial class SettingsWindow : Window
         Button Key(string action, Func<string> get, Action<string> set) => keys[action] = KeyField(get, v => { set(v); Changed(); Mark(); });
         p.Children.Add(Row("편집 모드", Key(nameof(h.EditMode), () => h.EditMode, v => h.EditMode = v)));
         p.Children.Add(Row("오버레이 표시 켜기/끄기", Key(nameof(h.ToggleOverlay), () => h.ToggleOverlay, v => h.ToggleOverlay = v)));
-        p.Children.Add(Row("스킬창 다시 맞추기 (직업 확인 포함)", Key(nameof(h.DetectCharacter), () => h.DetectCharacter, v => h.DetectCharacter = v)));
+        p.Children.Add(Row("자동 맞추기 (직업 확인 포함)", Key(nameof(h.DetectCharacter), () => h.DetectCharacter, v => h.DetectCharacter = v)));
         // A key that may be left unset, with 지우기 (off while there is nothing to clear).
         FormRow Clearable(string label, string action, Func<string> get, Action<string> set)
         {
@@ -659,6 +486,7 @@ public partial class SettingsWindow : Window
         p.Children.Add(Clearable("직업각인 다시 읽기", nameof(h.DetectSubclass), () => h.DetectSubclass, v => h.DetectSubclass = v));
         p.Children.Add(Clearable("아이콘 다시 읽기", nameof(h.RereadIcons), () => h.RereadIcons, v => h.RereadIcons = v));
         p.Children.Add(Clearable("즉시 화면 캡처", nameof(h.CaptureNow), () => h.CaptureNow, v => h.CaptureNow = v));
+        p.Children.Add(Clearable("스킬 정보", nameof(h.SkillInfo), () => h.SkillInfo, v => h.SkillInfo = v));
         p.Children.Add(HelpRow("테스트 모드 (맨 앞 창)", "로스트아크 대신 맨 앞 창(게임 영상 등)을 읽어 오버레이를 테스트합니다. 다시 누르면 꺼집니다. 트레이 → 테스트 모드에서 창을 고를 수도 있습니다. 테스트 모드에서 맞춘 스킬창은 저장되지 않습니다.", Key(nameof(h.TestMode), () => h.TestMode, v => h.TestMode = v)));
         // 오버레이 프로필 1–5 (위치, 크기, 판 색; set up in the 레이아웃 편집기): unset by default, so each can be cleared again.
         (Func<string>, Action<string>)[] profiles = [(() => h.Profile1, v => h.Profile1 = v), (() => h.Profile2, v => h.Profile2 = v),
@@ -696,7 +524,7 @@ public partial class SettingsWindow : Window
     /// <paramref name="warnGold"/> rows when it is hard to tell from the gold frame (금색 테두리).</summary>
     UIElement ColorRow(UIElement label, string value, Action<string> set, bool swatch, bool warnDark = false, bool warnGold = false)
     {
-        var preview = new Border { Width = swatch ? 64 : 22, Height = swatch ? 34 : 22, CornerRadius = new(swatch ? 0 : 2) };
+        var preview = Fades(new Border { Width = swatch ? 64 : 22, Height = swatch ? 34 : 22, CornerRadius = new(swatch ? 0 : 2) });
         var warn = new TextBlock { Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair), Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
         warn.SetResourceReference(TextBlock.ForegroundProperty, CautionBrushKey);
         void Show(Color c)
@@ -711,7 +539,7 @@ public partial class SettingsWindow : Window
             warn.Text = string.Join(" · ", problems);
             warn.Visibility = problems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
-        var box = new TextBox { Text = value, Width = 96, VerticalContentAlignment = VerticalAlignment.Center };
+        var box = Fades(new TextBox { Text = value, Width = 96, VerticalContentAlignment = VerticalAlignment.Center });
         box.TextChanged += (_, _) =>
         {
             if (UiColor.TryParse(box.Text) is not { } c)

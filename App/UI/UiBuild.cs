@@ -9,7 +9,7 @@ using GaugeOverlay.App.Platform;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>The settings forms' building blocks: headings, rows, check boxes, sliders, key fields, the ? help mark. Used by
-/// 설정 and the first-run window (<c>using static</c>).</summary>
+/// 설정 (<c>using static</c>).</summary>
 internal static class UiBuild
 {
     /// <summary>Set by 설정 while it fills its sections: each setting row reports its label, help, element and, for rows that
@@ -102,8 +102,12 @@ internal static class UiBuild
         return p;
     }
 
-    internal static TextBlock Heading(string text, bool first = false, string? help = null) =>
-        Break(Helped(new() { FontSize = Tokens.Font.Section, FontWeight = FontWeights.SemiBold, Margin = new(0, first ? 0 : Tokens.Space.Section, 0, Tokens.Space.Gap) }, text, help));
+    internal static TextBlock Heading(string text, bool first = false, string? help = null)
+    {
+        var heading = Break(Helped(new() { FontSize = Tokens.Font.Section, FontWeight = FontWeights.SemiBold, Margin = new(0, first ? 0 : Tokens.Space.Section, 0, Tokens.Space.Gap) }, text, help));
+        CardStack.SetTitle(heading, CardTitle.Heading);   // drawn inside the top of the card of the rows under it (CardStack)
+        return heading;
+    }
 
     /// <summary>A heading stands between setting cards, not in one.</summary>
     internal static TextBlock Break(TextBlock t)
@@ -154,7 +158,30 @@ internal static class UiBuild
 
     /// <summary>A row label with its ?.</summary>
     internal static TextBlock HelpLabel(string text, string? help) =>
-        Helped(new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, text, help);
+        Greys(Helped(new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, text, help));
+
+    /// <summary>A row label in the Disabled colour while its row is off, as Fluent's controls beside it: a setting not in
+    /// effect shows greyed (user, 2026-11-23). Muted labels go back to Muted.</summary>
+    internal static TextBlock Greys(TextBlock t)
+    {
+        bool muted = t.ReadLocalValue(TextBlock.ForegroundProperty) != DependencyProperty.UnsetValue;
+        t.IsEnabledChanged += (_, _) =>
+        {
+            if (!t.IsEnabled) t.SetResourceReference(TextBlock.ForegroundProperty, Themes.DisabledBrushKey);
+            else if (muted) t.SetResourceReference(TextBlock.ForegroundProperty, MutedKey);
+            else t.ClearValue(TextBlock.ForegroundProperty);
+        };
+        return t;
+    }
+
+    const double OffOpacity = 0.4;
+
+    /// <summary>For what has no disabled look of its own (a swatch, a hex box's value, a slider's thumb): faded while its row is off.</summary>
+    internal static T Fades<T>(T e) where T : UIElement
+    {
+        e.IsEnabledChanged += (_, _) => { if (e.IsEnabled) e.ClearValue(UIElement.OpacityProperty); else e.Opacity = OffOpacity; };
+        return e;
+    }
 
     internal static TextBlock Note(string text)
     {
@@ -206,7 +233,7 @@ internal static class UiBuild
     internal static TextBlock Label(string text, double opacity = 1)
     {
         var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        return opacity < 1 ? Muted(label) : label;
+        return Greys(opacity < 1 ? Muted(label) : label);
     }
 
     /// <summary>Why a control is off (system.md "States"): a Hint-tier line under it, shown only while <paramref name="off"/>; the
@@ -230,7 +257,7 @@ internal static class UiBuild
     /// <summary>What a row reports (system.md "Type", Value tier): SemiBold in the Text colour, so a state is told from a name and
     /// stays dark in 밝게 where Muted is pale.</summary>
     internal static TextBlock Value(string text) =>
-        new() { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        Greys(new() { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
 
     /// <summary>A row label with its ? saying what the row does.</summary>
     internal static TextBlock Described(string label, string description) => HelpLabel(label, description);
@@ -342,12 +369,13 @@ internal static class UiBuild
     internal static UIElement SliderRow(string label, double min, double max, double value, double step,
         Func<double, string> format, Action<double> set, Action changed, string? help = null)
     {
-        var text = new TextBlock { Text = format(value), Width = SliderValueWidth, VerticalAlignment = VerticalAlignment.Center };
+        var text = Greys(new TextBlock { Text = format(value), Width = SliderValueWidth, VerticalAlignment = VerticalAlignment.Center });
         var slider = new Slider
         {
             Minimum = min, Maximum = max, Value = value, Width = Tokens.Row.Medium - Tokens.Space.Gap - SliderValueWidth, MinWidth = 120, TickFrequency = step,
             IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
         };
+        Fades(slider);
         slider.ValueChanged += (_, e) => { set(e.NewValue); text.Text = format(e.NewValue); changed(); };
         var row = new FormRow(HelpLabel(label, help), Wrap(slider, text));
         Report?.Invoke(label.Trim(), help, row, () => SliderRow(label, min, max, value, step, format, set, changed, help));

@@ -16,7 +16,7 @@ public sealed class Updater : IDisposable
 
     /// <summary>Where downloads are unpacked: %LOCALAPPDATA%\GaugeOverlay\update.</summary>
     public static string UpdateDir { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GaugeOverlay", "update");
+        Path.Combine(AppPaths.Local, "update");
 
     /// <summary>The running version (the csproj's &lt;Version&gt;).</summary>
     public static Version Current { get; } = typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0);

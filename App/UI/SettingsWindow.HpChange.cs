@@ -203,8 +203,11 @@ public partial class SettingsWindow
             bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;   // the file stays free for 확정 / 삭제 to delete
             bmp.UriSource = new Uri(file);
             bmp.EndInit();
-            p.Children.Add(Row("", new System.Windows.Controls.Image { Source = bmp, Height = CropHeight, Stretch = System.Windows.Media.Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "이 값을 읽은 화면 (보스 체력 줄)" }));
+            p.Children.Add(Row("", new System.Windows.Controls.Image
+            {
+                Source = bmp, Height = CropHeight, Stretch = System.Windows.Media.Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "이 값을 읽은 화면 (보스 체력 줄)"
+            }));
         }
         catch (Exception e)   // a broken file shows no picture, never breaks the page
         {

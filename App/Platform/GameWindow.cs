@@ -15,11 +15,12 @@ public static partial class GameWindow
     /// game process isn't looked for.</summary>
     public static volatile bool TestMode;
 
-    /// <summary>테스트 모드 → 강화 읽기 (reinforced-reader.plan.md): buffs, debuffs, 전분, the boss's HP and 암수 read for compressed
-    /// video (cleaned, several ways, checked against the fight; more CPU). Only with <see cref="TestMode"/>; off at start.</summary>
-    public static volatile bool Reinforced;
+    /// <summary>테스트 모드's 강화 읽기 (reinforced-reader.plan.md): buffs, debuffs, 전분, the boss's HP and 암수 read for compressed
+    /// video (cleaned, several ways, checked against the fight; more CPU). Always on in 테스트 모드 (user, 2026-11-21); off only
+    /// for a replay with GAUGE_REINFORCED=0, to test the game's own reads on video.</summary>
+    public static volatile bool Reinforced = true;
 
-    /// <summary>The 강화 readers are in use: 테스트 모드 with 강화 읽기 on. The game always reads as it is.</summary>
+    /// <summary>The 강화 readers are in use: 테스트 모드 (unless a replay turned them off). The game always reads as it is.</summary>
     public static bool ReadsReinforced => TestMode && Reinforced;
 
     static IntPtr _front, _picked;
@@ -123,11 +124,16 @@ public static partial class GameWindow
         if (IsIconic(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
 
-    /// <summary>The main window of the first process called <paramref name="process"/>, or zero.</summary>
-    public static IntPtr MainWindowOf(string process)
+    /// <summary>The main window of the first process called <paramref name="process"/>, or zero. With a
+    /// <paramref name="title"/>, only a main window with exactly that title counts (parallel replays: each player has its own).</summary>
+    public static IntPtr MainWindowOf(string process, string? title = null)
     {
         var procs = Process.GetProcessesByName(process);
-        try { return procs.Select(p => p.MainWindowHandle).FirstOrDefault(h => h != 0); }
+        try
+        {
+            return procs.Where(p => title is null || p.MainWindowTitle == title)
+                .Select(p => p.MainWindowHandle).FirstOrDefault(h => h != 0);
+        }
         finally { foreach (var p in procs) p.Dispose(); }
     }
 
@@ -205,11 +211,14 @@ public static partial class GameWindow
 
     /// <summary>Top-level windows in z-order: parent, class and title all zero (no filter).</summary>
     [LibraryImport("user32.dll")] private static partial IntPtr FindWindowExW(IntPtr parent, IntPtr after, IntPtr cls, IntPtr title);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsWindowVisible(IntPtr hwnd);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsIconic(IntPtr hwnd);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ShowWindow(IntPtr hwnd, int cmd);
     [LibraryImport("user32.dll")] private static partial IntPtr GetWindow(IntPtr hwnd, uint cmd);
     [LibraryImport("user32.dll")] private static partial long GetWindowLongPtrW(IntPtr hwnd, int index);
@@ -222,20 +231,25 @@ public static partial class GameWindow
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
 
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(IntPtr hwnd);
     [LibraryImport("user32.dll")] private static partial IntPtr GetForegroundWindow();
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int GetClassNameW(IntPtr hwnd, [Out] char[] name, int max);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsWindow(IntPtr hwnd);
     [LibraryImport("user32.dll")] private static partial uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetClientRect(IntPtr hwnd, out RECT rect);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ClientToScreen(IntPtr hwnd, ref POINT point);
     [LibraryImport("user32.dll")]
     private static partial IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
 }

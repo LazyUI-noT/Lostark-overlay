@@ -12,15 +12,19 @@ namespace GaugeOverlay.App.UI;
 /// <summary>화면 인식 설정 (Phase 5): the game screen at its proportions with one thin box per reader where it reads, in its
 /// map colour with its 감지 중 mark. A ✓ or ! box shows the engine's picture of the moment it turned; a ? box is dashed with no
 /// picture. A click picks a box: under the screen its Live (that box only, 2/s), 일시정지 (keeps the picture, captures
-/// nothing), 확대 (the screen zoomed onto it) and its result. 화면 찍기 puts the whole screen behind (kept in memory, never
-/// saved). Leaving the page turns Live off. A box 위치 조정 moves can be placed here too (SettingsWindow.DetectPlace.cs), and the
+/// nothing), 확대 (the screen zoomed onto it) and its result. Each label says what its picture is (DetectBoard.Tag: the kept moment's
+/// time, Live, 다시 찍는 중 after a move) and flashes once when a new one comes. 화면 찍기 saves a whole screen per game-area size to
+/// put behind the boxes (SettingsWindow.ReadingShots.cs). Leaving the page turns Live off. A box 위치 조정 moves can be placed here too (SettingsWindow.DetectPlace.cs), and the
 /// picked box's rows of the old 진단 table sit under the screen.</summary>
 public partial class SettingsWindow
 {
     const string SecDetect = AreaDetect;   // was 읽는 자리, a section of 화면·인식 (rail-split.plan.md)
     readonly CardStack _secDetect = new();
     readonly Canvas _detectScreen = new() { ClipToBounds = true };
-    readonly WrapPanel _detectTools = new() { Margin = new(0, Tokens.Space.Gap, 0, 0) };
+    readonly WrapPanel _detectTools = new();
+    /// <summary>The panels (<see cref="DetectPlace.Pages"/>): one group of boxes drawn at a time over the same screen.</summary>
+    readonly StackPanel _detectPages = new() { Orientation = Orientation.Horizontal, Margin = new(0, 0, Tokens.Space.Section, 0) };
+    int _detectPage;
     readonly TextBlock _detectDetail = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Gap, 0, 0) };
     IReadOnlyDictionary<string, PixelRect> _detectAreas = new Dictionary<string, PixelRect>();
     IReadOnlyDictionary<string, DetectPicture> _detectPictures = new Dictionary<string, DetectPicture>();
@@ -30,6 +34,8 @@ public partial class SettingsWindow
     (ImageSource Picture, PixelRect Area)? _detectShot;   // frozen once at 화면 찍기, reused by every redraw
     readonly Dictionary<Core.Domain.Image, ImageSource> _detectBitmaps = [];   // each engine picture made once, by its image
     DetectPicture? _detectLive;
+    IReadOnlySet<string> _detectRetakes = new HashSet<string>();   // moved boxes waiting for their new picture
+    readonly Dictionary<string, DateTime?> _detectTagSeen = [];   // each box's kept picture time when last drawn: a new one flashes its label
     string? _detectPicked, _detectLiveId;
     bool _detectPaused, _detectHooked;
     string _detectDrawn = "";
@@ -39,8 +45,8 @@ public partial class SettingsWindow
 
     void FillDetect()
     {
-        const string lead = "게임 화면에서 기능마다 읽는 자리입니다. 테두리 색은 기능 맵과 같습니다. ✓ 읽는 중, ? 아직 찾는 중, ! 읽어야 하는데 못 읽음. "
-            + "✓와 !는 표시가 바뀐 순간의 화면을 보여 줍니다. 칸을 누르면 위의 Live로 지금 화면을 보고, 아래에서 그 칸이 읽은 값을 봅니다. 칸 모서리의 자리 맞추기를 누르면(Enter, 두 번 누르기) 크게 보며 옮길 수 있습니다. 저장한 화면에 없는 칸은 테두리만 보입니다.";
+        const string lead = "게임 화면에서 기능마다 읽는 자리입니다. 칸은 스킬 · 버프, 레이드, 파티 · 메뉴로 나누어 보여 줍니다. 테두리 색은 기능 맵과 같습니다. ✓ 읽는 중, ? 아직 찾는 중, ! 읽어야 하는데 못 읽음. "
+            + "✓와 !는 표시가 바뀐 순간의 화면을 보여 주고, 칸 이름 옆에 찍은 시각을 적습니다. 칸을 옮기면 새 자리를 한 번 다시 찍습니다. 칸을 누르면 위의 Live로 지금 화면을 보고, 아래에서 그 칸이 읽은 값을 봅니다. 칸 모서리의 자리 맞추기를 누르면(Enter, 두 번 누르기) 크게 보며 옮길 수 있습니다. 저장한 화면에 없는 칸은 테두리만 보입니다.";
         var p = Refill(_secDetect, SecDetect, lead);
         if (!_detectHooked)
         {
@@ -53,13 +59,14 @@ public partial class SettingsWindow
         ReadingRows(p);
         _placeWindow?.Close();   // a refill (profile switch, tray pick) re-hosts the canvas: the zoom window gives it back first
         Detach(_detectScreen);
+        Detach(_detectPages);
         Detach(_detectTools);
         Detach(_detectDetail);
         Detach(_placeExample);
         Detach(_diag);
         var host = new Viewbox { Child = _detectScreen, Stretch = Stretch.Uniform, MaxHeight = 560, HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, 0) };
         CardStack.SetBreak(host, true);
-        p.Children.Add(_detectTools);   // Live above the screen; 자리 맞추기 sits on the picked box (user, 2026-11-17)
+        p.Children.Add(new WrapPanel { Margin = new(0, Tokens.Space.Gap, 0, 0), Children = { _detectPages, _detectTools } });   // one row: the panels, then Live above the screen; 자리 맞추기 sits on the picked box (user, 2026-11-17)
         p.Children.Add(host);
         p.Children.Add(_detectDetail);
         p.Children.Add(_placeExample);
@@ -74,6 +81,7 @@ public partial class SettingsWindow
     void DetectAreasChanged(Snapshot mine)
     {
         (_detectAreas, _detectView, _detectPictures, _detectGrid) = (mine.DetectAreas, mine.DetectView, mine.DetectPictures, mine.DetectGrid);
+        _detectRetakes = mine.DetectRetakes;
         if (!_detectPaused) _detectLive = mine.DetectLive is { } picture && picture.Id == _detectLiveId ? picture : null;   // paused: the last picture stays; a late one of another box never shows
         foreach (var gone in _detectBitmaps.Keys.Where(k => k != _detectLive?.Picture && !_detectPictures.Values.Any(p => p.Picture == k)).ToList()) _detectBitmaps.Remove(gone);
         if (_secDetect.IsVisible) ReadingViewChanged();   // another game-area size: its own saved pictures
@@ -82,7 +90,7 @@ public partial class SettingsWindow
     }
 
     string DetectSignature() => string.Join(";", _detectAreas.Select(a => $"{a.Key}{a.Value}{_detect.GetValueOrDefault(a.Key)?.Mark}{_detectPictures.GetValueOrDefault(a.Key)?.At}"))
-        + _detectView + _detectLive?.At;
+        + _detectView + _detectLive?.At + string.Join(",", _detectRetakes);
 
     void SetLive(string? id)
     {
@@ -95,7 +103,9 @@ public partial class SettingsWindow
     {
         _detectDrawn = DetectSignature();
         _detectScreen.Children.Clear();
-        var areas = ShownAreas();
+        if (_placeWindow is null && DetectPlace.PageOf(_detectPicked) is { } pickedPage) TurnTo(pickedPage);   // a chip or 진단 picked a box of another panel
+        var page = DetectPlace.Pages[_detectPage].Ids;
+        var areas = ShownAreas().Where(a => page.Contains(a.Key)).ToDictionary();
         // The screen: the picture's area when one was taken, else the game area the reads use; 확대 shows the picked box's.
         var screen = _detectShot is { } shot ? shot.Area : new PixelRect(_detectView.X, _detectView.Y, _detectView.Width, _detectView.Height);
         if (_placeFrame is { } framed) screen = framed;   // the zoom window: framed on its box
@@ -135,10 +145,12 @@ public partial class SettingsWindow
             var d = _detect.GetValueOrDefault(id);
             // Live (or paused) for this box, else the stored moment of a ✓ / !; a ? shows none.
             bool off = OffPicture(id);   // not on the saved picture shown: outline only, still picked and placed (user, 2026-11-17)
-            var picture = off ? null : id == _detectLiveId && _detectLive is { } live ? live : d is { Mark: not DetectMark.Waiting } ? _detectPictures.GetValueOrDefault(id) : null;
+            var stored = d is { Mark: not DetectMark.Waiting } ? _detectPictures.GetValueOrDefault(id) : null;
+            var picture = off ? null : id == _detectLiveId && _detectLive is { } live ? live : stored;
             if (picture is not null) PlacePicture(BitmapOf(picture), picture.Area, screen);
             var colour = (Color)ColorConverter.ConvertFromString(look.Color);
-            var mark = id == DetectPlace.DebuffRow ? "" : d is null ? " (꺼짐)" : d.Mark switch { DetectMark.Concrete => " ✓", DetectMark.Failed => " !", _ => " ?" };
+            bool moved = stored is not null && DetectBoard.Around(area, _detectView) is { } now && now != stored.Area;   // a ! box keeps what failed
+            var tag = id == DetectPlace.DebuffRow ? "" : DetectBoard.Tag(d, off ? null : stored?.Taken, _detectRetakes.Contains(id), id == _detectLiveId, _detectPaused, moved);
             bool movable = _place is not null && DetectPlace.PartOf(id) is not null;
             var frame = new Rectangle
             {
@@ -150,8 +162,10 @@ public partial class SettingsWindow
             var label = new Border
             {
                 Background = new SolidColorBrush(colour), Padding = new(Tokens.Space.Tight, 0, Tokens.Space.Tight, 0), IsHitTestVisible = false,
-                Child = new TextBlock { Text = look.Title + mark + (id == _detectLiveId ? (_detectPaused ? " · 일시정지" : " · Live") : ""), Foreground = Brushes.White, FontSize = font },
+                Child = new TextBlock { Text = look.Title + tag, Foreground = Brushes.White, FontSize = font },
             };
+            if (_detectTagSeen.TryGetValue(id, out var seen) && stored?.Taken is { } taken && seen != taken) UiMotion.Flash(label);   // a new picture came in
+            _detectTagSeen[id] = stored?.Taken;
             // A box being placed draws its own guides. The full view only shows where things are (no adjusting there), so its
             // grids are hairlines that don't crowd the boxes (user, 2026-11-18); the zoom window keeps them readable.
             if (!movable) AddGrid(id, area, colour, _placeWindow is null ? Px(FullViewGridPx) : stroke / 2, screen, _placeWindow is null ? FullViewGridOpacity : GridOpacity);
@@ -176,6 +190,7 @@ public partial class SettingsWindow
     /// <summary>The picked box's buttons, its result, and its table rows under the screen.</summary>
     void DrawTools()
     {
+        DrawPages();
         _detectTools.Children.Clear();
         _detectDetail.Text = DetectDetail() + (_placeWindow is null ? PlaceLine() : "");
         PlaceWindowState();
@@ -209,6 +224,47 @@ public partial class SettingsWindow
         if (left + w > screen.Width) left = Math.Max(0, area.Right - screen.X - w);
         Canvas.SetLeft(b, left);
         Canvas.SetTop(b, Math.Clamp(area.Y - screen.Y - h - gap, 0, Math.Max(0, screen.Height - h)));
+    }
+
+    /// <summary>One toggle per panel, the shown one pressed; a panel holding a box marked ! says so in its name. Made once: a
+    /// redraw from the engine keeps the keyboard focus.</summary>
+    void DrawPages()
+    {
+        for (int i = _detectPages.Children.Count; i < DetectPlace.Pages.Length; i++)
+        {
+            int at = i;
+            var made = new System.Windows.Controls.Primitives.ToggleButton { MinWidth = 96, Margin = new(0, 0, Tokens.Space.Tight, 0) };
+            made.Click += (_, _) => ShowPage(at);
+            _detectPages.Children.Add(made);
+        }
+        for (int i = 0; i < DetectPlace.Pages.Length; i++)
+        {
+            var (name, ids) = DetectPlace.Pages[i];
+            bool failed = ids.Any(id => _detect.GetValueOrDefault(id)?.Mark == DetectMark.Failed);
+            var b = (System.Windows.Controls.Primitives.ToggleButton)_detectPages.Children[i];
+            (b.Content, b.IsChecked, b.IsEnabled) = (failed ? $"{name} !" : name, i == _detectPage, _placeWindow is null);   // the zoom window stays on its box's panel
+            b.ToolTip = string.Join(", ", ids.Select(id => LookOf(id)?.Title ?? id)) + (failed ? " · 못 읽는 칸이 있습니다." : "");
+        }
+    }
+
+    /// <summary>Panel <paramref name="i"/>: its first box with a place is picked (Live goes off with the box left).</summary>
+    void ShowPage(int i)
+    {
+        if (i != _detectPage)
+        {
+            TurnTo(i);
+            var ids = DetectPlace.Pages[i].Ids;
+            _detectPicked = ids.FirstOrDefault(ShownAreas().ContainsKey) ?? ids[0];
+        }
+        DrawDetect();
+    }
+
+    /// <summary>Another panel is drawn from now on: Live of a box it doesn't hold goes off, and a placing note of the last one goes.</summary>
+    void TurnTo(int i)
+    {
+        if (i == _detectPage) return;
+        (_detectPage, _placeNote) = (i, "");
+        if (_detectLiveId is { } live && !DetectPlace.Pages[i].Ids.Contains(live)) SetLive(null);
     }
 
     Button Tool(string text, Action act, bool enabled = true)

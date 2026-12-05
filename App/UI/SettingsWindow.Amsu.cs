@@ -9,17 +9,21 @@ public partial class SettingsWindow
 {
     void FillAmsu()
     {
-        var a = Target.Amsu;   // per 직업각인 entry, its switch too
+        var a = Target.Amsu;   // per 직업각인 entry; its switch and 읽기 빈도 are one for all
         var p = Refill(_secAmsu, "암흑수류탄", "보스에 걸린 암흑수류탄(20초)과 빛나는 암흑수류탄(25초) 중 오래 남은 쪽의 시간을 보여 줍니다. 내 화면에만 보입니다.");
-        p.Children.Add(CardBadge(LookGroup.암수));
-        p.Children.Add(DefaultedCheck(Check("암흑수류탄 읽기", a.On, v => a.On = v, () => { Changed(); Dispatcher.BeginInvoke(FillAmsu); },
-            "보스 체력바 아래 디버프 줄에서 읽습니다."), s => s.Amsu.On, (s, v) => s.Amsu.On = v, Target));
-        if (!a.On) return;
+        // The section's main switch, in its header; the rows grey while it is off (copy-merge.plan.md B).
+        // 암흑수류탄 읽기 is one for all (scope-list.plan.md 2b): the live value, the 편집 중 copy too (an older version reads the entry's).
+        _secAmsu.SetHeaderSwitch(Check("암흑수류탄 읽기", _s.Amsu.On, v => (a.On, _s.Amsu.On) = (v, v), () => { Changed(); Dispatcher.BeginInvoke(FillAmsu); },
+            "보스 체력바 아래 디버프 줄에서 읽습니다."), () => _s.Amsu.On);
         // The in-game sizes live in 인게임 설정 → 게임 설정 값 (user, 2026-11-12).
         p.Children.Add(Note("타겟 UI 버프 크기(보스)는 인게임 설정 → 게임 설정 값에서 게임과 같게 맞추세요. 읽을 칸 수도 그곳에 있습니다.\n폭탄과 남은 시간을 읽습니다. '+N'으로 밀려나면 마지막에 읽은 시간부터 계속 셉니다.\n1080p는 90%, 1080p 21:9 강제는 110%, 1440p 이상은 80%부터 읽습니다. HUD 크기가 80%면 한 단계 크게 맞추세요."));
 
+        p.Children.Add(Defaulted(HelpRow("암수 창 표시", "표시 안 함: 창만 숨기고 암흑수류탄은 계속 읽어 타임라인의 암수 줄에 씁니다.",
+            EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], a.Show ? ThreeWay.켜기 : ThreeWay.표시안함, v => a.Show = v == ThreeWay.켜기)),
+            s => s.Amsu.Show, (s, v) => s.Amsu.Show = v, Target));   // per 직업각인 in each profile with the rest of 암수 (user, 2026-12-02)
         p.Children.Add(Defaulted(HelpRow("읽기 빈도", "높음: 자주 읽어서 시간이 바로 맞습니다. 낮음: 폭탄이 없을 땐 1초마다 찾고, 찾으면 1초 동안 시간을 맞춘 뒤 3초 남을 때까지 1초마다만 확인합니다. 다른 사람이 다시 던져도 1초 안에 맞춰집니다. 암흑수류탄을 켠 뒤 프레임이 떨어지면 낮음을 써 보세요. 시간을 못 읽는 크기에서는 낮음으로 둬도 높음처럼 읽습니다.",
-            EnumCombo([(AmsuRate.높음, "높음 (정확)"), (AmsuRate.낮음, "낮음 (가벼움)")], a.Rate, v => a.Rate = v)), s => s.Amsu.Rate, (s, v) => s.Amsu.Rate = v, Target));
+            EnumCombo([(AmsuRate.높음, "높음 (정확)"), (AmsuRate.낮음, "낮음 (가벼움)")], _s.Amsu.Rate, v => (a.Rate, _s.Amsu.Rate) = (v, v))),
+            s => s.Amsu.Rate, (s, v) => (s.Amsu.Rate, _s.Amsu.Rate) = (v, v), Target));   // one for all (user, 2026-12-02): the live value, the 편집 중 copy too
         p.Children.Add(Defaulted(Row("표시 방식", EnumCombo([(AmsuLook.막대, "막대"), (AmsuLook.원, "원"), (AmsuLook.숫자, "숫자"), (AmsuLook.세로막대, "세로 막대 (버프 모양)")], a.Look,
             v => { a.Look = v; Dispatcher.BeginInvoke(FillAmsu); })), s => s.Amsu.Look, (s, v) => s.Amsu.Look = v, Target));
         if (a.Look == AmsuLook.세로막대)

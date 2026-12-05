@@ -97,9 +97,37 @@ public static class RaidData
 
     public static RaidGate? Find(IReadOnlyList<RaidGate> gates, string? id) => gates.FirstOrDefault(g => g.Id == id);
 
-    /// <summary>The gate and difficulty whose boss max HP is <paramref name="max"/>, or null.</summary>
-    public static (RaidGate Gate, string Difficulty)? ByHp(IReadOnlyList<RaidGate> gates, long? max) =>
-        max is { } m && gates.SelectMany(g => g.Hp.Where(h => h.Value == m).Select(h => (g, h.Key))).FirstOrDefault() is ({ } g, { } d) ? (g, d) : null;
+    /// <summary>The gate and difficulty whose boss max HP is <paramref name="max"/>, or null. The game writes the max in groups of
+    /// three digits ("1,197,954,508,761"), so a misread digit or two spoils a group or two, not the number (user, 2026-12-05): a max
+    /// with as many groups as a known one, at most <see cref="MaxGroupsOff"/> of them different and at least two the same, names
+    /// the closest gate when no other is as close (구원의 종탑 3단계, 2026-11-25 to 12-05: …571 for …574 and …764 for …761 left
+    /// five fights without a 관). An exact match first; two gates as close: none.</summary>
+    public static (RaidGate Gate, string Difficulty)? ByHp(IReadOnlyList<RaidGate> gates, long? max)
+    {
+        if (max is not { } m) return null;
+        var all = gates.SelectMany(g => g.Hp.Select(h => (Gate: g, Difficulty: h.Key, Hp: h.Value))).ToList();
+        if (all.FirstOrDefault(h => h.Hp == m) is { Gate: { } exact } e) return (exact, e.Difficulty);
+        int most = Math.Min(MaxGroupsOff, Groups(m) - 2);
+        var near = all.Select(h => (h.Gate, h.Difficulty, Off: GroupsOff(h.Hp, m) ?? int.MaxValue)).Where(h => h.Off <= most)
+            .OrderBy(h => h.Off).ToList();
+        return near.Count > 0 && (near.Count == 1 || near[1].Off > near[0].Off) ? (near[0].Gate, near[0].Difficulty) : null;
+    }
+
+    /// <summary>How many of the max's three-digit groups a misread may spoil and still name its gate.</summary>
+    public const int MaxGroupsOff = 2;
+
+    /// <summary>The number of three-digit groups the game shows for <paramref name="hp"/> ("1,197,954,508,761": 5).</summary>
+    public static int Groups(long hp) => hp <= 0 ? 1 : (hp.ToString(System.Globalization.CultureInfo.InvariantCulture).Length + 2) / 3;
+
+    /// <summary>How many three-digit groups differ between <paramref name="a"/> and <paramref name="b"/>; null when they have a
+    /// different number of groups.</summary>
+    public static int? GroupsOff(long a, long b)
+    {
+        if (a < 0 || b < 0 || Groups(a) != Groups(b)) return null;
+        int off = 0;
+        for (; a > 0 || b > 0; a /= 1000, b /= 1000) if (a % 1000 != b % 1000) off++;
+        return off;
+    }
 
     /// <summary>The HP in one line of a bar of <paramref name="max"/>: the gate by that exact HP, else by the fight's <paramref name="label"/>
     /// (a patch changes the HP, not the lines); null when the gate's lines aren't known.</summary>

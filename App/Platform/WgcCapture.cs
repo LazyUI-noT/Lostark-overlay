@@ -112,7 +112,7 @@ public sealed partial class WgcCapture : ICaptureSource
     private void OnFrameArrived(Direct3D11CaptureFramePool sender, object args)
     {
         try { _arrived.Set(); }
-        catch (ObjectDisposedException) { }
+        catch (ObjectDisposedException) { }   // a frame after Dispose (see above): nothing waits for it
     }
 
     public void Dispose()

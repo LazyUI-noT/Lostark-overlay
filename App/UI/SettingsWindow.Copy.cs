@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Threading;
 using GaugeOverlay.Core.Domain;
 
@@ -7,101 +8,91 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>복사 (settings-copy.plan.md): one page on 내 오버레이, opened from the 전체 view, for both kinds of copy: 프로필 n → m,
-/// and 직업각인 (or 기본) A → B or → 모든 직업각인, 나 or 파티원. What may be copied is <see cref="ClassPicker"/>'s and
-/// <see cref="ClassProfiles.Copy"/>'s decision; this file only asks and shows. Both blocks are off in Test.</summary>
+/// <summary>복사 (copy-merge.plan.md): one page on 내 오버레이, opened from the 전체 view. This file is the page, its buttons and
+/// 되돌리기; what is asked is in <c>SettingsWindow.CopyWindows.cs</c>. Off in Test.</summary>
 public partial class SettingsWindow
 {
     const string AllClasses = "*";   // 복사 → 대상: every 직업각인 and the template
-    const string CopyHelp = "프로필 복사는 고른 설정을 덮어쓰고, 바로 되돌릴 수 있습니다. 직업각인 복사는 복사할 것에서 고른 항목만 덮어씁니다. 크기는 파티원 설정에만 있습니다.";
+    const string CopyHelp = "고른 창의 설정을 다른 프로필이나 직업각인에 복사합니다. 프로필 전체도 복사할 수 있습니다. 방금 한 복사는 되돌릴 수 있습니다.";
     static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(5);
 
     readonly CardStack _secCopyLink = new();   // the 전체 view's way in
-    CopyParts _copyParts = CopyParts.Color | CopyParts.Size | CopyParts.Layout;
-    bool _copyFromMembers, _copyToMembers = true;
-    string? _copyFrom;               // 가져올 설정: null follows 편집 중
-    string _copyTo = AllClasses;
+    readonly StackPanel _copyFoot = new();     // what 복사 does, and its buttons: under the scrolled form, always in view
+    CopyUndo? _lastCopy;   // the latest 복사, until the next one or SettingsSwapped (not saved)
     string? _copyResult;
 
     /// <summary>The active profile's 설정 was overwritten by a copy: App puts the windows on its spots and sizes, as for a switch.</summary>
     public event Action? ProfileOverwritten;
 
-    string CopyFrom => ClassPicker.Normalize(_copyFrom, ShownClass, PickerEntries);
-
     /// <summary>The 전체 view's 복사 card: a button to the page.</summary>
     void FillCopyLink()
     {
-        var p = Refill(_secCopyLink, "복사", "프로필끼리, 또는 직업각인끼리 설정을 복사합니다.");
+        var p = Refill(_secCopyLink, "복사", "창 설정을 다른 프로필이나 직업각인에 복사합니다.");
         var open = new Button { Content = "복사 열기…", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = CopyHelp };
         open.Click += (_, _) => ShowCopy();
         p.Children.Add(open);
     }
 
-    /// <summary>The page: block 1 (프로필) and block 2 (직업각인 / 기본), both disabled in Test.</summary>
     void FillCopyPage()
     {
-        var p = Refill(_secCopy, "프로필 복사", CopyHelp);
+        var p = Refill(_secCopy, "복사", CopyHelp);
         p.IsEnabled = !_inTestProfile;
         if (_inTestProfile) p.Children.Add(Note("테스트 모드에서는 복사할 수 없습니다."));
-        FillProfileCopy(p);
-        p.Children.Add(Heading("직업각인 설정 복사"));
-        FillClassCopy(p);
+        FillCopyForm(p);
+        _copyFoot.IsEnabled = !_inTestProfile;
+        CopyActions(_copyFoot);
+    }
+
+    /// <summary>The form is filled again after the event that changed it has ended.</summary>
+    void RefillCopy() => Dispatcher.BeginInvoke(FillCopyPage);
+
+    /// <summary>Puts a scope mark after <paramref name="label"/>'s text: on the 복사 page it says what kind of setting the block or
+    /// the item copies, not the picked profile's (settings-redesign.plan.md: marks go where a scope applies).</summary>
+    static T CopyMark<T>(T label, Scope scope, bool small = false) where T : FrameworkElement
+    {
+        var text = label as TextBlock ?? (label as ContentControl)?.Content as TextBlock;
+        if (text is null) return label;
+        var mark = new ScopeMarkView(scope, small, ScopeMarks.CopyTip(scope)) { Margin = new(Tokens.Space.Gap, 0, 0, 0) };
+        text.Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
+        return label;
     }
 
     static ComboBox ProfileCombo(IEnumerable<int> profiles, int value, Action<int> set)
     {
         var c = Combo();
-        c.MinWidth = 90;
-        c.ItemsSource = profiles.Select(i => new ComboBoxItem { Content = $"{i + 1}", Tag = i }).ToList();
+        c.MinWidth = 120;
+        c.ItemsSource = profiles.Select(i => new ComboBoxItem { Content = $"프로필 {i + 1}", Tag = i }).ToList();
         c.SelectedItem = c.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == value);
         c.SelectionChanged += (_, _) => { if (c.SelectedItem is ComboBoxItem { Tag: int v } && v != value) set(v); };
         return c;
     }
 
-    /// <summary>From → to → what (user, 2026-11-13): 가져올 설정, 대상, 복사할 것, then the button with its note beside it.</summary>
-    void FillClassCopy(Panel p)
-    {
-        string from = CopyFrom;
-        var fromPick = PickCombo(ClassPicker.FavoritesFirst(PickerEntries, _s.FavoriteClasses), from, v => _copyFrom = v, _s.FavoriteClasses);
-        p.Children.Add(Row("가져올 설정", fromPick, PickSearch(fromPick, "가져올 설정"), Label("쪽"), SideCombo(_copyFromMembers, v => _copyFromMembers = v)));
-
-        var toFavorites = ClassPicker.CopyFavorites(_s.FavoriteClasses, _s.Characters);
-        var to = PickCombo(ClassPicker.FavoritesFirst(PickerEntries, toFavorites).Prepend(AllClasses), _copyTo, v => _copyTo = v, toFavorites);
-        string? Target() => _copyTo == AllClasses ? null : _copyTo;
-        var copy = CopyButton("복사",
-            () => ClassPicker.CopyRefusal(_copyParts, from, _copyFromMembers, Target(), _copyToMembers, _chars.Classes),
-            () => ClassPicker.CopyNeedsConfirm(Target()) ? ("정말 모든 직업각인에 복사", $"{from}>{_copyFromMembers}>{_copyToMembers}") : null,
-            text => { _copyResult = text; Dispatcher.BeginInvoke(FillCopyPage); }, () => RunClassCopy(from, Target()));
-        Themes.Primary(copy);
-        p.Children.Add(Row("대상", to, PickSearch(to, "복사 대상"), Label("쪽"), SideCombo(_copyToMembers, v => _copyToMembers = v)));
-
-        var parts = new List<UIElement>();
-        foreach (var (part, text) in new[] { (CopyParts.Color, "색"), (CopyParts.Size, "크기"), (CopyParts.Layout, "배치"), (CopyParts.Display, "표시"), (CopyParts.Aden, "아덴"), (CopyParts.Effects, "효과"),
-            (CopyParts.Progress, "쿨 진행 표시"), (CopyParts.Timer, "남은 쿨 (초)") })
-            parts.Add(Check(text, _copyParts.HasFlag(part), v => _copyParts = v ? _copyParts | part : _copyParts & ~part, () => { }));
-        p.Children.Add(Row("복사할 것", [.. parts]));
-
-        copy.HorizontalAlignment = HorizontalAlignment.Left;
-        p.Children.Add(copy);
-        p.Children.Add(ConfirmNote("대상이 모든 직업각인이면 한 번 더 눌러야 복사합니다."));
-        if (_copyResult is { } result) p.Children.Add(Note(result));
-    }
-
     /// <summary>What a copy button's second click is for, right under it (it was in the footer, far from the buttons).</summary>
     static TextBlock ConfirmNote(string text) => UiBuild.Muted(new() { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Hair, 0, 0) });
 
-    string RunClassCopy(string from, string? target)
+    /// <summary>After a 복사 or 되돌리기 into <paramref name="profile"/>: saved, and shown at once when it is the active one.</summary>
+    void AfterCopy(int profile)
     {
-        var c = ClassProfiles.Of(_s, from);
-        ClassProfile source = _copyFromMembers ? c.Members : c.Mine;
-        // 모든 직업각인: 기본 and every 직업각인 (party members: each class once, as theirs are the class's).
-        var targets = ClassPicker.CopyTargets(target, _chars.Classes, _copyToMembers)
-            .Select(n => ClassProfiles.Edit(_s, n)).Select(t => _copyToMembers ? (ClassProfile)t.Members : t.Mine).ToList();
-        ClassProfiles.Copy(_s, source, targets, _copyParts);
+        if (profile == _s.ActiveProfile) _copy = null;   // 편집 중's copy is stale: Changed must not keep it over the 복사 (Reload takes a new one)
         Changed();
-        bool membersSide = _copyFromMembers || _copyToMembers;
-        return $"{targets.Count(t => t != source)}곳에 복사했습니다."
-            + (membersSide && (_copyParts & (CopyParts.Progress | CopyParts.Timer)) != 0 ? " 쿨 진행 표시와 남은 쿨 (초)는 파티원 쪽에 복사되지 않습니다." : "");
+        if (profile == _s.ActiveProfile) ProfileOverwritten?.Invoke();
+    }
+
+    /// <summary>되돌리기 for the latest 복사 only: until the next one (not saved). It puts back the whole target profile, edits made
+    /// after the copy too, so it asks for a second click (user, 2026-11-24).</summary>
+    Button UndoButton(CopyUndo undo)
+    {
+        var b = CopyButton("되돌리기", () => null, () => ("정말 되돌리기", "undo"), text => { _copyResult = text; RefillCopy(); }, () =>
+        {
+            _lastCopy = null;
+            if (undo.Profile >= _s.Profiles.Count) return "되돌릴 수 없습니다.";
+            RecordStep();
+            bool done = _s.UndoCopy(undo);
+            AfterCopy(undo.Profile);
+            return done ? $"프로필 {undo.Profile + 1}: 복사 전으로 되돌렸습니다." : "되돌릴 수 없습니다.";
+        });
+        b.ToolTip = "방금 한 복사를 취소합니다. 복사 뒤에 그 프로필에서 바꾼 것도 함께 되돌립니다. 이미지는 되돌리지 않습니다.";
+        return b;
     }
 
     /// <summary>A copy button. A click first asks <paramref name="refuse"/> (a note, nothing runs); when <paramref name="confirm"/>
@@ -151,6 +142,7 @@ public partial class SettingsWindow
         Detach(_secCopy);
         Inspector.Children.Clear();
         Inspector.Children.Add(_secCopy);
-        InspectorFoot.Child = null;   // the confirm notes sit under their buttons
+        _secCopy.HidesLeadHeading = true;   // the head above names it
+        InspectorFoot.Child = _copyFoot;
     }
 }

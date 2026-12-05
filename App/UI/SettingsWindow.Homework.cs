@@ -134,8 +134,14 @@ public partial class SettingsWindow
 
     static string TierName(DifficultyTier tier) => tier switch
     {
-        DifficultyTier.Normal => "노말", DifficultyTier.Hard => "하드", DifficultyTier.Nightmare => "나메", DifficultyTier.Single => "싱글",
-        DifficultyTier.Matching => "매칭", DifficultyTier.Step1 => "1단계", DifficultyTier.Step2 => "2단계", _ => "3단계",
+        DifficultyTier.Normal => "노말",
+        DifficultyTier.Hard => "하드",
+        DifficultyTier.Nightmare => "나메",
+        DifficultyTier.Single => "싱글",
+        DifficultyTier.Matching => "매칭",
+        DifficultyTier.Step1 => "1단계",
+        DifficultyTier.Step2 => "2단계",
+        _ => "3단계",
     };
 
     UIElement CharacterCard(HomeworkService hw, HomeworkCharacter c, IReadOnlyList<HomeworkClear> clears)
@@ -143,8 +149,11 @@ public partial class SettingsWindow
         var card = new StackPanel { Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Block), Background = Brushes.Transparent, AllowDrop = true };   // a background: drops hit the gaps too
         var head = new WrapPanel();
         head.Children.Add(DragHandle(card, c));
-        var name = new TextBox { Text = c.Name, MinWidth = 90, FontWeight = FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0),
-            ToolTip = "캐릭터 이름. 잘못 읽혔으면 고칩니다. 이번 주 클리어와 전투 기록도 새 이름으로 옮깁니다. 이미 있는 이름으로 고치면 둘을 합칩니다." };
+        var name = new TextBox
+        {
+            Text = c.Name, MinWidth = 90, FontWeight = FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0),
+            ToolTip = "캐릭터 이름. 잘못 읽혔으면 고칩니다. 이번 주 클리어와 전투 기록도 새 이름으로 옮깁니다. 이미 있는 이름으로 고치면 둘을 합칩니다."
+        };
         bool done = false;   // the page is rebuilt after a rename, and the old box still gets its LostFocus
         void RenameTo()
         {
@@ -165,8 +174,11 @@ public partial class SettingsWindow
         name.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) RenameTo(); };
         head.Children.Add(name);
         if (c.FromCard)
-            head.Children.Add(Muted(new TextBlock { Text = "· 카드에서 읽음", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Block, 0),
-                ToolTip = "칸의 작은 글씨에서 읽은 이름입니다. 칸을 눌러 큰 글씨가 읽히면 그 이름으로 바뀝니다." }));
+            head.Children.Add(Muted(new TextBlock
+            {
+                Text = "· 카드에서 읽음", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Block, 0),
+                ToolTip = "칸의 작은 글씨에서 읽은 이름입니다. 칸을 눌러 큰 글씨가 읽히면 그 이름으로 바뀝니다."
+            }));
         if (c.ClassName is not null)
             head.Children.Add(Muted(new TextBlock { Text = RecordCharacter.Label(c.ClassName, c.Subclass), VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Block, 0) }));
         if (c.Name == hw.Current) head.Children.Add(Muted(new TextBlock { Text = "· 지금 플레이 중", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Block, 0) }));
@@ -215,8 +227,11 @@ public partial class SettingsWindow
     /// tab's order as it was shown.</summary>
     UIElement DragHandle(StackPanel card, HomeworkCharacter c)
     {
-        var handle = UiBuild.Muted(new TextBlock { Text = "≡", FontSize = Tokens.Font.Section, Cursor = System.Windows.Input.Cursors.SizeNS, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new(0, 0, Tokens.Space.Gap, 0), ToolTip = "끌어서 순서 바꾸기 (선택하고 ↑/↓도 됩니다)" });
+        var handle = UiBuild.Muted(new TextBlock
+        {
+            Text = "≡", FontSize = Tokens.Font.Section, Cursor = System.Windows.Input.Cursors.SizeNS, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new(0, 0, Tokens.Space.Gap, 0), ToolTip = "끌어서 순서 바꾸기 (선택하고 ↑/↓도 됩니다)"
+        });
         // The keyboard's way: focus ≡ (Tab) and ↑/↓ moves the card one place (audit 2026-11-12).
         var keys = UiBuild.Bare<Button>(handle, $"{c.Name} 순서: ↑/↓로 옮기기", $"hw-order:{c.Name}");
         (keys.VerticalAlignment, keys.Cursor) = (VerticalAlignment.Center, System.Windows.Input.Cursors.SizeNS);

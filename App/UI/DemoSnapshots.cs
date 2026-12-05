@@ -13,6 +13,9 @@ public sealed class DemoSnapshots
     const double Loop = 30;
     /// <summary>--meter-skill=name: the meter's 스킬 사용 횟수 line ("none": no data).</summary>
     public static MeterSkillLine? MeterSkillShown { get; set; }
+
+    /// <summary>--meter-waiting: the meter at a dungeon's entrance, before the first hit (support-hp.plan.md item 9).</summary>
+    public static bool MeterWaiting { get; set; }
     static readonly SlotId[] Aden = [SlotId.아덴2];
 
     /// <summary>The demo meter's boss is 세르카 [나이트메어]: the buff lock's cap for it (raids.json).</summary>
@@ -51,13 +54,19 @@ public sealed class DemoSnapshots
 
     /// <summary>A 공대 of eight sharing (two parties of three dealers and a support), <paramref name="timer"/> seconds into the
     /// record, with the minute and a half before it as history; "나" is id 1.</summary>
-    internal static MeterView DemoMeter(int timer, MeterScope scope = MeterScope.공대)
+    internal static MeterView DemoMeter(int timer, MeterScope scope = MeterScope.공대, bool? gameOrder = null)
     {
+        bool ordered = gameOrder ?? false;   // a preview with 게임 순서 따르기 on
         (string Name, int Class, MeterRole Role, int Party, double Share)[] who =
         [
             ("나", 0, MeterRole.딜러, 1, 0.27), ("민수", 0, MeterRole.딜러, 1, 0.22), ("지현", 0, MeterRole.딜러, 1, 0.19), ("하나", 0, MeterRole.서포터, 1, 0.31),
             ("철수", 0, MeterRole.딜러, 2, 0.12), ("영희", 0, MeterRole.딜러, 2, 0.09), ("수진", 0, MeterRole.딜러, 2, 0.06), ("도윤", 0, MeterRole.서포터, 2, 0.14),
         ];
+        // In game order: classes (소서리스 22, 블레이드 23, 데빌헌터 14, 바드 19, 리퍼 25, 기공사 10, 홀리나이트 2) and game slots
+        // (수진 sent none; 나 is slot 4, so the row order differs from the DPS order).
+        int[] classes = [22, 23, 14, 19, 25, 10, 23, 2];
+        int?[] slots = [4, 2, 1, 3, 1, 3, null, 2];
+        if (ordered) who = [.. who.Select((w, i) => (w.Name, classes[i], w.Role, w.Party, w.Share))];
         const long Boss = 4_200_000_000_000;
         List<MeterSample> At(int t) => [.. who.Select((w, i) =>
         {
@@ -72,10 +81,13 @@ public sealed class DemoSnapshots
         history.Add(Sec(timer), 1, rows);
         // 버프 분배 as a support would see it (the dealers only; "나" is a dealer here, so it is only for the look)
         IReadOnlyList<(ulong, string, double)> Split(params double[] s) => [(2, "민수", s[0]), (3, "지현", s[1]), (5, "철수", s[2])];
+        var order = ordered ? new MeterOrder(who.Select((w, i) => (Id: (ulong)i + 1, Place: new MeterPlace(w.Party, slots[i]))).ToDictionary(x => x.Id, x => x.Place)) : null;
+        if (order is not null) rows = order.Arrange(rows, 1);
         return BuffLock.Apply(new(rows, scope == MeterScope.나 ? null : MeterMath.Other(rows, Boss), Boss, timer, true, true, history, [0.97, 0.80, 0.42],
-            BuffSplit: [Split(0.42, 0.31, 0.27), Split(0.38, 0.36, 0.26), Split(0.29, 0.51, 0.20)], Skill: MeterSkillShown,
-            BossName: "고통의 마녀, 세르카 [나이트메어]",   // a long name: the header shortens it before the 비교 label
-            Ghost: new([.. Enumerable.Range(1, timer).Select(t => (Sec(t), (long)(Boss * 0.27 / timer * (0.9 + 0.1 * Math.Sin(t / 5.0)))))], MeterCompare.Kind.자동)), Services.BuffUnlock.Locked ? DemoBuffCap : null);   // 비교: an earlier fight, a little behind
+            BuffSplit: [Split(0.42, 0.31, 0.27), Split(0.38, 0.36, 0.26), Split(0.29, 0.51, 0.20)], Skill: MeterSkillShown, Order: order,
+            Dungeon: "세르카",
+            Ghost: new([.. Enumerable.Range(1, timer).Select(t => (Sec(t), (long)(Boss * 0.27 / timer * (0.9 + 0.1 * Math.Sin(t / 5.0)))))], MeterCompare.Kind.자동)), Services.BuffUnlock.Locked ? DemoBuffCap : null) with
+        { BossGate = "1관문", BossLevel = "나이트메어", Character = "가나다", Waiting = MeterWaiting, Prep = MeterWaiting ? new("고통의 마녀, 세르카", "바드 · 진실된 용맹 · 가나다?", Guess: true, Difficulty: "나이트메어") : null };   // 비교: an earlier fight, a little behind
     }
 
     /// <summary>Two 전투 기록 fights for --records: four players, a phase change, my casts and buff windows; the second a
@@ -123,8 +135,21 @@ public sealed class DemoSnapshots
                 [.. who.Select(w => new RecordMember(w.Name, w.Class, w.Role, 1))], samples, boss, [.. events.OrderBy(e => e.T)]);
         }
         // The first with the API's item level and 전투력 (lostark-api.plan.md phase 5), the second as an older record without.
-        return [Fight(4, 182, 95, 1.0) with { AmsuOn = true, ItemLevel = 1791.66, CombatPower = 5004.5, Character = "데모캐릭", Difficulty = "하드" },
-            Fight(40, 168, 88, 1.08) with { Kept = true, Character = "데모캐릭", Difficulty = "하드" }];   // a character: 「미터기 비교」 shows
+        // 파티 자리 (party-mates.plan.md): the first picked · read · locked, the second with no support seen. The first is the
+        // newest (--records-open opens it) and has one 대난투 zone, so the 표시 map's line pictures show 암수, 대난투 and 전투력.
+        var first = Fight(40, 182, 95, 1.0);
+        RecordEvent[] zone = [new(50, who[0].Name, RecordEventKind.대난투입장, 0), new(66, who[0].Name, RecordEventKind.대난투종료, 0)];
+        return [first with
+            {
+                Events = [.. first.Events.Concat(zone).OrderBy(e => e.T)],
+                AmsuOn = true, ItemLevel = 1791.66, CombatPower = 5004.5, Character = "데모캐릭", Difficulty = "하드", MyClassName = "브레이커", MySubclass = "권왕파천무",
+                Mates = [new(15, "포격강화", MateSource.직접), new(14, null, MateSource.파티창), new(19, "절실한구원", MateSource.각성기)],
+            },
+            Fight(4, 168, 88, 1.08) with
+            {
+                Kept = true, Character = "데모캐릭", Difficulty = "하드", MyClassName = "브레이커", MySubclass = "권왕파천무",   // a character: 「미터기 비교」 shows
+                Mates = [new(7, null, MateSource.파티창), new(22, null, MateSource.파티창), null],
+            }];
     }
 
     static bool Same(Snapshot a, Snapshot b) =>
@@ -167,10 +192,13 @@ public sealed class DemoSnapshots
 
         double gauge = t < 20 ? Math.Floor(t * 2) / 40 : 0.2;
         SlotState Lit(SlotId id) => State(id) with { Gold = id is SlotId.일반3 or SlotId.일반4 && t is >= 12 and < 18 };   // gold frame
-        return new Snapshot(s + Sec(t), [.. SlotInfo.All.Select(Lit)], t is >= 6 and < 16, gauge, All, [.. Aden]) { Buffs = Buffs(s, t), Debuffs = Debuffs(s, t, duelist),
+        return new Snapshot(s + Sec(t), [.. SlotInfo.All.Select(Lit)], t is >= 6 and < 16, gauge, All, [.. Aden])
+        {
+            Buffs = Buffs(s, t), Debuffs = Debuffs(s, t, duelist),
             Judgment = t < 1 ? JudgmentState.Ready : new JudgmentState(s + Sec(1)),   // 심판 at 1 s: its 6 s, then the 24 s cooldown
             Raid = new RaidStatus(null, 760 - (int)t, t is >= 5 and < 12), MeterView = DemoMeter(60 + (int)t),   // the 줄 수 창 glows at 755 for 7 s
-            Ring = new RingState(Math.Min(1, t % 10 / 8), Math.Min(1, (t + 5) % 10 / 8)), RingCue = new RingCue(t % 10 < 5 ? RingSide.기력 : RingSide.충격, t % 20 >= 10) };   // 기력·충격, drawn only for a class with a ring (--as=브레이커:…)
+            Ring = new RingState(Math.Min(1, t % 10 / 8), Math.Min(1, (t + 5) % 10 / 8)), RingCue = new RingCue(t % 10 < 5 ? RingSide.기력 : RingSide.충격, t % 20 >= 10), SupportBars = DemoSupportBars
+        };   // 기력·충격, drawn only for a class with a ring (--as=브레이커:…)
     }
 
     /// <summary>The debuff window: red with the boss at 6 red 2 blue (bring 1 red), the lightning from 5 s (6 s), a swap
@@ -216,8 +244,42 @@ public sealed class DemoSnapshots
             [SlotGroup.일반스킬], [], ClassId: 1);   // 워로드
     }
 
+    /// <summary>--support-hp=low: the 서포터 창's other sample (깜빡임 under 10%, one away, one stale); =all: every state.</summary>
+    internal static string? DemoSupport { get; set; }
+
+    /// <summary>The 서포터 창's sample: one healthy with a shield, one locked (광기) under a shield, one dead; with
+    /// <see cref="DemoSupport"/> low one flashing, one away, one stale; all: green, a shield over the end, yellow, red, flashing, dead, away, stale.</summary>
+    public static IReadOnlyList<SupportBar> DemoSupportBars => DemoSupport switch { "low" => SupportLowSample, "all" => SupportAllSample, _ => SupportSample };
+
+    static readonly IReadOnlyList<SupportBar> SupportAllSample =
+    [
+        new(2, 1, new Core.Vision.BarFill(0.76, 0.14, 0.10, 0), 0.76, false, false, false),
+        new(3, 19, new Core.Vision.BarFill(0.95, 0.35, 0, 0), 0.95, false, false, false),   // a shield over the bar's end (party-hp-read.plan.md)
+        new(3, 19, new Core.Vision.BarFill(0.12, 0.08, 0.05, 0.75), 0.48, false, false, false),
+        new(4, 17, new Core.Vision.BarFill(0.22, 0, 0.78, 0), 0.22, false, false, false),
+        new(2, 1, new Core.Vision.BarFill(0.07, 0, 0.93, 0), 0.07, false, false, false),
+        new(3, 19, new Core.Vision.BarFill(0, 0, 1, 0), 0, true, false, false),
+        new(4, 17, new Core.Vision.BarFill(0, 0, 0, 0), 0, false, true, false),
+        new(2, 1, new Core.Vision.BarFill(0.64, 0, 0.36, 0), 0.64, false, false, true),
+    ];
+
+    // Kept once: the window redraws only when the list changes (OverlayRenderer.SameDrawn).
+    static readonly IReadOnlyList<SupportBar> SupportLowSample =
+    [
+        new(2, 1, new Core.Vision.BarFill(0.07, 0, 0.93, 0), 0.07, false, false, false),
+        new(3, 19, new Core.Vision.BarFill(0, 0, 0, 0), 0, false, true, false),
+        new(4, 17, new Core.Vision.BarFill(0.40, 0, 0.60, 0), 0.40, false, false, true),
+    ];
+
+    static readonly IReadOnlyList<SupportBar> SupportSample =
+    [
+        new(2, 1, new Core.Vision.BarFill(0.76, 0.14, 0.10, 0), 0.76, false, false, false),
+        new(3, 19, new Core.Vision.BarFill(0.12, 0.08, 0.05, 0.75), 0.48, false, false, false),
+        new(4, 17, new Core.Vision.BarFill(0, 0, 1, 0), 0, true, false, false),
+    ];
+
     /// <summary>Static sample for edit mode: some ready, some mid-cooldown; draw it with slot time frozen at <paramref name="at"/>.</summary>
-    public static (Player Self, IReadOnlyList<Player> Peers) Sample(TimeSpan at, IReadOnlyCollection<SlotId>? adenSlots = null)
+    public static (Player Self, IReadOnlyList<Player> Peers) Sample(TimeSpan at, IReadOnlyCollection<SlotId>? adenSlots = null, bool? gameOrder = null)
     {
         SlotState State(SlotId id)
         {
@@ -227,8 +289,11 @@ public sealed class DemoSnapshots
             double total = 10 + i, left = total * (0.25 + 0.2 * (i % 4));
             return new(id, SlotPhase.Cooldown, at + Sec(left), Sec(total), false, at - Sec(total - left), Gold: gold);
         }
-        var snap = new Snapshot(at, [.. SlotInfo.All.Select(State)], true, 0.6, All, [.. adenSlots ?? Aden]) { Buffs = Buffs(at - Sec(4), 4), Debuffs = Debuffs(at - Sec(7), 7) with { Swap = new(at, at + Sec(3)) },
-            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95), Amsu = DemoAmsu(at, 13, true), Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력) };   // 심판 on, half its 6 s left; 줄 수 창 glowing
+        var snap = new Snapshot(at, [.. SlotInfo.All.Select(State)], true, 0.6, All, [.. adenSlots ?? Aden])
+        {
+            Buffs = Buffs(at - Sec(4), 4), Debuffs = Debuffs(at - Sec(7), 7) with { Swap = new(at, at + Sec(3)) },
+            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars
+        };   // 심판 on, half its 6 s left; 줄 수 창 glowing
         var peer = snap with { AwakeningChanged = false, Gauge = 0.35 };
         return (new Player("", snap),
             [new("파티원1", peer with { AdenSlots = [.. Aden], ClassId = 1 }), new("파티원2", peer with { Groups = [SlotGroup.일반스킬], AdenSlots = [], ClassId = 19 }),

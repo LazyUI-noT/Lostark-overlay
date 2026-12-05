@@ -19,10 +19,15 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
+        if (PackageIdentity.IsPackaged) UsePackageFolders();   // before anything reads AppPaths (the Store copy, App.Store.cs)
 
-        if (e.Args.Contains("--capture-test")) { Platform.CaptureSmokeTest.Run(this); return; }
-        if (e.Args.FirstOrDefault(a => a.StartsWith("--capture-test=")) is { } window) { Platform.CaptureSmokeTest.RunWindow(this, window["--capture-test=".Length..]); return; }
-        if (e.Args.Contains("--demo")) { StartDemo(e.Args); return; }
+        if (e.Args.Contains("--demo")) { StartDemo(e.Args); return; }   // it checks its flags itself, after its log is open
+        if (DevModes.Any(e.Args.Contains) && CommandLine.Unknown(e.Args) is { Count: > 0 } unknown)   // a typo is an error, not a silent default (user, 2026-11-29)
+        {
+            Trace.WriteLine($"[dev] unknown flag(s): {string.Join(" ", unknown)}");
+            Shutdown(2);
+            return;
+        }
         if (e.Args.Contains("--party-test")) { PartySelfTest.Run(this); return; }
         if (e.Args.Contains("--build-gauge")) { BuildGauge(e.Args); Shutdown(); return; }
         if (e.Args.Contains("--check-submission")) { CheckSubmission(e.Args); Shutdown(); return; }
@@ -31,8 +36,12 @@ public partial class App : Application
 
         // --updated: started by the old version after an update, which may still be exiting: wait for its lock.
         if (!AcquireSingleInstance(e.Args.Contains("--updated") ? UpdateHandover : TimeSpan.Zero)) { Shutdown(); return; }
+        if (PackageIdentity.IsPackaged) OfferImport();
         StartApp();
     }
+
+    /// <summary>The developer modes that check their flags like --demo; a normal start (or --updated) never refuses one.</summary>
+    static readonly string[] DevModes = ["--party-test", "--build-gauge", "--check-submission", "--trace-gauge", "--read-menu"];
 
     static readonly TimeSpan UpdateHandover = TimeSpan.FromSeconds(30);
     static readonly TimeSpan SaveOnExit = TimeSpan.FromSeconds(3);   // a fight record still being written when the app closes
@@ -41,6 +50,9 @@ public partial class App : Application
     static string Shot(string dir, string kind) =>
         File.Exists(Path.Combine(dir, $"gauge_{kind}.png")) ? Path.Combine(dir, $"gauge_{kind}.png") : Path.Combine(dir, $"{kind}.png");
 
+    /// <summary>The logs folder: %APPDATA%\GaugeOverlay\logs, or the Store copy's own (AppPaths).</summary>
+    static string LogDir => Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "logs");
+
     Mutex? _instance;
     readonly List<IDisposable> _owned = [];
     Action? _flush;   // final save on exit
@@ -48,7 +60,7 @@ public partial class App : Application
 
     bool AcquireSingleInstance(TimeSpan wait)
     {
-        var mutex = new Mutex(true, @"Local\GaugeOverlay.SingleInstance", out bool created);
+        var mutex = new Mutex(true, Core.Data.AppPaths.InstanceName(Core.Data.AppPaths.DataDir), out bool created);
         if (!created && wait > TimeSpan.Zero)
         {
             try { created = mutex.WaitOne(wait); }
@@ -65,13 +77,13 @@ public partial class App : Application
         if (_tray is null)
         {
             // Failed before any UI exists: without this the process would run invisibly and hold the single-instance mutex.
-            MessageBox.Show($"GaugeOverlay를 시작하지 못했습니다.\n\n{e.Exception.Message}\n\n로그: %APPDATA%\\GaugeOverlay\\logs", "GaugeOverlay", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"GaugeOverlay를 시작하지 못했습니다.\n\n{e.Exception.Message}\n\n로그: {LogDir}", "GaugeOverlay", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
         if (_errorShown) return;
         _errorShown = true;
-        _tray.Notify("오류가 생겼지만 GaugeOverlay는 계속 실행됩니다. 자세한 내용은 로그 파일(%APPDATA%\\GaugeOverlay\\logs)에 있습니다.", kind: NoticeKind.Problem);
+        _tray.Notify($"오류가 생겼지만 GaugeOverlay는 계속 실행됩니다. 자세한 내용은 로그 파일({LogDir})에 있습니다.", kind: NoticeKind.Problem);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -98,6 +110,7 @@ public partial class App : Application
     OverlayWindow _amsu = null!;   // 암수 창: the bomb on the boss
     OverlayWindow _raid = null!;   // 설정 → 레이드: the boss bar count
     OverlayWindow _meter = null!;   // DPS 미터기
+    OverlayWindow _support = null!;   // 서포터 창: my party's HP
     OverlayWindow _ring = null!;   // 기력·충격 창: 브레이커's ring
     OverlayTextWindow _shadow = null!;   // 그림자 레이드 기믹 체력, in the gimmick's fill bar
     OverlayTextWindow _shadowDealt = null!;   // 대난투's damage, easy to read, beside its number
@@ -107,7 +120,7 @@ public partial class App : Application
     IReadOnlyList<RaidGate> _raidGates = [];   // Profiles/raids.json
     string? _raidSeen;   // the gate 자동 인식 recognises now
     /// <summary>The windows besides yours that follow it: the party slots and the buff bars'.</summary>
-    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring];
+    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring, _support];
     bool AnyDragging => _overlay.Dragging || Others.Any(w => w.Dragging);
     SettingsWindow _settingsWindow = null!;
     AdjustLayer _layer = null!;
@@ -138,12 +151,14 @@ public partial class App : Application
         UpdateVisibility();
     }
 
-    /// <param name="changed">Runs after any edit of the settings object (settings window, first run, tray).</param>
+    /// <param name="changed">Runs after any edit of the settings object (settings window, tray).</param>
     void BuildUi(Settings settings, CharacterService characters, Action changed)
     {
         (_settings, _characters) = (settings, characters);
         _changed = changed;
         _overlay = new OverlayWindow(settings);
+        OverlayWindow.GameAreaNow = FollowedArea;   // window-anchor.plan.md: placed windows keep their share of the game area
+        OverlayWindow.ScaleNow = FollowScale;   // and are drawn at its share of its monitor's height
         _peers = [.. Enumerable.Range(0, Membership.PartySize - 1).Select(i => new OverlayWindow(settings, i))];
         _buffs = new OverlayWindow(settings, buffs: true);
         _gauge = new OverlayWindow(settings, gauge: true);
@@ -153,6 +168,7 @@ public partial class App : Application
         _raid = new OverlayWindow(settings, raid: true);
         _meter = new OverlayWindow(settings, meter: true);
         _ring = new OverlayWindow(settings, ring: true);
+        _support = new OverlayWindow(settings, support: true);
         _shadow = OverlayTextWindow.InBar(settings);
         _shadowDealt = OverlayTextWindow.Label(settings, textShare: 0.6, OverlayTextWindow.ShadowPart);   // about the size of the gimmick's number
         _bossHp = OverlayTextWindow.Label(settings, textShare: 0.5, OverlayTextWindow.BossHpPart);   // about the size of the boss's name
@@ -170,7 +186,7 @@ public partial class App : Application
         _settingsWindow.IsVisibleChanged += (_, _) => UpdateVisibility();   // 설정 acts as in front or closed, no 미리보기
         _settingsWindow.CanvasShownChanged += UpdateVisibility;             // the canvas draws the windows: the real ones hide
         foreach (var w in Others.Prepend(_overlay)) w.Closed += (_, _) => _quitting = true;   // they close only when the app quits
-        SessionEnding += (_, _) => _quitting = true;   // logoff closes 시작하기 too, maybe before the overlays
+        SessionEnding += (_, _) => _quitting = true;
         _hotkeys.Pressed += action => Dispatcher.BeginInvoke(() =>
         {
             if (action == nameof(HotkeySettings.EditMode)) SetEditMode(!_overlay.EditMode);
@@ -204,7 +220,7 @@ public partial class App : Application
         };
         _tray.CountToggled += on =>
         {
-            _settings.Raids.CountEnabled = on;
+            _settings.Raids.CountRead = on;   // 레이드 → 줄 수 읽기; 표시할 창 → 줄 수 창 hides only (TrayToggles)
             _settingsWindow.Reload();
             changed();
         };
@@ -247,6 +263,7 @@ public partial class App : Application
         _tray.SetProfile(_settings.ActiveProfile);
         _tray.SetRaid(_settings.Raids, _raidGates, _raidSeen);
         _tray.SetCaptureHidden(_settings.Overlay.ExcludeFromCapture);
+        _tray.SetStatusCard(_settings.StatusCard);
         _tray.SetCharacters(_characters.ClassTree, _settings.ActiveCharacter, _settings.FavoriteClasses);
         _tray.SetParts(part => TrayToggles.IsShown(_settings, part));
         UpdateVisibility();   // 오버레이 표시
@@ -317,8 +334,11 @@ public partial class App : Application
     {
         var party = _settings.Party;
         bool iAmSupport = _characters.Role == Role.서포터;
-        var placed = PartySlots.Assign(peers, party.SlotNames, PartySlots.SupportSlot(party, iAmSupport),
-            p => Emblems.Class(p.Snapshot.ClassId)?.Role == Role.서포터, _peers.Length);
+        bool Support(Player p) => Emblems.Class(p.Snapshot.ClassId)?.Role == Role.서포터;
+        int support = PartySlots.SupportSlot(party, iAmSupport);
+        var placed = party is { FollowGameOrder: true, GameNumber: { } mySlot } && _gameSlots.Count > 0
+            ? PartySlots.AssignByGame(peers, _gameSlots, mySlot, party.SlotNames, support, Support, _peers.Length)
+            : PartySlots.Assign(peers, party.SlotNames, support, Support, _peers.Length);
         for (int i = 0; i < _peers.Length; i++) _peers[i].Update(placed[i]);
         StackParty();
         _settingsWindow.SetPartyOrder([.. placed.Select(p => p?.Name)]);
@@ -354,9 +374,17 @@ public partial class App : Application
     /// <summary>The game is on screen to read: in front, or behind another app with Alt+Tab 중에도 항상 표시 on.</summary>
     bool GameSeen => _gameForeground || _gameBehind;
 
+    /// <summary>Dev (replay.ps1 on the main screen, user 2026-12-03): with GAUGE_OVERLAYS_FOCUS_ONLY=1 the overlays show over the
+    /// player only while it is in front; behind another app they hide and every read goes on (창 밖에서도 읽기).</summary>
+    static readonly bool FocusOnly = Environment.GetEnvironmentVariable("GAUGE_OVERLAYS_FOCUS_ONLY") == "1";
+
+    /// <summary>The overlays may show: always, but with <see cref="FocusOnly"/> only with the game (the player) in front.</summary>
+    bool FocusAllows => !FocusOnly || _gameForeground || _overlay.EditMode;
+
     /// <summary>Shows the last 숙제 tags again (null when none are up): set by ShowTags, run when the game is seen again.</summary>
     Action? _replayTags;
 
+    bool? _shownWas;   // the overlays' last shown state, logged on each change
     bool _quitting;   // an overlay window closed: the app is quitting, and 설정 hiding after it must not touch the closed ones
 
     void UpdateVisibility()
@@ -366,7 +394,9 @@ public partial class App : Application
         bool canvas = _settingsWindow.CanvasShown && _ownForeground;   // 설정's 내 오버레이 page draws the windows itself, while it is in front (minimized or behind the game it stays IsVisible)
         bool show = OverlayVisibility.Show(editMode: _overlay.EditMode, mode: o.Mode(), ownForeground: _ownForeground,
             gameForeground: _gameForeground || _gameBehind, hudVisible: _hudVisible, auto: o.Auto(), inDungeon: _inDungeon || !_settings.Meter.On || _autoAsAlways, firstRunDone: _settings.FirstRunDone,
-            canvasShown: canvas);
+            canvasShown: canvas) && FocusAllows;
+        if (show != _shownWas) Trace.WriteLine($"[vis] overlays {(show ? "shown" : "hidden")}: game in front {_gameForeground}, behind {_gameBehind}, 설정 {_ownForeground}, hud {_hudVisible}");
+        _shownWas = show;
         _overlay.Visibility = show ? Visibility.Visible : Visibility.Hidden;
         foreach (var w in _peers) w.Visibility = _settings.Party.ShowMembers || _overlay.EditMode ? _overlay.Visibility : Visibility.Hidden;   // edit mode places them
         _buffs.Visibility = _settings.Buffs.Detached ? _overlay.Visibility : Visibility.Hidden;
@@ -380,40 +410,29 @@ public partial class App : Application
         // The meter reads the 전분 panel, not the skill bar: a flash that hides the bar (HUD unseen) mustn't blink it out.
         bool meter = OverlayVisibility.Show(editMode: _overlay.EditMode, mode: o.Mode(), ownForeground: _ownForeground,
             gameForeground: _gameForeground || _gameBehind, hudVisible: true, auto: OverlayAuto.게임앞, inDungeon: true, firstRunDone: _settings.FirstRunDone,
-            canvasShown: canvas);
+            canvasShown: canvas) && FocusAllows;
         var shownMeter = new ReadShown(ClassProfiles.MeterShown(_settings) && meter, _meterInUse, placing);
         _meterFade.Apply(shownMeter.Shown, OverlayMotion.Change(_meterWas, shownMeter, WindowLinger.LingerEnded(_meterReadAt, _presence)));
         _meterWas = shownMeter;
-        _judgment.Visibility = _settings.Judgment.On(_settings.ActiveCharacter) ? _overlay.Visibility : Visibility.Hidden;
-        _amsu.Visibility = _settings.Amsu.On ? _overlay.Visibility : Visibility.Hidden;
+        _judgment.Visibility = TrayToggles.IsShown(_settings, OverlayPart.Judgment) ? _overlay.Visibility : Visibility.Hidden;   // 표시 안 함 keeps the read
+        _amsu.Visibility = TrayToggles.IsShown(_settings, OverlayPart.Amsu) ? _overlay.Visibility : Visibility.Hidden;   // 표시 안 함 keeps the read
+        _support.Visibility = _overlay.EditMode || _settings.SupportHp.Shows(_settings.ActiveCharacter, _characters.Role == Role.서포터, _inDungeon || _autoAsAlways) ? _overlay.Visibility : Visibility.Hidden;
         _ring.Visibility = _settings.Ring.On && _characters.Ring is not null ? _overlay.Visibility : Visibility.Hidden;   // only a class with a ring
         // 숙제 tags: only over the game (in front, or seen behind with Alt+Tab 중에도 항상 표시); an Alt+Tab hides them at once,
         // since no menu read comes while the game is behind to do it (user, 2026-11-08).
-        if (!GameSeen && _homeworkTags is { IsVisible: true } tags) tags.Hide();
-        else if (GameSeen && _homeworkTags is { IsVisible: false }) _replayTags?.Invoke();
+        bool tagsSeen = GameSeen && FocusAllows;
+        if (!tagsSeen && _homeworkTags is { IsVisible: true } tags) tags.Hide();
+        else if (tagsSeen && _homeworkTags is { IsVisible: false }) _replayTags?.Invoke();
         if (show) { _overlay.BringToFront(); foreach (var w in Others) w.BringToFront(); }
         else if (_meter.Visibility == Visibility.Visible) _meter.BringToFront();
         // No snapshot comes with the game gone or away: the labels over the game must not stay behind.
         if (!show && _meter.Visibility != Visibility.Visible) { _shadow.Update(null, false); _shadowDealt.Update(null, false); _bossHp.Update(null, false); }
         _tray.SetOverlayVisible(_settings.Overlay.Visible);
+        _notesVisibility?.Invoke();
     }
 
-    FirstRunWindow ShowFirstRun(Action changed, bool fitted)
-    {
-        var first = new FirstRunWindow(_settings, _characters, fitted);
-        first.SettingsChanged += changed;
-        first.Completed += () =>
-        {
-            if (_quitting) return;   // closed by the app quitting: not done, and the other windows are closing too
-            _settings.FirstRunDone = true;   // ✕ as well: never an overlay held back for the session with nothing said
-            changed();
-            _settingsWindow.Reload();
-            UpdateVisibility();
-            _tray.Notify(FirstRun.ClosingNotice(first.Fitted));
-        };
-        first.Show();
-        return first;
-    }
+    /// <summary>시작하기 and the status card follow the overlays' visibility (none in the demo).</summary>
+    Action? _notesVisibility;
 
     static string FitText(Viewport vp, Fit? fit, string message) =>
         fit is null ? message : $"맞춤 완료: {vp.Width}×{vp.Height}, HUD {fit.Hud:0}%";
@@ -422,7 +441,7 @@ public partial class App : Application
 
     static string LogPath()
     {
-        var dir = Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "logs");
+        var dir = LogDir;
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "GaugeOverlay.log");
         if (File.Exists(path) && new FileInfo(path).Length > 1_000_000) File.Move(path, path + ".old", overwrite: true);
@@ -454,11 +473,9 @@ public partial class App : Application
     });
 
     // ── --demo: the real UI driven by DemoSnapshots; no capture, no party, nothing saved ──────
-    // Flags: --settings, --first-run, --debug, --edit, --hide-off (꺼진 창 off on 내 오버레이), --pick=<Part>|plate|copy (a part's box options in 설정), --tab=<settings tab header>, --countdown, --cooldown=<CooldownStyle>, --fill=<FillFrom>,
-    // --theme=<UiTheme>, --peer-colors=<ColorSource>, --support=<number 1–4>, --my-number=<1–4>, --name-length=<2–14>, --receive (파티원 크기·배치 받기),
+    // Flags: --settings, --first-run, --debug, --edit, --hide-off (꺼진 창 off on 내 오버레이), --pick=<Part>|plate|copy (a part's box options in 설정), --tab=<settings tab header>, --cooldown=<CooldownStyle>, --fill=<FillFrom>,
+    // --theme=<UiTheme>, --peer-colors=<ColorSource>, --support=<number 1–4>, --my-number=<1–4>, --name-length=<2–14>,
     // --glow (계속 빛남 in chosen colours and 쿨 돈 뒤 지난 시간 on 일반스킬 and 초각스), --icons (아이콘으로 표시 on 일반스킬 and 초각스),
-    // --saved-icons (the icons saved for the active 직업각인, from the real icons folder),
-    // --saved-icons (the icons saved for the active 직업각인, from the real icons folder),
     // --unseen=<클래스> (설정 → 직업 인식 shows that class as newly added),
     // --cores (코어 빌드 applied to 워로드 · 고독한기사: 해 3, 버스트 캐넌 in 일반3),
     // --edit-as=<클래스 · 직업각인> (설정 → 편집 중 picks that 직업각인, so the overlay shows its sample; with --settings),

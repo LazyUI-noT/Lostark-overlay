@@ -17,7 +17,7 @@ namespace GaugeOverlay.App.Services;
 /// 테스트 모드), and no title OCR runs while a fight does (<see cref="FightClock.Running"/>): perf-hotspots.plan.md step 2.</summary>
 public sealed partial class Engine
 {
-    static readonly TimeSpan MenuProbeEvery = TimeSpan.FromSeconds(1), MenuTitleEvery = TimeSpan.FromMilliseconds(100), MenuRelearnEvery = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan MenuRelearnEvery = TimeSpan.FromSeconds(5);
     static readonly MenuTitleStore MenuTitles = new(Path.GetDirectoryName(SettingsStore.DefaultPath)!);
     const int TitleMissesToClose = 2;
     // The card names are ~13 px tall at 1080p. Measured on goal.png and the video's frames (--read-menu, 2026-11-04): 3× with the
@@ -44,8 +44,9 @@ public sealed partial class Engine
     public event Action<MenuRead, Viewport, TimeSpan>? MenuRecalled;
 
     /// <summary>What to capture: the title strip when due; open, the watched area, and the panel and the waiting corner when a read is due.</summary>
-    (PixelRect? Title, PixelRect? Panel, PixelRect? Waiting, PixelRect? Watch) MenuRects(TimeSpan now)
+    (PixelRect? Title, PixelRect? Panel, PixelRect? Waiting, PixelRect? Watch) MenuRects(in StepView v)
     {
+        var now = v.Due;
         if (Ocr.Value is null || _vp.Width <= 0) return (null, null, null, null);
         if (_vp != _menuVp)   // another screen size: other pixels
         {
@@ -56,15 +57,10 @@ public sealed partial class Engine
             if (!_testMode && MenuTitles.Load(_vp.Width, _vp.Height, word.Width * word.Height) is { } saved) _menuMemory.LearnTitle(saved);
         }
         if (Interlocked.Exchange(ref _titleOcrSeen, 0) == 1 && !_menuOpen) OpenMenu(now);
-        bool known = _menuMemory.TitleKnown;
-        var title = Geometry.MenuArea(_vp, Geometry.RefMenuTitle);
-        bool titleDue = (known || !_menuOpen) && title.Inside(_vp) && Elapsed(now, _lastMenuTitle, known ? MenuTitleEvery : MenuProbeEvery);
-        PixelRect? titleRect = titleDue ? title : null;
-        if (!_menuOpen) return (titleRect, null, null, null);
-        var (panel, waiting, watch) = (Geometry.MenuArea(_vp, Geometry.RefMenuPanel), Geometry.MenuWaiting(_vp), Geometry.MenuArea(_vp, MenuSlots.RefWatch));
-        if (!panel.Inside(_vp) || !waiting.Inside(_vp) || !watch.Inside(_vp)) return (titleRect, null, null, null);
+        var titleRect = MenuSlots.TitleArea(v, _menuMemory.TitleKnown, _menuOpen, _lastMenuTitle);
+        if (!_menuOpen || MenuSlots.OpenAreas(v.Vp) is not { } open) return (titleRect, null, null, null);
         bool read = Volatile.Read(ref _menuBusy) == 0 && _menuPace.Due(now);
-        return (titleRect, read ? panel : null, read ? waiting : null, watch);
+        return (titleRect, read ? open.Panel : null, read ? open.Waiting : null, open.Watch);
     }
 
     void OpenMenu(TimeSpan now)
@@ -110,7 +106,7 @@ public sealed partial class Engine
     void StepMenuWatch(Image img, TimeSpan t)
     {
         if (!_menuOpen) return;   // the title closed it this step: the fading menu's strips can still match, and nothing would clear those tags
-        var cells =MenuSlots.Cells(img, _vp.Height / Geometry.ReferenceHeight);
+        var cells = MenuSlots.Cells(img, _vp.Height / Geometry.ReferenceHeight);
         bool learned = Interlocked.Exchange(ref _menuLearned, 0) == 1;   // a read taught new cards: look again, though nothing moved
         if (_menuCells is { } was && !learned)
         {
@@ -184,14 +180,14 @@ public sealed partial class Engine
     /// <summary>Grey, contrast stretched from <see cref="ContrastFloor"/>, inverted: the menu's light text dark on light.</summary>
     static Image Contrasted(Image img)
     {
-        var px = (byte[])img.Bgra.Clone();
+        var px = img.Bgra;   // in place: the caller's own scratch picture (OcrScratch), never a shared one
         for (int i = 0; i < px.Length; i += 4)
         {
             int lum = (px[i] * 29 + px[i + 1] * 150 + px[i + 2] * 77) >> 8;
             byte v = (byte)(255 - Math.Clamp((lum - ContrastFloor) * 255 / (255 - ContrastFloor), 0, 255));
             (px[i], px[i + 1], px[i + 2]) = (v, v, v);
         }
-        return new Image(img.Width, img.Height, px);
+        return img;
     }
 
     /// <summary>Dev (--read-menu): a whole-screen picture's panel and waiting corner, cut and read as the loop reads them.</summary>
@@ -214,8 +210,9 @@ public sealed partial class Engine
     /// <summary>The OCR's lines as words with their boxes, in the image's own pixels (read at <see cref="MenuUpscale"/>).</summary>
     static async Task<IReadOnlyList<IReadOnlyList<MenuWord>>> RecognizeWords(Image img)
     {
-        var big = Contrasted(ImageOps.Resample(img, new PixelRect(0, 0, img.Width, img.Height), MenuUpscale));
+        var big = Contrasted(OcrScratch.Upscale(img, MenuUpscale));
         using var bmp = SoftwareBitmap.CreateCopyFromBuffer(big.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, big.Width, big.Height, BitmapAlphaMode.Premultiplied);
+        OcrScratch.Return(big);   // CreateCopyFromBuffer copied it
         await OcrGate.WaitAsync();
         Perf.Count("OCR 게임 메뉴");
         try
@@ -226,7 +223,7 @@ public sealed partial class Engine
         }
         catch
         {
-            Ocr = NewOcr();   // under the gate: the next recognition makes a fresh engine
+            RenewOcrUnderGate();   // the next recognition makes a fresh engine
             throw;
         }
         finally { OcrGate.Release(); }

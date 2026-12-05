@@ -14,6 +14,9 @@ sealed class SettingsRegistry
 
     public IEnumerable<SettingEntry> All => _rows.Select(r => r.Entry);
 
+    /// <summary>Each row with its element on the page (--settings-list finds the page section that holds it).</summary>
+    public IEnumerable<(SettingEntry Entry, UIElement Element)> Rows => _rows.Select(r => (r.Entry, r.Element));
+
     public void Clear()
     {
         _rows.Clear();

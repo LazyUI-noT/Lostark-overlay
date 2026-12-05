@@ -5,9 +5,7 @@ namespace GaugeOverlay.Core.Cooldown;
 /// <summary>Turns 심판 sightings into its cycle (<see cref="JudgmentState"/>), and 단죄's into its 3 s. Pure: a new state per poll.</summary>
 public static class JudgmentTracker
 {
-    /// <summary>A sighting starts the cycle: the icon not seen on the last poll, or the text read on two polls in a row (it shows
-    /// for 7+ polls; one false read would start 30 s that can't be undone, as nothing is read through the cooldown), dated
-    /// from its first. Not while the running 심판 can still be on screen (<see cref="Same"/>); later it restarts the cycle (the
+    /// <summary>A sighting starts the cycle: the icon not seen on the last poll. Not while the running 심판 can still be on screen (<see cref="Same"/>); later it restarts the cycle (the
     /// screen wins). A hidden HUD shows nothing: the clock runs on.</summary>
     public static JudgmentState Update(JudgmentState prev, JudgmentRead read, TimeSpan now, bool hudVisible)
     {
@@ -17,17 +15,20 @@ public static class JudgmentTracker
         if (!hudVisible)
             return prev with
             {
-                IconSeen = false, TextSince = null, TextTaken = false, Timer = null, ConvictionSeen = false, ConvictionTimer = null, ConvictionPending = null,
+                IconSeen = false,
+                Timer = null,
+                ConvictionSeen = false,
+                ConvictionTimer = null,
+                ConvictionPending = null,
             };
         double? timer = read.Icon && read.Seconds is { } sec and > 0 and <= 6 ? sec : null;
-        TimeSpan? since = read.Text ? prev.TextSince ?? now : null;
-        bool text = read.Text && prev.TextSince is not null && !prev.TextTaken, icon = read.Icon && !prev.IconSeen;
+        bool icon = read.Icon && !prev.IconSeen;
         var next = Conviction(prev, read, now) with
         {
-            IconSeen = read.Icon, TextSince = since, TextTaken = read.Text && (prev.TextTaken || text), Timer = timer,
+            IconSeen = read.Icon,
+            Timer = timer,
         };
-        // Icon and text show within a frame of each other (단죄 폰트 변경 + 심판 효과 at 100%.mp4, 48.2 s).
-        if ((text || icon) && !(prev.TriggeredAt is { } t && now - t < Same)) next = next with { TriggeredAt = icon ? now : since };
+        if (icon && !(prev.TriggeredAt is { } t && now - t < Same)) next = next with { TriggeredAt = now };
         if (timer is not { } shown) return next;
         var dated = Dated(next.TriggeredAt, prev.Timer, shown, now, JudgmentState.Duration);
         return dated == next.TriggeredAt ? next : next with { TriggeredAt = dated };

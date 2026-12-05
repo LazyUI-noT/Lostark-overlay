@@ -1,3 +1,4 @@
+using GaugeOverlay.Core.Data;
 using System.IO;
 using GaugeOverlay.App.Platform;
 using GaugeOverlay.Core.Cooldown;
@@ -20,14 +21,15 @@ public sealed partial class Engine
     AmsuState _amsu => _amsuWatch.State;
 
     /// <summary>What to capture for 암수 this step: the boss's HP text with each icon read, and the row strip.</summary>
-    (PixelRect? Text, PixelRect? Strip) AmsuRects(Config config, bool poll, TimeSpan now)
+    (PixelRect? Text, PixelRect? Strip) AmsuRects(Config config, bool poll, in StepView v)
     {
+        var now = v.Due;
         if (_amsuOn != config.AmsuOn) (_amsuOn, _amsuWatch) = (config.AmsuOn, new AmsuWatch());
         if (_brandOn != config.BrandOn) (_brandOn, _brand) = (config.BrandOn, new BrandWatch());
         (_amsuWatch.Rate, _amsuWatch.Bombs, _amsuWatch.Brand) = (config.AmsuRate, _amsuOn, _brandOn ? _brand : null);   // one strip, snap and walk for both
         // Only in a dungeon (the in-game meter or a boss bar, held through cutscenes); cleared on leaving (StepPresence).
-        if (!(_amsuOn || _brandOn) || !poll || _fit is null || !_presence.InDungeon(now)) return (null, null);
-        if (!Amsu.Readable(_vp, _fit, AmsuSize(config)))   // icons too small to read (80% at 1080p): nothing shown, a bomb up cleared
+        if (!Amsu.Watched(v, _amsuOn || _brandOn, poll)) return (null, null);
+        if (!Amsu.Readable(_vp, _fit!, AmsuSize(config)))   // icons too small to read (80% at 1080p): nothing shown, a bomb up cleared
         {
             if (_amsu.Up.Count > 0) { _amsuWatch = new AmsuWatch(); Publish(now); }   // 낙인 fades on its grace (StepBrand)
             return (null, null);
@@ -37,7 +39,7 @@ public sealed partial class Engine
         if (_amsuPass == RowPass.None) return (null, null);
         _amsuDaenantu = InDaenantu;   // fixed for this step: the read uses the layout the strip was captured for
         // 대난투 has no boss bar: no HP text to read (ReadAmsu takes the last bar's).
-        return (bossText && !_amsuDaenantu ? Geometry.BossTextRow(_vp, _fit) : null, AmsuStripNow(config, _amsuDaenantu));
+        return (bossText && !_amsuDaenantu ? Geometry.BossTextRow(_vp, _fit!) : null, AmsuStripNow(config, _amsuDaenantu));
     }
 
     /// <summary>대난투 is on (its number read, Engine.Shadow; read for 암수 too, ShadowRead.Gate): the boss debuff row sits under
@@ -45,14 +47,14 @@ public sealed partial class Engine
     /// still walked: the bombs go unseen meanwhile, the countdown runs on.</summary>
     bool InDaenantu => _shadow is not null;
 
-    int AmsuSize(Config config) => InDaenantu ? Geometry.DaenantuBossSize : config.BossSize;
+    int AmsuSize(Config config) => InDaenantu ? Geometry.DaenantuBossSize : BossSizeRead(config);
 
     /// <summary>The boss debuff strip and its layout, 대난투's or the usual row (암수 and 낙인 read the same row).</summary>
     PixelRect AmsuStripNow(Config config, bool daenantu) =>
-        daenantu ? Geometry.DaenantuDebuffStrip(_vp, _fit!) : Geometry.BossDebuffStrip(_vp, _fit!, config.BossSize);
+        daenantu ? Geometry.DaenantuDebuffStrip(_vp, _fit!) : Geometry.BossDebuffStrip(_vp, _fit!, BossSizeRead(config));
 
     AmsuLayout AmsuLayoutNow(Config config, bool daenantu) =>
-        daenantu ? AmsuLayout.Daenantu(_vp, _fit!) : AmsuLayout.Of(_vp, _fit!, config.BossSize, config.BossShown, config.BossCount);
+        daenantu ? AmsuLayout.Daenantu(_vp, _fit!) : AmsuLayout.Of(_vp, _fit!, BossSizeRead(config), config.BossShown, config.BossCount);
 
     /// <summary>Reads what <see cref="AmsuRects"/> captured and steps the countdown. True when the window changes.</summary>
     bool ReadAmsu(Config config, Image? text, Image? strip, TimeSpan t)
@@ -85,7 +87,7 @@ public sealed partial class Engine
         // the reader can be run on it in a test.
         if (boss is null || strip is null || row is { Bombs.Count: > 0 } || _traceShots >= ShotsMax || !RowCadence.Elapsed(t, _traceShotAt, TimeSpan.FromSeconds(1))) return;
         (_traceShotAt, _traceShots) = (t, _traceShots + 1);
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GaugeOverlay", "logs", "amsu-shots");
+        var dir = Path.Combine(AppPaths.Roaming, "logs", "amsu-shots");
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, $"{t.TotalSeconds:0.00}.png");
         Platform.Png.Save(file, strip);

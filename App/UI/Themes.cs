@@ -3,10 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using GaugeOverlay.Core.Domain;
 using Microsoft.Win32;
+using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>설정's theme (테마) on any of the app's windows: 설정, 시작하기 and the party dialogs, so they all look alike.
+/// <summary>설정's theme (테마) on any of the app's windows: 설정 and the party dialogs, so they all look alike.
 /// Fluent light, dark or Windows', then the palette's own colours over it (딥 틸).</summary>
 public static class Themes
 {
@@ -114,12 +115,6 @@ public static class Themes
         window.Closed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnChanged;
     }
 
-    static SolidColorBrush Frozen(Color c)
-    {
-        var brush = new SolidColorBrush(c);
-        brush.Freeze();
-        return brush;
-    }
 
     /// <summary>Windows' "앱 모드: 어둡게" (Settings → 개인 설정 → 색), which "Windows 설정 따름" follows. Unreadable: light.</summary>
     public static bool AppsDark()

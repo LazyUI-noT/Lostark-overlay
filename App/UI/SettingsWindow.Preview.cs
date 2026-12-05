@@ -21,6 +21,7 @@ public partial class SettingsWindow
     readonly Border _previewHost = new() { CornerRadius = new(Tokens.Radius.Card), ClipToBounds = true };
     readonly StackPanel _previewPane = new() { VerticalAlignment = VerticalAlignment.Top };
     readonly TextBlock _previewNote = Note("");   // names the click only on a page where a click does something
+    readonly TextBlock _previewSceneNote = Note("");   // under the preview: the 기본 화면's note while it is unconfirmed
     readonly DispatcherTimer _previewDebounce = new() { Interval = PreviewDelay };
     IReadOnlyList<OverlayPart> _previewParts = [];
     OverlayCanvas? _preview;
@@ -41,7 +42,7 @@ public partial class SettingsWindow
         _previewDebounce.Stop();   // a change typed just before leaving: no rebuild for the page left
         _previewParts = SettingsPreview.PartsOf(_area.Name, _area.Shown);
         _previewPlace!.Visibility = Shown(EditorPlace() is not null);
-        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party))
+        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party or OverlayPart.Support))
             ? "미리보기 · 예시 전투 · 창을 누르면 (또는 Space) 다음 단계로"   // OverlayCanvas.PlaysOnClick's windows
             : "미리보기 · 예시 전투";
         PreviewGone();
@@ -70,6 +71,7 @@ public partial class SettingsWindow
         _previewHooked = true;
         _previewPane.Children.Add(_previewNote);
         _previewPane.Children.Add(_previewHost);
+        _previewPane.Children.Add(_previewSceneNote);
         AddPreviewControls();
         _previewHost.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
         _previewHost.BorderThickness = new(1);
@@ -120,7 +122,7 @@ public partial class SettingsWindow
     {
         _preview?.Play.Stop();
         var copy = SceneSettings();
-        var preview = _preview = new OverlayCanvas(copy, _chars, scene: true) { IsOn = part => TrayToggles.IsShown(_s, part), Only = _previewParts, ClickPlays = true };
+        var preview = _preview = new OverlayCanvas(copy, _chars, scene: true) { IsOn = part => TrayToggles.IsShown(_s, part), Reads = part => TrayToggles.Reads(_s, part), Only = _previewParts, ClickPlays = true };
         preview.Play.Auto = () => PreviewPlayer.Gauge(copy, _chars, PreviewTarget);
         preview.SetTarget(PreviewTarget);   // 편집 중's 직업각인: its boxes and gauge, and the 기력·충격 창 only for a class with a ring
         System.Windows.Automation.AutomationProperties.SetName(preview, $"{_area.Name} 미리보기");
@@ -209,8 +211,8 @@ public partial class SettingsWindow
         if (changed) Changed();
     }
 
-    /// <summary>배경화면: one colour, else the picture of the image slot the profile shows (also for a bad colour, as
-    /// <see cref="SyncPreviewBack"/> shows); an empty slot shows the sample screen. Returns where the picture lies on screen
+    /// <summary>배경화면: one colour, else the profile's picture (also for a bad colour, as <see cref="SyncPreviewBack"/> shows),
+    /// else the 기본 화면 with its note under the preview when unconfirmed. Returns where the picture lies on screen
     /// (DIP; null: a saved picture with no area, a backdrop only).</summary>
     ViewRect? ShowPreviewBack(OverlayCanvas preview)
     {
@@ -218,12 +220,18 @@ public partial class SettingsWindow
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(preview);
         ViewRect? Rect(PixelRect? area, bool saved) => PreviewView.PictureRect(area, saved, dpi.DpiScaleX, dpi.DpiScaleY,
             SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);   // the canvas's screen (OverlayCanvas._screen)
+        _previewSceneNote.Text = "";
+        _previewSceneNote.Visibility = Visibility.Collapsed;
         if (IsColour(back) && UiColor.TryParse(back!) is { } c)
         {
             preview.ShowColour(c);
             return Rect(null, saved: false);
         }
-        if (SavedShot() is not var (shot, area)) return Rect(null, saved: false);
+        if (SavedShot() is not var (shot, area))
+        {
+            if (BaseScene.Note(preview.ShowBaseScene(_s)) is { } note) (_previewSceneNote.Text, _previewSceneNote.Visibility) = (note, Visibility.Visible);
+            return Rect(null, saved: false);
+        }
         preview.ShowPicture(shot, area);
         return Rect(area, saved: true);
     }
