@@ -182,7 +182,7 @@ public partial class App
             var header = HeaderBoss(status.Boss.Max);
             bool proven = StepProof(status, small) is not null;   // A: no lock at all
             var view = BuffLock.Apply(MeterView.Build(status, role, PartyName(), _characters.ClassId, samples, me, host, _settings.Meter, _meterHistory, Clock.Now(), myParty, _meterAlign, _latest?.Buffs, small, _latest?.Daenantu == true, _app._meterOrder),
-                BuffUnlock.Locked && !proven ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty) : null)
+                BuffUnlock.Locked && !proven ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty, byHand: !_settings.Raids.Auto) : null)
                 with
             {
                 Dungeon = header.Name,

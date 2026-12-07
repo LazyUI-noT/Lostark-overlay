@@ -61,14 +61,15 @@ public static class RaidData
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return []; }
     }
 
-    /// <summary>The buff lock's level bands (raids.json "buffCaps"); 95% for every fight when the file or the entry is missing.</summary>
+    /// <summary>The buff lock's level bands (raids.json "buffCaps"); <see cref="BuffCapRules.Default"/> when the file or the entry is missing.</summary>
     public static BuffCapRules LoadBuffCaps(string profilesDir)
     {
         try
         {
             var caps = Read(profilesDir)?.BuffCaps;
             return caps is null ? BuffCapRules.Default : new(caps.Default is > 0 and <= 100 ? caps.Default.Value : BuffCapRules.Default.Fallback,
-                [.. (caps.Bands ?? []).Where(b => b.Cap is > 0 and <= 100).OrderBy(b => b.UpTo).Select(b => new BuffBand(b.UpTo, b.Cap))]);
+                [.. (caps.Bands ?? []).Where(b => b.Cap is > 0 and <= 100).OrderBy(b => b.UpTo).Select(b => new BuffBand(b.UpTo, b.Cap))],
+                caps.Unknown is > 0 and <= 100 ? caps.Unknown.Value : BuffCapRules.UnknownCap);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return BuffCapRules.Default; }
     }
@@ -147,7 +148,7 @@ public static class RaidData
     static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     sealed record FileDto(List<GateDto>? Gates, BuffCapsDto? BuffCaps);
-    sealed record BuffCapsDto(int? Default, List<BandDto>? Bands);
+    sealed record BuffCapsDto(int? Default, List<BandDto>? Bands, int? Unknown);
     sealed record BandDto(int UpTo, int Cap);
     sealed record GateDto(string? Id, string? Raid, string? Gate, List<string>? Bosses, List<int>? Alerts, string? DebuffRaid, Dictionary<string, long>? Hp,
         string? After, bool Hidden, string? Tab, List<ShieldDto>? Shields, int? Players, int? Lines,
