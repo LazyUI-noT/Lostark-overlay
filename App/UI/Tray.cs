@@ -16,17 +16,18 @@ public sealed class Tray : IDisposable
     readonly NotifyIcon _icon;
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _overlay, _edit, _test, _character, _refit, _detectSubclass, _rereadIcons, _skillInfo, _party, _host, _join, _copyToken, _leave;
-    readonly ToolStripMenuItem _profiles, _raid, _raidCount, _testFront, _testOff, _parts, _hideCapture, _autoAsAlways, _guide, _statusCard;
+    readonly ToolStripMenuItem _profiles, _raid, _raidCount, _testFront, _testOff, _parts, _hideCapture, _autoAsAlways, _guide, _statusCard, _showCard, _notices;
     readonly Dictionary<OverlayPart, ToolStripMenuItem> _partItems = [];
 
     /// <summary>표시할 창 ▸'s names, in menu order (as 설정 → 기능 맵).</summary>
     internal static readonly (OverlayPart Part, string Name)[] PartNames =
         [(OverlayPart.Skills, "스킬 칸"), (OverlayPart.Gauge, "아덴 게이지"), (OverlayPart.Buffs, "버프 막대"), (OverlayPart.Debuffs, "디버프 창"),
-         (OverlayPart.Judgment, "단심 창"), (OverlayPart.Amsu, "암수 창"), (OverlayPart.Meter, "DPS 미터기"), (OverlayPart.BarCount, "줄 수 창"), (OverlayPart.Party, "파티원 창")];
+         (OverlayPart.Judgment, "단심 창"), (OverlayPart.Amsu, "암수 창"), (OverlayPart.Meter, "DPS 미터기"), (OverlayPart.BarCount, "줄 수 창"), (OverlayPart.Party, "파티원 창"),
+         (OverlayPart.NonCombat, "캐릭 정보 오버레이")];
     readonly ToolStripMenuItem[] _profileItems;
     bool _gameRunning = true, _partyActive;
 
-    public event Action? ToggleOverlay, ToggleEditMode, ToggleTestMode, ToggleGuide, HostParty, JoinParty, CopyToken, LeaveParty, Refit, DetectSubclass, SubmitSkills, RereadIcons, SkillInfo, OpenSettings, OpenDiagnostics, Exit;
+    public event Action? ToggleOverlay, ToggleEditMode, ToggleTestMode, ToggleGuide, HostParty, JoinParty, CopyToken, LeaveParty, Refit, DetectSubclass, RereadIcons, SkillInfo, ShowSettingsCard, OpenSettings, OpenDiagnostics, Exit;
     /// <summary>직업군, 클래스, 직업각인 picked from the 캐릭터 menu.</summary>
     public event Action<string, string, string>? CharacterPicked;
     /// <summary>기본 (no class) picked from the 캐릭터 menu.</summary>
@@ -47,8 +48,10 @@ public sealed class Tray : IDisposable
     public event Action<bool>? CountToggled;
     /// <summary>방송·캡처에서 숨김 turned on (true) or off.</summary>
     public event Action<bool>? CaptureHiddenToggled;
-    /// <summary>상태 카드 turned on (true) or off.</summary>
+    /// <summary>세팅 정보 자동 표시 turned on (true) or off.</summary>
     public event Action<bool>? StatusCardToggled;
+    /// <summary>알림 오버레이 켜기 (notice-overlay.plan.md).</summary>
+    public event Action<bool>? NoticesToggled;
     /// <summary>자동을 항상으로 (수련장 테스트) turned on (true) or off.</summary>
     public event Action<bool>? AutoAsAlwaysToggled;
 
@@ -97,12 +100,15 @@ public sealed class Tray : IDisposable
         _refit = Item("자동 맞추기 (직업 확인 포함)", () => Refit?.Invoke());
         _guide = Item("시작하기", () => ToggleGuide?.Invoke());
         _guide.ToolTipText = "게임 화면 위에 처음 맞출 것을 차례로 보여 줍니다. 다시 누르면 닫습니다.";
-        _statusCard = Item("상태 카드", () => StatusCardToggled?.Invoke(!_statusCard!.Checked));
-        _statusCard.ToolTipText = "스킬창을 맞추거나 게임 설정과 값이 다르면 게임 화면 위에 8초 동안 알려 줍니다. 전투 중에는 나오지 않습니다.";
+        _statusCard = Item("앱 설정 오버레이 자동 표시", () => StatusCardToggled?.Invoke(!_statusCard!.Checked));
+        _statusCard.ToolTipText = "스킬창을 맞추거나 게임 설정과 값이 다르면 앱 설정 오버레이을 5초 동안 보여 줍니다. 전투 중이나 전분이 보일 때는 나오지 않습니다.";
+        _showCard = Item("앱 설정 오버레이 보기", () => ShowSettingsCard?.Invoke());   // settings-card.plan.md: 5 s now, the automatic switch on or off
+        _showCard.ToolTipText = "읽는 것들이 잘 읽히는지 게임 화면 위에 5초 동안 보여 줍니다.";
+        _notices = Item("알림 오버레이", () => NoticesToggled?.Invoke(!_notices!.Checked));
+        _notices.ToolTipText = "앱 알림을 게임 화면 위에 보여 줍니다. 끄면 앱 알림이 어디에도 나오지 않습니다.";
         _detectSubclass = Item("직업각인 다시 읽기", () => DetectSubclass?.Invoke());
-        var submitSkills = Item("스킬 등록", () => SubmitSkills?.Invoke());
         _rereadIcons = Item("아이콘 다시 읽기", () => RereadIcons?.Invoke());
-        _skillInfo = Item("스킬 정보", () => SkillInfo?.Invoke());   // skill-info.plan.md: shows or hides it, checked while shown
+        _skillInfo = Item("스킬 정보", () => SkillInfo?.Invoke());   // shows or hides 캐릭 정보 오버레이 (user, 2026-12-06: one window), checked while shown
         _host = Item("호스트 시작", () => HostParty?.Invoke());
         _join = Item("참가…", () => JoinParty?.Invoke());
         _copyToken = Item("참가 코드 복사", () => CopyToken?.Invoke());
@@ -110,10 +116,16 @@ public sealed class Tray : IDisposable
         _party = new ToolStripMenuItem("파티 공유: 꺼짐");
         _party.DropDownItems.AddRange([_host, _join, _copyToken, _leave]);
 
-        // Rarely used tools in one submenu, so the top level keeps what is used between gates.
-        var tools = new ToolStripMenuItem("인식 도구");
-        tools.DropDownItems.AddRange([_detectSubclass, submitSkills, _rereadIcons, new ToolStripSeparator(),
-            Item("진단", () => OpenDiagnostics?.Invoke())]);
+        // Grouped by when they are used (user, 2026-12-07: too many at the top): 전투, 비전투, 인식, 파티 공유. The top keeps
+        // 설정 열기, the overlay's own switch and the app-wide ones.
+        var fight = new ToolStripMenuItem("전투");
+        fight.DropDownItems.AddRange([_edit, _parts, _profiles, _raid, new ToolStripSeparator(), _autoAsAlways, _test]);
+        fight.DropDown.Closing += KeepOpen;   // 표시할 창 sits under it: a tick there keeps this list open too
+        var outside = new ToolStripMenuItem("비전투");
+        outside.DropDownItems.AddRange([_skillInfo, _showCard, _statusCard]);
+        var reading = new ToolStripMenuItem("인식");
+        reading.DropDownItems.AddRange([_character, _refit, new ToolStripSeparator(), _detectSubclass, _rereadIcons,
+            new ToolStripSeparator(), Item("진단", () => OpenDiagnostics?.Invoke())]);
         // 설정 열기 first and bold: it is what double-clicking the icon does (Windows' default-item convention).
         var settings = Item("설정 열기", () => OpenSettings?.Invoke());
         settings.Font = _bold = new Font(settings.Font, FontStyle.Bold);
@@ -130,22 +142,15 @@ public sealed class Tray : IDisposable
             settings,
             new ToolStripSeparator(),
             _overlay,
-            _autoAsAlways,
-            _edit,
-            _test,
-            _skillInfo,
-            _profiles,
-            _parts,
-            _hideCapture,
             new ToolStripSeparator(),
-            _character,
-            _raid,
+            fight,
+            outside,
+            reading,
             _party,
             new ToolStripSeparator(),
-            _refit,
+            _hideCapture,
             _guide,
-            _statusCard,
-            tools,
+            _notices,
             new ToolStripSeparator(),
             Item("종료", () => Exit?.Invoke()),
         ]);
@@ -156,27 +161,8 @@ public sealed class Tray : IDisposable
         // Left click opens the menu too (Windows convention); NotifyIcon only does that for the right button.
         _icon.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) ShowContextMenu?.Invoke(_icon, null); };
         _icon.DoubleClick += (_, _) => { _menu.Close(); OpenSettings?.Invoke(); };
-        _icon.BalloonTipClicked += (_, _) => { var click = _onNoticeClick; _onNoticeClick = null; click?.Invoke(); };
-        // No clear on BalloonTipClosed: the replaced balloon's close lands after the next Notify and wiped its action. Every
-        // Notify sets the action, so a late click (Action Center) runs the newest notice's, at worst the wrong page.
         UpdateIcon();
     }
-
-    /// <summary>Whether notices of a kind show (설정 → 경고 → Windows 알림, <see cref="Notices.Shows"/>); App sets it.</summary>
-    public Func<NoticeKind, bool> NoticeShown { get; set; } = _ => true;
-
-    /// <summary>A balloon by the tray icon (fit needed, fit result, settings reset), unless its <paramref name="kind"/> is turned
-    /// off; <paramref name="onClick"/> runs if it's clicked (one notice at a time).</summary>
-    public void Notify(string text, Action? onClick = null, NoticeKind kind = NoticeKind.Guide)
-    {
-        // A kind turned off still reaches the log: some notices (settings reset, a hotkey not registered) show nowhere else.
-        // A muted notice's onClick is dropped with it.
-        if (!NoticeShown(kind)) { System.Diagnostics.Trace.WriteLine($"[tray] notice off ({kind}): {text}"); return; }
-        _onNoticeClick = onClick;
-        // A 문제 balloon looks like one (Windows' warning sign); the rest stay plain (ui-audit-2026-11-18, P2).
-        _icon.ShowBalloonTip(5000, "GaugeOverlay", text, kind == NoticeKind.Problem ? ToolTipIcon.Warning : ToolTipIcon.None);
-    }
-    Action? _onNoticeClick;
 
     /// <summary>The menu drawn in 설정's theme: dark for 딥 틸 and 어둡게 (and Windows' dark mode), Windows' own otherwise.</summary>
     public void SetTheme(UiTheme theme)
@@ -260,8 +246,9 @@ public sealed class Tray : IDisposable
     /// <summary>Checkmark on 자동을 항상으로 (수련장 테스트).</summary>
     public void SetAutoAsAlways(bool on) => _autoAsAlways.Checked = on;
 
-    /// <summary>Checkmark on 상태 카드.</summary>
+    /// <summary>Checkmark on 세팅 정보 자동 표시.</summary>
     public void SetStatusCard(bool on) => _statusCard.Checked = on;
+    public void SetNotices(bool on) => _notices.Checked = on;
 
     /// <summary>Checkmark on 시작하기 while it is open.</summary>
     public void SetGuide(bool open) => _guide.Checked = open;
@@ -309,15 +296,17 @@ public sealed class Tray : IDisposable
     /// <summary>Shows the user's hotkeys next to the items.</summary>
     public void SetHotkeys(HotkeySettings keys)
     {
-        _overlay.ShortcutKeyDisplayString = KeyNames.Display(keys.ToggleOverlay);
-        _edit.ShortcutKeyDisplayString = KeyNames.Display(keys.EditMode);
-        _refit.ShortcutKeyDisplayString = KeyNames.Display(keys.DetectCharacter);   // 스킬창 다시 맞추기, which detects too
-        _detectSubclass.ShortcutKeyDisplayString = keys.DetectSubclass == "" ? "" : KeyNames.Display(keys.DetectSubclass);
-        _rereadIcons.ShortcutKeyDisplayString = keys.RereadIcons == "" ? "" : KeyNames.Display(keys.RereadIcons);
-        _skillInfo.ShortcutKeyDisplayString = keys.SkillInfo == "" ? "" : KeyNames.Display(keys.SkillInfo);
-        _testFront.ShortcutKeyDisplayString = KeyNames.Display(keys.TestMode);
+        // A shortcut not set reads (미지정) (user, 2026-12-07), so every item that can have one says so.
+        _overlay.ShortcutKeyDisplayString = KeyNames.Shown(keys.ToggleOverlay);
+        _edit.ShortcutKeyDisplayString = KeyNames.Shown(keys.EditMode);
+        _refit.ShortcutKeyDisplayString = KeyNames.Shown(keys.DetectCharacter);   // 스킬창 다시 맞추기, which detects too
+        _detectSubclass.ShortcutKeyDisplayString = KeyNames.Shown(keys.DetectSubclass);
+        _rereadIcons.ShortcutKeyDisplayString = KeyNames.Shown(keys.RereadIcons);
+        _skillInfo.ShortcutKeyDisplayString = KeyNames.Shown(keys.SkillInfo);
+        _showCard.ShortcutKeyDisplayString = KeyNames.Shown(keys.SettingsCard);
+        _testFront.ShortcutKeyDisplayString = KeyNames.Shown(keys.TestMode);
         string[] profiles = [keys.Profile1, keys.Profile2, keys.Profile3, keys.Profile4, keys.Profile5];
-        for (int i = 0; i < _profileItems.Length; i++) _profileItems[i].ShortcutKeyDisplayString = profiles[i] == "" ? "" : KeyNames.Display(profiles[i]);
+        for (int i = 0; i < _profileItems.Length; i++) _profileItems[i].ShortcutKeyDisplayString = KeyNames.Shown(profiles[i]);
     }
 
     /// <summary>Dims the icon while the game isn't running.</summary>
@@ -464,9 +453,14 @@ public sealed class Tray : IDisposable
     /// <summary>--demo --tray-menu: the menu opened near the top left of the screen, for screenshots. With
     /// --tray-shot=&lt;png&gt; it is also drawn into that file once the fade is over (a popup that PrintWindow on the 설정 window
     /// doesn't catch, so shot.ps1's capture of it was black).</summary>
-    internal void DemoShowMenu(string? shot)
+    /// <param name="open">--tray-open=<name>: that top item's list opened too, drawn into &lt;shot&gt;-sub.png.</param>
+    internal void DemoShowMenu(string? shot, string? open = null)
     {
         _menu.Show(new Point(40, 40));
+        if (open == "") open = null;
+        var sub = open is null ? null : _menu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text?.StartsWith(open, StringComparison.Ordinal) == true);
+        if (open is not null && sub is null) System.Diagnostics.Trace.WriteLine($"[tray] --tray-open: no top item starts with '{open}'");
+        sub?.ShowDropDown();
         if (shot is null) return;
         var wait = new System.Windows.Forms.Timer { Interval = 600 };
         wait.Tick += (_, _) =>
@@ -479,6 +473,12 @@ public sealed class Tray : IDisposable
                 using var bmp = new Bitmap(_menu.Width, _menu.Height);
                 _menu.DrawToBitmap(bmp, new Rectangle(Point.Empty, bmp.Size));   // without DWM's rounded corners
                 bmp.Save(shot, System.Drawing.Imaging.ImageFormat.Png);
+                if (sub?.DropDown is { Visible: true } list)
+                {
+                    using var bmp2 = new Bitmap(list.Width, list.Height);
+                    list.DrawToBitmap(bmp2, new Rectangle(Point.Empty, bmp2.Size));
+                    bmp2.Save(System.IO.Path.ChangeExtension(shot, null) + "-sub.png", System.Drawing.Imaging.ImageFormat.Png);
+                }
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or System.IO.IOException or UnauthorizedAccessException or ArgumentException)
             {

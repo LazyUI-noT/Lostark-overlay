@@ -50,6 +50,7 @@ public sealed partial class OverlayRenderer
         if (MeterOnly) return MeterPanelSize();
         if (RingOnly) return RingPanelSize();
         if (SupportOnly) return SupportPanelSize();
+        if (NonCombatOnly) return NonCombatPanelSize();
         _layout = BuildLayout();
         return _layout is { } l ? new Size(l.Plate.Right + Bleed, l.Plate.Bottom + Bleed) : new Size(0, 0);
     }

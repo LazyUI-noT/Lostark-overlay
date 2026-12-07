@@ -15,7 +15,9 @@ public sealed record DebuffSlots(int Filled, IReadOnlyList<DebuffKind?> Kinds, I
 /// kinds (번개, 교체, 결투자) and their timers. Pure.</summary>
 public static class DebuffSchedule
 {
-    public static RowPass Due(DebuffSlots s, TimeSpan now) => RowCadence.Due(s.FramesAt, s.TimersAt, FastTimers(s).Count > 0, now);
+    /// <summary>The pass due at <paramref name="now"/>; <paramref name="frameEvery"/>: 디버프 인식 (null: 5/s). The fast timers keep 10/s.</summary>
+    public static RowPass Due(DebuffSlots s, TimeSpan now, TimeSpan? frameEvery = null) =>
+        RowCadence.Due(s.FramesAt, s.TimersAt, FastTimers(s).Count > 0, now, frameEvery);
 
     /// <summary>The boxes the frame pass captures: the filled ones and the next.</summary>
     public static int Boxes(DebuffSlots s) => Math.Min(Geometry.DebuffBoxCount, s.Filled + 1);

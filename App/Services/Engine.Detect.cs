@@ -150,6 +150,7 @@ public sealed partial class Engine
     /// <summary>The menu is read about 1/s while open: a name this recent still counts as finding.</summary>
     static readonly TimeSpan CharacterNamedFor = TimeSpan.FromSeconds(2.5);
     object? _areasKey;
+    ImmutableDictionary<string, TimeSpan> _foundSent = ImmutableDictionary<string, TimeSpan>.Empty;   // each reader's LastFound as last published (세팅 정보)
 
     /// <returns>Publish: a mark changed.</returns>
     bool StepDetect(Config config, TimeSpan t)
@@ -178,7 +179,10 @@ public sealed partial class Engine
             Interlocked.Read(ref _menuNamedTicks) is var named && named > 0 && t - TimeSpan.FromTicks(named) <= CharacterNamedFor,
             (_amsuOn && _amsuWatch.Filled > 0) || (_brandOn && _brand.Filled > 0), _panelSeen, _panelNoColumn, _partyPanel is { Stale: false });
         var next = DetectBoard.Step(_detect, inputs, on, t);
-        bool changed = next.Count != _detect.Count || next.Any(kv => _detect.GetValueOrDefault(kv.Key) is var was && (was?.Mark != kv.Value.Mark || was?.Why != kv.Value.Why));
+        bool changed = next.Count != _detect.Count || next.Any(kv => _detect.GetValueOrDefault(kv.Key) is var was && (was?.Mark != kv.Value.Mark || was?.Why != kv.Value.Why
+            || was?.Block != kv.Value.Block));
+        (bool found, _foundSent) = DetectBoard.Republish(_foundSent, next);
+        changed |= found;
         foreach (var id in DetectBoard.Moments(_detect, next)) _pictureWanted.Add((id, false));   // the moment a mark turns, next step
         if (next.Any(kv => ReadingShots.ShootsOnFail(kv.Key) && kv.Value.Mark == DetectMark.Failed && _detect.GetValueOrDefault(kv.Key)?.Mark != DetectMark.Failed)
             && !_pictureWanted.Any(w => w.Id == RaidShotId) && !_raidShotThisStay)

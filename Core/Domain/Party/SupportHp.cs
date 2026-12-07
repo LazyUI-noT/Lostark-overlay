@@ -242,7 +242,8 @@ public sealed class SupportHpTracker
 
     /// <summary>The game draws a shield over the bar's end (user, 2026-11-28): with the white to the end (or the lock) the HP
     /// under it is hidden, anywhere from the red shown to full. The read then keeps the HP last seen whole, never below the red
-    /// nor past the cap; the shield stays as read, drawn over the end (the parts may then add past 1, Empty 0).</summary>
+    /// nor past the cap; the shield stays as read, drawn over the end (the parts may then add past 1, Empty 0). With no HP seen
+    /// before, it is taken as the cap (user, 2026-12-06): the short red alone turned the bar 노랑 / 빨강 on a member who wasn't low.</summary>
     static BarFill Uncovered(Slot s, BarFill read)
     {
         bool covered = read.Shield > Nothing && read.Empty <= ToTheEnd;
@@ -251,7 +252,7 @@ public sealed class SupportHpTracker
             s.SeenHp = read.Hp;
             return read;
         }
-        double hp = Math.Min(1 - read.Lock, Math.Max(read.Hp, s.SeenHp ?? read.Hp));
+        double hp = Math.Min(1 - read.Lock, Math.Max(read.Hp, s.SeenHp ?? 1));
         return read with { Hp = hp, Empty = 0 };
     }
 

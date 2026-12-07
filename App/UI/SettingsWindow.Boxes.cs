@@ -130,7 +130,7 @@ public partial class SettingsWindow
         var fx = Fx();
         bool icons = false, ownIcons = ShownClass == ActiveOrTemplate;   // 아이콘 다시 읽기 reads the character's
         var reread = new Button { Content = "아이콘 다시 읽기", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(Tokens.Space.Section, Tokens.Space.Tight, 0, Tokens.Space.Tight) };
-        var rereadNote = HelpMark("아이콘은 직업각인마다 저장되고, 저장된 아이콘이 없는 칸만 화면에서 다시 읽습니다. 스킬을 바꿨다면 이 버튼으로 모든 칸을 다시 읽으세요.");
+        var rereadNote = HelpMark("아이콘은 직업각인마다 저장합니다. 저장된 아이콘이 없는 칸만 화면에서 다시 읽습니다. 스킬을 바꿨다면 이 버튼으로 모든 칸을 다시 읽으세요.");
         var playNote = Note("아이콘은 그 직업각인으로 플레이할 때 읽습니다. 아이콘 다시 읽기는 지금 플레이 중인 캐릭터를 편집할 때만 쓸 수 있습니다.");
         void ShowIconRows()
         {

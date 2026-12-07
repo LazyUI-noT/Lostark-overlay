@@ -58,6 +58,7 @@ public static partial class FeatureMap
         "count" => OverlayPart.BarCount,
         "peers" => OverlayPart.Party,
         "supporthp" => OverlayPart.Support,
+        "noncombat" => OverlayPart.NonCombat,
         _ => null,
     };
 
@@ -170,6 +171,8 @@ public static partial class FeatureMap
         new("amsuline", "암수 줄", Record, 3, "rec"),
         new("zone", "대난투 구간", Record, 3, "rec"),
         new("hw", "원정대 숙제", Homework, 3, null, OffOn) { Note = "타임라인 없이도 되지만 틀릴 수 있음" },
+        // noncombat-overlay.plan.md: the 스킬 정보 API answer outside dungeons; nothing read from the screen, so one switch.
+        new("noncombat", "캐릭 정보 오버레이", Homework, 2, null, OffOn) { Note = "던전 밖에서만" },
     ];
 
     public static IReadOnlyList<MapEdge> Edges { get; } =
@@ -181,7 +184,8 @@ public static partial class FeatureMap
         new("boss", "count"), new("boss", "debuff"), new("boss", "hw"), new("dungeon", "hw"), new("char", "hw"),
         new("rec", "hw", Label: "있으면 더 정확", Optional: true, Without: ["skill"]), new("amsu", "amsuline"), new("shadow", "zone"),
         new("shadow", "hw", Label: "대난투 중 보류"),
-        new("api", "hw", Label: "새 설치는 키 필요", Optional: true), new("api", "rec", Label: "전투력", Optional: true),
+        new("api", "hw", Label: "새 설치는 키 필요", Optional: true), new("api", "noncombat", Label: "스킬 정보"),
+        new("skill", "noncombat", Label: "스킬 키", Optional: true), new("api", "rec", Label: "전투력", Optional: true),
         new("skill", "party", true, "스킬쿨"), new("aden", "party", true, "아덴"), new("meter", "party", true, "내 전분"),
         new("party", "peers", true, "파티원 창"), new("party", "meter", true, "파티원 전분"),
         new("skill", "meter", Label: "스킬 횟수", Optional: true),
@@ -202,6 +206,7 @@ public static partial class FeatureMap
         "boss" => !s.Raids.BossHpRead ? BoxState.Off : s.Raids.BossHpEasy ? BoxState.On : BoxState.Hidden,
         "amsu" => TrayToggles.State(s, OverlayPart.Amsu),
         "supporthp" => On(TrayToggles.IsShown(s, OverlayPart.Support)),
+        "noncombat" => On(TrayToggles.IsShown(s, OverlayPart.NonCombat)),
         "ring" => On(s.Ring.On),
         "meter" => Of(s.Meter.Mode()),
         "cover" => Of(s.Meter.BuffShare()),

@@ -65,6 +65,10 @@ public sealed class OverlaySettings : IWindowPlace
     public bool LayoutSnap { get; set; } = true;
     public bool LayoutLinkSizes { get; set; } = true;
 
+    /// <summary>크기 조절 on 전투 캔버스's canvas (user, 2026-12-06): on, the pick shows white squares, the only things a mouse drag
+    /// resizes by; off, none show, so a drag only moves. Ctrl+arrow still sizes.</summary>
+    public bool LayoutResize { get; set; } = true;
+
     /// <summary>Hide the overlay from screen capture (needed when it overlaps the skill bar; also hides it from OBS/Discord).</summary>
     public bool ExcludeFromCapture { get; set; } = true;
 

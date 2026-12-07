@@ -32,11 +32,11 @@ public partial class SettingsWindow
         var o = _s.Overlay;
         var p = Refill(_secShow, AreaShow, "오버레이 창을 켜고 끕니다 (트레이 메뉴의 오버레이 표시와 같은 스위치). 상자에 마우스를 올리면 그 창의 표시 방식을 " +
             "나란히 움직여 보여 줍니다.");
-        p.Children.Add(HelpRow("오버레이 표시", "끄기: 내 오버레이와 파티원 창을 모두 숨깁니다. 자동: 게임이나 설정 창이 앞에 있을 때 아래 조건에 맞으면 보여 줍니다. 항상 표시: 어떤 창이 앞에 있어도 보여 줍니다. 트레이 메뉴와 '오버레이 표시 켜기/끄기' 단축키는 끄기와 마지막으로 켠 방식을 오갑니다.",
+        p.Children.Add(HelpRow("오버레이 표시", "끄기: 전투 캔버스와 파티원 창을 모두 숨깁니다. 자동: 게임이나 설정 창이 앞에 있을 때 아래 조건에 맞으면 보여 줍니다. 항상 표시: 어떤 창이 앞에 있어도 보여 줍니다. 트레이 메뉴와 '오버레이 표시 켜기/끄기' 단축키는 끄기와 마지막으로 켠 방식을 오갑니다.",
             EnumCombo([(OverlayShow.끄기, "끄기"), (OverlayShow.자동, "자동"), (OverlayShow.항상, "항상 표시")], o.Mode(), v => { o.SetMode(v); Dispatcher.BeginInvoke(BuildAll); })));
         if (o.Mode() == OverlayShow.자동)
         {
-            p.Children.Add(HelpRow("자동일 때", "스킬창이 보일 때: 컷신이나 로딩으로 스킬창이 안 보이면 숨깁니다. 전투 중일 때: 게임의 전투 분석기나 보스 체력바가 보이면 전투 중으로 봅니다. 게임에서 전투 분석기를 열어 두세요. 이 항목을 고를 때 미터기가 꺼져 있으면 미터기를 '표시 안 함'으로 켭니다. DPS 미터기 창은 이 설정을 따르지 않습니다.", AutoWhenCombo(o)));
+            p.Children.Add(HelpRow("자동일 때", "스킬창이 보일 때: 컷신이나 로딩으로 스킬창이 안 보이면 숨깁니다. 전투 중일 때: 전분이나 보스 체력바가 보이면 전투 중으로 봅니다. 게임에서 전분을 열어 두세요. 이 항목을 고를 때 미터기가 꺼져 있으면 미터기를 '표시 안 함'으로 켭니다. DPS 미터기 창은 이 설정을 따르지 않습니다.", AutoWhenCombo(o)));
             if (o.Auto() == OverlayAuto.던전) p.Children.Add(Note(_s.Meter.On ? "게임에서 전투 분석기를 열어 두세요. 안 보이면 오버레이도 나오지 않습니다." : "미터기가 꺼져 있어 전투 중인지 알 수 없습니다. 게임이 앞에 있으면 보여 줍니다."));
         }
 
@@ -275,7 +275,7 @@ public partial class SettingsWindow
     Settings SceneSettings()
     {
         var copy = JsonSerializer.Deserialize<Settings>(JsonSerializer.SerializeToUtf8Bytes(_s, SettingsStore.Json), SettingsStore.Json)!;
-        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support })
+        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support, OverlayPart.NonCombat })
             TrayToggles.Show(copy, part, true);
         // 자동 buff bars: the renderer draws them as in a raid in every preview (OverlayRenderer.ShowHidden).
         return copy;
@@ -290,8 +290,9 @@ public partial class SettingsWindow
         OverlayPart.Judgment => "지금 캐릭터의 단심 창입니다.",
         OverlayPart.Amsu => "보스에 걸린 암흑수류탄의 남은 시간입니다. 켜면 모든 보스에서 읽습니다.",
         OverlayPart.Meter => "끄면 창만 숨깁니다. 전투 기록에 쓰려고 계속 읽습니다. 읽기까지 끄려면 DPS 미터기에서 끄세요.",
-        OverlayPart.BarCount => "끄면 창만 숨기고 줄 수는 계속 읽습니다. 읽기까지 끄려면 내 오버레이 → 줄 수 창에서 끄세요.",
+        OverlayPart.BarCount => "끄면 창만 숨기고 줄 수는 계속 읽습니다. 읽기까지 끄려면 전투 캔버스 → 줄 수 창에서 끄세요.",
         OverlayPart.Party => "파티원 창 전부입니다. 공유 연결은 그대로입니다.",
+        OverlayPart.NonCombat => "전투력과 변경점, 스킬 정보 값을 보여 줍니다. 모든 프로필과 직업각인에 같습니다.",
         _ => null,
     };
 
@@ -313,6 +314,7 @@ public partial class SettingsWindow
         OverlayPart.Meter => new(AreaMeter, "미터기 읽기", null),
         OverlayPart.BarCount => new(AreaOverlay, "줄 수 창", RaidCountBox),
         OverlayPart.Support => new(AreaOverlay, "서포터 창", new("Support", null, null)),
+        OverlayPart.NonCombat => new(AreaInfoCanvas, "캐릭 정보 오버레이", new("NonCombat", null, null)),
         _ => new(AreaParty, SecMembers, null),
     };
 }

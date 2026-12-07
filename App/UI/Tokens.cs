@@ -26,7 +26,7 @@ internal static class Tokens
     /// <summary>Font sizes. Nothing under <see cref="Hint"/>.</summary>
     internal static class Font
     {
-        public const double Title = 20, Section = 16, Body = 14, Hint = 12;
+        public const double Title = 20, Section = 16, Body = 14, Hint = Core.Domain.UiTokens.SmallestText;
     }
 
     internal static class Radius
@@ -42,10 +42,10 @@ internal static class Tokens
     /// <summary>The setting row and the page around it.</summary>
     internal static class Row
     {
-        public const double Height = 32, LabelColumn = 160;
+        public const double Height = 32, LabelColumn = Core.Domain.UiTokens.LabelColumn;
         /// <summary>The three control widths: numbers and keys, combos and sliders with their value, names and codes.</summary>
         public const double Short = 96, Medium = 200, Long = 320;
         /// <summary>The content column's widest (Core's, which also sizes the form beside a preview).</summary>
-        public const double ContentWidth = Core.Domain.SettingsPreview.FormWidest;
+        public const double ContentWidth = Core.Domain.UiTokens.ContentWidth;
     }
 }

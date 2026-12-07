@@ -17,15 +17,22 @@ public sealed class ReadScheduler
     private readonly TimeSpan?[] lastRead = new TimeSpan?[SlotInfo.All.Length];
     private readonly TimeSpan?[] watchUntil = new TimeSpan?[SlotInfo.All.Length];
 
+    /// <summary>스킬창 인식 (user, 2026-12-06, <see cref="FeatureRates.SkillFloor"/>): the least time between one slot's reads;
+    /// zero (the default) leaves the schedule as it was. A 코어 빌드 watch still reads every frame.</summary>
+    public TimeSpan Floor { get; set; }
+
     /// <summary>Slots to read on the frame captured at <paramref name="now"/>.</summary>
     public IReadOnlyList<SlotId> Due(TimeSpan now, IReadOnlyList<SlotState> states)
     {
         var due = new List<SlotId>();
         foreach (var s in states)
-            if (Watched(s.Slot, now) || IsDue(s, now))
+            if (Watched(s.Slot, now) || IsDue(s, now) && PastFloor(s.Slot, now))
                 due.Add(s.Slot);
         return due;
     }
+
+    private bool PastFloor(SlotId slot, TimeSpan now) =>
+        Floor <= TimeSpan.Zero || lastRead[(int)slot] is not { } last || now - last >= Floor;
 
     /// <summary>Reads <paramref name="target"/> on every frame captured up to and including <paramref name="until"/>, whatever its
     /// phase (코어 빌드: a cast is known to change it). A later call extends the watch; an earlier time never shortens it.</summary>

@@ -70,7 +70,7 @@ public partial class SettingsWindow
         p.Children.Add(ColorRow(Label("빈 색"), g.Empty, v => g.Empty = v, swatch: false));
         p.Children.Add(SliderRow("두께", 2, 16, g.Thickness, 1, v => $"{v:0} px", v => g.Thickness = v, Changed, "두꺼워지면 위쪽으로 늘어나고, 아래 칸의 위치는 그대로입니다."));
         p.Children.Add(SliderRow("불투명도", 0.2, 1, g.Opacity, 0.05, v => $"{v * 100:0}%", v => g.Opacity = v, Changed));
-        p.Children.Add(HelpRow("게이지 읽기", "기본: 같은 값이 5번 연속 읽혀야 바뀝니다. 작은 상승: 조금 오른 값은 2번만 같아도 바뀝니다. 스킬별 예측 (베타): " + "스킬마다 게이지가 얼마나 차는지 배워서, 그만큼 오른 값은 2번만 같아도 바로 바뀝니다. 스킬마다 10번쯤 쓰면 작동합니다. 아덴스킬로 쓰는 양은 클래스 규칙대로 바로 바뀝니다. 스킬창의 스킬을 바꿨으면 배운 값을 지우세요(안 지워도 30번쯤 쓰면 맞춰집니다).", EnumCombo([(GaugeReadMode.Agreed, "기본 (5번 연속 일치하면 반영)"), (GaugeReadMode.SteadyRise, "작은 상승은 2번 일치하면 반영"),
+        p.Children.Add(HelpRow("게이지 읽기", "기본: 같은 값이 5번 연속 읽혀야 바뀝니다. 작은 상승: 조금 오른 값은 2번만 같아도 바뀝니다. 스킬별 예측 (베타): " + "스킬마다 게이지가 얼마나 차는지 배웁니다. 배운 만큼 오른 값은 2번만 같아도 바로 바뀝니다. 스킬마다 10번쯤 쓰면 작동합니다. 아덴스킬로 쓰는 양은 클래스 규칙대로 바로 바뀝니다. 스킬창의 스킬을 바꿨으면 배운 값을 지우세요. 지우지 않아도 30번쯤 쓰면 맞춰집니다.", EnumCombo([(GaugeReadMode.Agreed, "기본 (5번 연속 일치하면 반영)"), (GaugeReadMode.SteadyRise, "작은 상승은 2번 일치하면 반영"),
             (GaugeReadMode.Predicted, "스킬별 예측으로 빠르게 반영 (베타)")], _s.Gauge.ReadMode, v => _s.Gauge.ReadMode = v)));
         // Shown for every reading: gains learned under 스킬별 예측 stay saved after switching to another reading, and are used again on
         // switching back.

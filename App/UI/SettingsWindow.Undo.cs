@@ -66,6 +66,7 @@ public partial class SettingsWindow
 
     void Step(bool undo)
     {
+        CancelSync();   // a sync still waiting belongs to the state being left
         var current = Snapshot();
         if ((undo ? _history.Undo(current) : _history.Redo(current)) is not { } target) return;
         int cut = target.IndexOf(Separator);

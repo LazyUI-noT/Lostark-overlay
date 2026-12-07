@@ -63,16 +63,18 @@ public sealed class HomeworkStore(string path)
         }
     }
 
-    /// <summary>A click on 클리어 or an added raid's tag: <paramref name="clear"/> kept, or, when its character cleared that raid this week,
-    /// that taken back. True when the raid is cleared now.</summary>
+    /// <summary>A capsule click (<see cref="Homework.Clicked"/>): <paramref name="clear"/> kept when the raid wasn't cleared this
+    /// week; a 확인필요 clear made sure on its own difficulty; a sure one taken back. True when the raid is cleared now.</summary>
     public bool Toggle(HomeworkClear clear)
     {
         lock (_gate)
         {
             var week = Homework.WeekStart(clear.At);
             var all = Read().Where(c => c.At >= week).ToList();
-            bool cleared = all.RemoveAll(c => c.Character == clear.Character && c.Raid == clear.Raid) == 0;
-            if (cleared) all.Add(clear);
+            var was = all.Where(c => c.Character == clear.Character && c.Raid == clear.Raid).ToList();
+            bool cleared = was.All(c => c.Unsure);
+            all.RemoveAll(was.Contains);
+            if (cleared) all.Add(was.MaxBy(c => c.At) is { } unsure ? clear with { Difficulty = unsure.Difficulty, Unsure = false } : clear with { Unsure = false });
             Write(all);
             return cleared;
         }

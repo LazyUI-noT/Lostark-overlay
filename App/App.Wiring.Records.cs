@@ -130,7 +130,11 @@ public partial class App
             int recordBefore = _recordSeen;
             _recordSeen = status.Clock.Fight;
             var ended = _recorder.Step(status, all, members, bossTaken, gate, Clock.Now(), DateTime.Now);
-            if (!wasRecording && _recorder.Recording) Trace.WriteLine($"[records] fight started ({gate ?? "gate unread"}, 전분 {status.Clock.Fight})");
+            if (!wasRecording && _recorder.Recording)
+            {
+                Trace.WriteLine($"[records] fight started ({gate ?? "gate unread"}, 전분 {status.Clock.Fight})");
+                if (StoreNow() != _testRecords) _api.LookupAtStart(_homework.Current);   // the 전투력 it is played at: one call (user, 2026-12-06)
+            }
             if (ended is { } fight)
             {
                 Trace.WriteLine($"[records] fight ended ({fight.Gate ?? "?"}, {fight.Duration:0}s, {(fight.Cleared switch { true => "클리어", false => "실패", _ => "결과 모름" })}, "
@@ -153,7 +157,7 @@ public partial class App
         {
             var named = _homework.Name(fight with { MyClassName = test ? RecordCharacter.TestClass : _characters.Active?.Class });
             // No 전투력 without a key (settings-access.plan.md B): fights saved before keep theirs.
-            return test || !CredentialVault.Saved ? named : RecordPower.Stamp(named, _settings.CombatPower, _api.Levels);
+            return test || !CredentialVault.Saved ? named : RecordPower.Stamp(named, _settings.CombatPower, _api.Levels, _api.AtStart);
         }
 
         // Returns the saved file's name once written (null: not saved). rejoin: the save of the fight this one may be the rest of.
@@ -179,17 +183,23 @@ public partial class App
         {
             var store = StoreNow();   // read now: test mode may end before the save runs
             fight = _app.TakeSkills(fight);   // the slots' skills, read during the fight
+            // The 코어 set for the 직업각인 the fight was played on (user, 2026-12-06), read here on the UI thread; a 테스트 모드
+            // fight's class isn't played.
+            if (store != _testRecords && _characters.Active is { Class: { } cls } && fight.MySubclass is { } sub)
+                fight = fight with { Core = RecordCore.Of(_settings.CoreOf(Settings.CharacterKey(cls, sub))) };
             var saving = Task.Run(() =>
             {
                 string? file = null;
                 try
                 {
                     var named = Named(fight, store == _testRecords);
+                    var key = ProofKey.Key;   // 서포터 확인: signed for this install; a [Test] fight saves none (guard 5)
+                    named = store == _testRecords || key is null ? named with { Proof = null } : ProofSigner.Sign(named, key);
                     // Waited for before the list is read, so the list has it (that save catches everything: it never throws).
                     string? cutFile = rejoin?.Result;
                     var joined = RecordJoin.Of(store.List(), named, cutFile);
                     if (joined is not null) Trace.WriteLine($"[records] {joined.File} goes on: saved as {joined.Whole.Gate}{(joined.Cut is null ? "" : " (rejoined)")}");
-                    file = joined is not null ? EditOrSave(store, joined.File, joined.Whole, named) : store.Save(named, KeepNow());
+                    file = joined is not null ? EditOrSave(store, joined.File, ProofSigner.Joined(joined.Whole, joined.Before, named, key), named) : store.Save(named, KeepNow());
                     if (store == _records)   // a clear counts even when the fight isn't kept
                     {
                         // The cut part's clear was counted when it was saved: the whole fight's result decides now.

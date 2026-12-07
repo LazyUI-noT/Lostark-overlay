@@ -51,7 +51,7 @@ public partial class SettingsWindow
         select.Click += async (_, _) => await TakeReading(ReadingShotKind.Select);
         raid.Click += async (_, _) => await TakeReading(ReadingShotKind.Raid);
         p.Children.Add(Row(HelpLabel("화면 찍기",
-            "3초 뒤 게임 화면을 찍어 이 PC에만 저장합니다. 캐릭터 선택 화면은 ESC 게임 메뉴를 연 채로 찍으세요. 전분이나 암수가 !가 되면 레이드 화면을 저절로 저장하고, 레이드 화면은 최근 3장만 남깁니다."), new WrapPanel { Children = { select, raid } }));
+            "3초 뒤 게임 화면을 찍어 이 PC에만 저장합니다. 캐릭터 선택 화면은 ESC 게임 메뉴를 연 채로 찍으세요. 전분이나 암수가 !가 되면 레이드 화면을 저절로 저장하고 최근 3장만 남깁니다."), new WrapPanel { Children = { select, raid } }));
         Detach(_readingBar);
         Detach(_readingNote);
         p.Children.Add(Row("보이는 화면", _readingBar));

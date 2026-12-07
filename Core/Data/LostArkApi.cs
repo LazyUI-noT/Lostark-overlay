@@ -83,7 +83,7 @@ public sealed partial class LostArkApi(HttpMessageHandler handler)
     /// <summary>One character's skills, gems, stats, 각인 and ark passive (스킬 정보, skill-info.plan.md), in one call.</summary>
     public async Task<(ApiStatus Status, ApiBuild? Build)> BuildAsync(string key, string name, CancellationToken ct)
     {
-        var (status, body) = await GetAsync(key, $"/armories/characters/{Uri.EscapeDataString(name)}?filters=profiles%2Bengravings%2Barkpassive%2Bcombat-skills%2Bgems", ct);
+        var (status, body) = await GetAsync(key, $"/armories/characters/{Uri.EscapeDataString(name)}?filters=profiles%2Bengravings%2Barkpassive%2Bcombat-skills%2Bgems%2Barkgrid", ct);
         return (status, body is null ? null : ApiBuildParse.Parse(body));
     }
 

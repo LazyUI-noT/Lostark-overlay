@@ -9,7 +9,8 @@ public sealed class HomeworkSettings
     public Dictionary<string, string> Tags { get; set; } = [];
     /// <summary>숙제 표시: the tags under the 다른 캐릭터 접속 grid's cards.</summary>
     public bool ShowOnGrid { get; set; } = true;
-    /// <summary>레벨 따라 자동 (one switch for all characters): a character's picks are redone when its item level changes.</summary>
+    /// <summary>레이드 자동 적용 (one switch for all characters): a character's picks are redone when its item level changes, unless
+    /// that character is <see cref="HomeworkCharacter.Manual"/>.</summary>
     public bool FollowLevel { get; set; } = true;
     /// <summary>The 다른 캐릭터 접속 grid's card order, names by place ("" not learned yet; <see cref="CardOrder"/>). A new list on
     /// every change: the save thread reads it.</summary>
@@ -39,5 +40,8 @@ public sealed class HomeworkCharacter
     /// <summary>Its name came from its grid card's small text, which can misread the same way every time (밝기리 for 밟키리): the
     /// first big name near it renames it (<see cref="Homework.ConfirmedBy"/>), and so does the user. False in older files.</summary>
     public bool FromCard { get; set; }
+    /// <summary>직접 고름: its picks were changed by hand, so 레이드 자동 적용 (<see cref="HomeworkSettings.FollowLevel"/>) leaves them
+    /// until 자동으로 되돌리기 (user, 2026-12-07; <see cref="Homework.Follows"/>). False in older files.</summary>
+    public bool Manual { get; set; }
     public List<HomeworkPick> Picks { get; set; } = [];
 }

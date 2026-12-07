@@ -4,8 +4,8 @@ using GaugeOverlay.Core.Vision;
 
 namespace GaugeOverlay.Core.Data;
 
-/// <summary>Each 직업각인's pool of 일반 slot crops (스킬 등록, <see cref="SkillPool"/>): skills/&lt;클래스&gt;_&lt;직업각인&gt;/*.bin next to
-/// settings.json, one <see cref="Image.ToBytes"/> file per skill. A missing or damaged file is a skill not submitted.</summary>
+/// <summary>Each 직업각인's pool of 일반 slot crops (learned behind the scenes, SkillPoolLearning; <see cref="SkillPool"/>): skills/&lt;클래스&gt;_&lt;직업각인&gt;/*.bin next to
+/// settings.json, one <see cref="Image.ToBytes"/> file per skill. A missing or damaged file is a skill not learned yet.</summary>
 public sealed class SkillPoolStore(string dir)
 {
     public static string DefaultDir { get; } = Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "skills");

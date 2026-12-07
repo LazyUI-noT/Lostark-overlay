@@ -114,6 +114,7 @@ public static class WindowSpot
         OverlayPart.Judgment => (s.Judgment.Left, s.Judgment.Top),
         OverlayPart.Amsu => (s.Amsu.Left, s.Amsu.Top),
         OverlayPart.Support => (s.SupportHp.Left, s.SupportHp.Top),
+        OverlayPart.NonCombat => (s.NonCombat.Left, s.NonCombat.Top),
         OverlayPart.BarCount => (s.Raids.Left, s.Raids.Top),
         OverlayPart.Meter => (s.Meter.Left, s.Meter.Top),
         OverlayPart.Party when s.Party.Together => (s.Party.Left, s.Party.Top),
@@ -131,6 +132,7 @@ public static class WindowSpot
             case OverlayPart.Judgment: (s.Judgment.Left, s.Judgment.Top) = (left, top); break;
             case OverlayPart.Amsu: (s.Amsu.Left, s.Amsu.Top) = (left, top); break;
             case OverlayPart.Support: (s.SupportHp.Left, s.SupportHp.Top) = (left, top); break;
+            case OverlayPart.NonCombat: (s.NonCombat.Left, s.NonCombat.Top) = (left, top); break;
             case OverlayPart.BarCount: (s.Raids.Left, s.Raids.Top) = (left, top); break;
             case OverlayPart.Meter: (s.Meter.Left, s.Meter.Top) = (left, top); break;
             case OverlayPart.Party when s.Party.Together: (s.Party.Left, s.Party.Top) = (left, top); break;

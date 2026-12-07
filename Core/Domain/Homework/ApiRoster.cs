@@ -22,4 +22,20 @@ public static class ApiRoster
         }
         return renames;
     }
+
+    /// <summary>The API wins over what the screen read (lostark-api.plan.md): the class when it is a real one here, the name counts as
+    /// confirmed, the 직업각인 from its armory, and the item level (whole part) when it differs. Everything but the level is set on
+    /// <paramref name="c"/>; the level is returned for the caller's own change (it redoes the picks), null when there is none to set.
+    /// <paramref name="className"/> null: not a class here ("전사(남)", not awakened); <paramref name="subclassKey"/> null or empty: none known.</summary>
+    public static (bool Changed, int? NewLevel) Merge(HomeworkCharacter c, string? className, double itemLevel, string? subclassKey)
+    {
+        bool changed = false;
+        if (className is not null && c.ClassName != className) (c.ClassName, changed) = (className, true);
+        if (c.FromCard) (c.FromCard, changed) = (false, true);
+        int level = (int)Math.Floor(itemLevel);
+        int? newLevel = level > 0 && level != c.ItemLevel ? level : null;
+        if (newLevel is not null) changed = true;
+        if (subclassKey is { Length: > 0 } key && c.Subclass != key) (c.Subclass, changed) = (key, true);
+        return (changed, newLevel);
+    }
 }

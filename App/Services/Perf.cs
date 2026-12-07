@@ -86,19 +86,32 @@ public static partial class Perf
         catch (Exception e) when (e is not OutOfMemoryException) { Trace.WriteLine($"[mem] not read: {e.GetType().Name} {e.Message}"); }
     }
 
-    /// <summary>The heap after the last collection (a leak raises it; garbage doesn't), the large-object heap, the process's private
-    /// memory, and its handles, GDI and USER objects and threads (native piles the heap doesn't show), with seconds since the start.</summary>
+    /// <summary>What the last full collection kept (a leak raises it; garbage and the free gaps between objects don't), the same for
+    /// the large-object heap, the process's private memory, and its handles, GDI and USER objects and threads (native piles the heap
+    /// doesn't show), with seconds since the start.</summary>
     static string MemoryLine()
     {
-        var gc = GC.GetGCMemoryInfo();
+        var gc = LastFull();
+        var loh = gc.GenerationInfo[3];
         using var p = Process.GetCurrentProcess();
         int threads = 0;
         foreach (ProcessThread t in p.Threads) { threads++; t.Dispose(); }   // each is a Component: not left to the finalizer
         const double Mb = 1048576.0;
         return FormattableString.Invariant(
-            $"[mem] up {(Environment.TickCount64 - _memStart) / 1000.0 + StartedBefore:0} s, heap {gc.HeapSizeBytes / Mb:0.0} MB, LOH {gc.GenerationInfo[3].SizeAfterBytes / Mb:0.0} MB, ")
+            $"[mem] up {(Environment.TickCount64 - _memStart) / 1000.0 + StartedBefore:0} s, heap {(gc.HeapSizeBytes - gc.FragmentedBytes) / Mb:0.0} MB, LOH {(loh.SizeAfterBytes - loh.FragmentationAfterBytes) / Mb:0.0} MB, ")
             + FormattableString.Invariant(
             $"private {p.PrivateMemorySize64 / Mb:0.0} MB, handles {p.HandleCount}, GDI {Gui(0)}, USER {Gui(1)}, threads {threads}");
+    }
+
+    // A small collection leaves the large-object heap's dead arrays counted, and that heap isn't compacted: a startup burst read as
+    // ~180 MB "kept" for a whole replay (gcdump 2026-12-06: 47 MB live). So the last full one (background or blocking), minus the free
+    // gaps; before any, the last of any kind.
+    static GCMemoryInfo LastFull()
+    {
+        var background = GC.GetGCMemoryInfo(GCKind.Background);
+        var blocking = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+        var full = background.Index > blocking.Index ? background : blocking;
+        return full.Index > 0 ? full : GC.GetGCMemoryInfo();
     }
 
     // GetGuiResources gives 0 when it fails, which would read as a healthy count: -1 then (memory_trend.py skips it).

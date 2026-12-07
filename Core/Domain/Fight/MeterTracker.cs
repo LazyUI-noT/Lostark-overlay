@@ -6,9 +6,11 @@ namespace GaugeOverlay.Core.Domain;
 /// the record's clock, whether the panel is (still) being read, when it last read, when the boss HP was last read, and when my
 /// skill bar last carried the dead / disabled tint (Vision.SkillTint, set by the engine; default: never), and whether its last
 /// sighting did (<paramref name="TintLast"/>: true and the bar gone since is a death, <see cref="Died"/>). <paramref name="Late"/>: the
-/// record's first 전분 read found the fight underway (<see cref="MeterTracker.Underway"/>; null until that read).</summary>
+/// record's first 전분 read found the fight underway (<see cref="MeterTracker.Underway"/>; null until that read). <paramref name="Support"/>:
+/// this step's 서포터 확인 figures (JeonbunReader.ReadSupport; null: not read), <paramref name="SupportClear"/>: no other window
+/// covered the game as they were read (support-proof.plan.md, guard 6).</summary>
 public sealed record MeterStatus(JeonbunReading? Panel, BossDamageState Boss, FightClockState Clock, bool PanelFound, TimeSpan LastRead = default,
-    TimeSpan HpAt = default, TimeSpan TintAt = default, bool TintLast = false, bool? Late = null)
+    TimeSpan HpAt = default, TimeSpan TintAt = default, bool TintLast = false, bool? Late = null, SupportCells? Support = null, bool SupportClear = false)
 {
     /// <summary>Dead: the skill bar was tinted when last seen, and hasn't been seen since (dead-disabled.plan.md, the death save).</summary>
     public bool Died(TimeSpan now) => TintLast && TintAt > TimeSpan.Zero && now - TintAt > FightRecorder.HpFresh;

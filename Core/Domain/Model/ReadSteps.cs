@@ -1,6 +1,6 @@
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>설정 → 초당 읽기 횟수 (user, 2026-11-03): the read loop takes at most this many steps a second, whatever the monitor's
+/// <summary>설정 → 인식 속도 상한 (was 초당 읽기 횟수; user, 2026-11-03, renamed 2026-12-06): the read loop takes at most this many steps a second, whatever the monitor's
 /// refresh rate. Before, it captured on every new frame while anything was due, so a 144 Hz monitor read ~50% more often than
 /// a 60 Hz one (27 → 40 captures a second, skill reads 21 → 57 ms/s). Higher = more accurate, more CPU. Times stay exact
 /// (each read keeps its frame's timestamp); only how soon a change is noticed moves (up to 1 / steps s). Pure.</summary>

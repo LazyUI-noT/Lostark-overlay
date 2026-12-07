@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
+using GaugeOverlay.Core.Vision;
 
 namespace GaugeOverlay.Core.Domain;
 
 /// <summary>An OCR word of the game menu, in 1080p reference pixels (Engine.Menu maps the capture back).</summary>
-public sealed record MenuWord(string Text, double X, double Y, double W, double H)
+/// <param name="Gold">Drawn in gold ink (<see cref="Vision.MenuInk"/>): the portrait's level, not its name.</param>
+public sealed record MenuWord(string Text, double X, double Y, double W, double H, bool Gold = false)
 {
     public double CenterX => X + W / 2;
     public double CenterY => Y + H / 2;
@@ -32,7 +34,8 @@ public static partial class GameMenu
     const double NameMin = 10, NameMax = 30, ClassMax = 50;   // a card's name and class centres above its "Lv" word's centre
     const double NameFrom = 15, NameTo = 245;   // their x from the "Lv" word's left (past the class icon)
     const double HeaderGap = 40;   // the picked name above "전체 현황 보기"
-    const double PortraitLevelBelow = 40, SameLine = 8;   // the portrait's item level under its "Lv" word; a card's beside its own
+    const double PortraitLevelBelow = 40, SameLine = 8;
+    const double PortraitLineAbove = 45;   // the "Lv.70 name" line's centre at most this far above the portrait's item level   // the portrait's item level under its "Lv" word; a card's beside its own
     /// <summary>The item levels believed (user, 2026-11-08): a read outside is a misread and gives no level.</summary>
     public const int MinItemLevel = 1640, MaxItemLevel = 1900;
     const double CellSnap = 20;   // cards in one column or row, within this
@@ -93,7 +96,23 @@ public static partial class GameMenu
                     string rest = line[i].Text[m.Length..] + string.Concat(line.Skip(i + 1).Select(w => w.Text));
                     if (CharacterName.Clean(rest) is { } name) return name;
                 }
-        return null;
+        return lines.Select(ByInk).FirstOrDefault(n => n is not null);
+    }
+
+    /// <summary>The portrait's line when its "Lv." is misread (one Hangul syllable and a dot at 3440x1440, user 2026-12-06): gold
+    /// words holding the level's digits, then the white name (<see cref="MenuWord.Gold"/>).</summary>
+    static string? ByInk(IReadOnlyList<MenuWord> line)
+    {
+        int i = 0;
+        while (i < line.Count && !line[i].Gold) i++;
+        // Only the portrait's line: just above its item level (Geometry.RefMenuPortraitLevel, 27 px lower at 1080p) and left of it.
+        var below = Geometry.RefMenuPortraitLevel;
+        if (i == line.Count || line[i].CenterY is var y && (y < below.Y - PortraitLineAbove || y > below.Y - 10) || line[i].X >= below.X) return null;
+        int from = i;
+        while (i < line.Count && line[i].Gold) i++;
+        if (i == from || !line.Skip(from).Take(i - from).Any(w => w.Text.Any(char.IsAsciiDigit))) return null;
+        var name = line.Skip(i).TakeWhile(w => !w.Gold).ToList();
+        return name.Count == 0 ? null : CharacterName.Clean(string.Concat(name.Select(w => w.Text)));
     }
 
     /// <summary>The name in the right panel's header, just above "전체 현황 보기".</summary>

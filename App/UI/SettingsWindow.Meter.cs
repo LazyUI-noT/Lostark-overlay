@@ -127,12 +127,9 @@ public partial class SettingsWindow
 
         _secMeter.EndSwitchScope();   // 보스 체력 읽기 and 전분 위치 serve more than the meter (raid reads, fight records): never greyed by it
         p.Children.Add(SubHeading("읽기"));
-        p.Children.Add(Defaulted(SliderRow("보스 체력 읽기 주기", MeterSettings.MinHpEvery, MeterSettings.MaxHpEvery, m.HpEvery, 0.1, v => $"{v:0.0}초",
-            v => m.HpEvery = MeterSettings.ClampHpEvery(v), Changed,
-            "보스 체력을 몇 초마다 읽을지 정합니다. 짧을수록 보스 체력바가 사라지거나 보스가 처치된 순간을 빨리 알아채지만 CPU를 조금 더 씁니다. 전분은 그대로 1초마다 읽습니다. 대난투 중에는 0.2초보다 느려지지 않습니다. 기본 0.5초."),
-            s => s.Meter.HpEvery, (s, v) => s.Meter.HpEvery = v));
+        p.Children.Add(BossHpRow("보스 체력을 1초에 몇 번 읽을지 정합니다. 많을수록 보스 체력바가 사라지거나 보스가 처치된 순간을 빨리 알아채지만 CPU를 조금 더 씁니다. 전분은 그대로 1초에 1번 읽습니다. 대난투도 이 빈도로 읽습니다. 기본 2(흰 선). 설정 → 시스템 성능에도 있습니다.", Changed));
 
-        p.Children.Add(SubHeading("전분 위치", "미터기가 켜져 있으면 전투 중에 전분 창을 알아서 찾아 게임 화면 크기마다 저장하고, 창을 옮기면 다시 찾습니다. 수동 위치 조정에서 끌어 옮기거나 직접 넣어도 됩니다. 전분 창을 닫으면 미터기에 '전분 없음'이 보입니다."));
+        p.Children.Add(SubHeading("전분 위치", "미터기가 켜져 있으면 전투 중에 전분 창을 알아서 찾아 게임 화면 크기마다 저장합니다. 창을 옮기면 다시 찾습니다. 수동 위치 조정에서 끌어 옮기거나 직접 넣을 수도 있습니다. 전분 창을 닫으면 미터기에 '전분 없음'이 보입니다."));
         if (GameArea?.Invoke() is not { } key)
         {
             p.Children.Add(Note("스킬창을 먼저 맞추세요. 전분 위치는 게임 화면 크기마다 저장됩니다."));
@@ -178,7 +175,7 @@ public partial class SettingsWindow
         p.Children.Add(SubHeading("스킬 사용 횟수", "고른 스킬을 1분에 몇 번 썼는지 미터기 창에 보여 줍니다. 클래스 · 직업각인마다 따로 고릅니다(위의 편집할 직업각인). 타임라인은 이 스킬에 금색 테두리를 두르고 평균을 보여 줍니다. 내 것만 셉니다."));
         var skill = Combo();
         skill.MinWidth = 120;
-        skill.ItemsSource = SkillChoices(SlotKeyName);
+        skill.ItemsSource = SkillChoices(SlotKeyName, aden: BoxAdenSlots);   // 아덴 skills too, for a class that has them (수라의길's Z / C)
         skill.SelectedItem = skill.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (SlotId?)i.Tag == w.MeterSkill) ?? skill.Items[0];   // a hand edit can name a slot not offered
         skill.SelectionChanged += (_, _) =>
         {
@@ -207,9 +204,11 @@ public partial class SettingsWindow
 
     const int MeterSkillNameMax = 12;
 
-    /// <summary>없음 and each skill slot (아덴 slots aren't skills), named by <paramref name="name"/>.</summary>
-    static List<ComboBoxItem> SkillChoices(Func<SlotId, string> name, IEnumerable<SlotId>? only = null) =>
-        [new() { Content = "없음", Tag = null }, .. (only ?? SlotInfo.All).Where(s => FightSkills.KindOf(s) is not null).Select(s => new ComboBoxItem { Content = name(s), Tag = s })];
+    /// <summary>없음 and each skill slot, named by <paramref name="name"/>: 일반, 초각스, 각성기, and the 아덴 slots in
+    /// <paramref name="aden"/> (the class's 아덴 skills; an 아덴 slot without one holds no skill).</summary>
+    static List<ComboBoxItem> SkillChoices(Func<SlotId, string> name, IEnumerable<SlotId>? only = null, IReadOnlyCollection<SlotId>? aden = null) =>
+        [new() { Content = "없음", Tag = null }, .. (only ?? SlotInfo.All).Where(s => FightSkills.KindOf(s) is not null || aden?.Contains(s) == true)
+            .Select(s => new ComboBoxItem { Content = name(s), Tag = s })];
 
     /// <summary>파티 → 순서, host only: each member's party.</summary>
     void PartyAssign(StackPanel p)

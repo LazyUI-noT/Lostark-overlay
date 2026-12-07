@@ -54,6 +54,8 @@ public sealed class BossHpSoftReader
     internal (long Current, long Max, long Shield)? Check((long Current, long Max, long Shield)? read, TimeSpan now)
     {
         if (read is not var (current, max, shield)) return null;
+        if (_last is { } known && Misplit(max, known.Max)) return null;
+        if (_last is { } wrong && Misplit(wrong.Max, max)) { _odd = null; _last = (current, max, now); return read; }   // the fight's first read was the misplit one
         if (_last is { } l && !Fits(l, current, max, now))
         {
             bool again = _odd is var (c, m) && m == max && Math.Abs(c - current) <= Agree * max;
@@ -63,6 +65,15 @@ public sealed class BossHpSoftReader
         else _odd = null;
         _last = (current, max, now);
         return (current, max, shield);
+    }
+
+    /// <summary>The fight's max with digits in front: the '/' read as a digit and the current's tail taken into the max (a
+    /// 1080p clip shown at 1600×900, 2026-12-08: "1948952511 7 0 3 / 1950577229952" read as 1948952511 / 371950577229952, the
+    /// same on held frames, so two agreeing reads would start a new fight). Never a new boss: no read.</summary>
+    internal static bool Misplit(long max, long known)
+    {
+        string m = max.ToString(System.Globalization.CultureInfo.InvariantCulture), k = known.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return m.Length > k.Length && m.EndsWith(k, StringComparison.Ordinal);
     }
 
     internal static bool Fits((long Current, long Max, TimeSpan At) last, long current, long max, TimeSpan now) =>

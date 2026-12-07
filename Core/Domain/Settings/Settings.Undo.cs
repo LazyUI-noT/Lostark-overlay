@@ -10,7 +10,7 @@ public sealed partial class Settings
     [
         nameof(Theme),
         nameof(FirstRunDone), nameof(Updates), nameof(Characters), nameof(ActiveCharacter), nameof(GuessedCharacter), nameof(Cores), nameof(StackSkills),
-        nameof(SubclassHistory), nameof(SeenSupport), nameof(RailSeen), nameof(Fits), nameof(SeenReads), nameof(GuideDone), nameof(SizeRefused), nameof(DetectedScreen), nameof(Adjusts),
+        nameof(SubclassHistory), nameof(SeenSupport), nameof(RailSeen), nameof(Fits), nameof(SeenReads), nameof(CardSeen), nameof(GuideDone), nameof(SizeRefused), nameof(DetectedScreen), nameof(Adjusts),
         nameof(Homework),   // characters read from the game and picks raised by clears
         nameof(PicturesMigrated),   // set by ProfilePictures.Migrate only
         nameof(BuffUnlockKey),   // the install's, not an option: undo and [Test] never relock it
@@ -51,6 +51,16 @@ public sealed partial class Settings
         var (screens, hotkeys) = (Screens, Hotkeys);
         CopyFrom(other);
         (Screens, Hotkeys) = (screens, hotkeys);
+    }
+
+    /// <summary>Leaving 테스트 모드: <paramref name="normal"/> (the settings before it) comes back as with <see cref="SwapIn"/>, and
+    /// so does the character played before. What the app detected on a video is the video's character, not the game's (user,
+    /// 2026-12-06: the game was still taken for the video's 발키리).</summary>
+    public void LeaveTest(Settings normal)
+    {
+        SwapIn(normal);
+        (ActiveCharacter, GuessedCharacter) = (normal.ActiveCharacter, normal.GuessedCharacter);
+        SyncClass();
     }
 
     /// <summary>Properties that only spell another one out for the file (<see cref="SavedTheme"/>, <see cref="Palette"/>:

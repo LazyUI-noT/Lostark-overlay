@@ -207,12 +207,14 @@ public sealed class RecordStore(string dir, bool isBin = false)
 
     /// <summary>전투 기록 편집: the record rewritten as edited, under the name its new gate, difficulty and class give (the held
     /// fight stays held). Moved to another character, that one's oldest automatic records make room (<paramref name="keep"/>).
+    /// The 메모 stays as stored: no edit changes it, and the caller's copy may predate a note typed meanwhile (<see cref="SetNote"/>).
     /// Returns its file name.</summary>
     public string Edit(string file, FightRecord edited, int keep = Keep)
     {
         lock (_gate)
         {
             if (!File.Exists(Path.Combine(dir, Checked(file)))) throw new FileNotFoundException("the record is gone", file);
+            if (Read(file) is { } stored) edited = edited with { Note = stored.Note };
             if (IsHeld(file)) { Write(Held, edited with { Kept = false }); return Held; }
             return SaveLocked(edited, Math.Clamp(keep, MinKeep, MaxKeep), replacing: file);
         }
@@ -260,6 +262,21 @@ public sealed class RecordStore(string dir, bool isBin = false)
             var settled = r with { Cleared = cleared };
             Write(file, settled);
             return settled;
+        }
+    }
+
+    /// <summary>A fight's 메모 (<see cref="RecordNote.Clean"/>), read and written under the lock so a result settled meanwhile stays.
+    /// Not on the held fight (an older version's, saved under its own name at the next start). Returns the record as written (null:
+    /// gone, unreadable or held).</summary>
+    public FightRecord? SetNote(string file, string? note)
+    {
+        lock (_gate)
+        {
+            if (IsHeld(file) || !File.Exists(Path.Combine(dir, Checked(file))) || Read(file) is not { } r) return null;
+            var noted = r with { Note = RecordNote.Clean(note) };
+            if (noted.Note == r.Note) return r;
+            Write(file, noted);
+            return noted;
         }
     }
 

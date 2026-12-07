@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using GaugeOverlay.App.Platform;
@@ -34,7 +35,7 @@ public partial class SettingsWindow : Window
     /// <summary>인게임 설정 → 스킬창 → "위치 조정".</summary>
     public event Action? AdjustRequested;
 
-    /// <summary>내 오버레이 → 배치 → "편집 모드".</summary>
+    /// <summary>전투 캔버스 → 배치 → "편집 모드".</summary>
     public event Action? EditModeRequested;
 
     /// <summary>파티 → "호스트 시작" / "참가" (with the pasted token) / "나가기" / "토큰 복사".</summary>
@@ -50,18 +51,15 @@ public partial class SettingsWindow : Window
     /// <summary>아덴 게이지 → 스킬별 예측 → 이 캐릭터의 배운 값 지우기.</summary>
     public event Action? GainsResetRequested;
 
-    /// <summary>인게임 설정 → "스킬 등록" / "등록된 스킬 지우기", for 편집할 직업각인; null from a fight record: the played one.</summary>
-    public event Action<(ClassInfo Class, string Sub)?>? SkillsSubmitRequested, SkillsClearRequested;
-
     /// <summary>캐릭터·인식 → 캐릭터 → "직업각인 다시 읽기".</summary>
     public event Action? SubclassRedetectRequested;
     /// <summary>캐릭터 → "직업각인 등록": the next ready 초각스 becomes the active 직업각인's icon.</summary>
     public event Action? SubclassRegisterRequested;
 
-    /// <summary>내 오버레이 → 스킬 칸 → "아이콘 다시 읽기".</summary>
+    /// <summary>전투 캔버스 → 스킬 칸 → "아이콘 다시 읽기".</summary>
     public event Action? IconRereadRequested;
 
-    string? _partyStatus, _partyNotice, _fitResult, _skillsResult;
+    string? _partyStatus, _partyNotice, _fitResult;
     string _joinToken = "";   // 참가 토큰 as typed; kept in memory only, never saved
     bool _hasToken, _isHost;
     string?[] _partyOrder = [];                      // who is in each party slot now
@@ -119,12 +117,6 @@ public partial class SettingsWindow : Window
     /// <summary>테스트 모드: 되돌리기 beside the fit result.</summary>
     public event Action? RevertFitRequested;
 
-    public void SetSkillsResult(string text)
-    {
-        _skillsResult = text;
-        FillFit();
-        SkillsRegistered(text);
-    }
 
     public SettingsWindow(Settings settings, CharacterService characters)
     {
@@ -177,6 +169,7 @@ public partial class SettingsWindow : Window
         QueueScopeRows();
         RecordChange();
         SettingsChanged?.Invoke();
+        QueueSync();   // 프로필 모두 적용
     }
 
     /// <summary>Rebuilds every section from the settings object (after it was edited elsewhere, e.g. first run or the tray).</summary>
@@ -194,6 +187,7 @@ public partial class SettingsWindow : Window
         FillAutoBox();
         _canvas?.Relayout();   // the windows as the settings now say (a raid picked in the tray, another profile)
         RefreshInspector();
+        RefreshPlacement();   // the canvas card's ticks: another profile, an undo
         ResetBaseline();   // an edit from elsewhere (tray, first run, undo) is where the next step starts
         RefreshRailOrbs();
     }
@@ -264,7 +258,7 @@ public partial class SettingsWindow : Window
         foreach (var m in Enum.GetValues<ClassDetectMode>()) detectMode.Items.Add(m.ToString());
         detectMode.SelectedIndex = (int)_s.ClassDetect;
         detectMode.SelectionChanged += (_, _) => { _s.ClassDetect = (ClassDetectMode)detectMode.SelectedIndex; Changed(); };
-        p.Children.Add(HelpRow("인식 방식", "끄기: 직접 고른 클래스와 직업각인을 그대로 씁니다. 수동: 스킬창을 다시 맞출 때 준비된 초각스 아이콘으로 인식합니다. 자동: 수동에 더해, 전투 밖에서 스킬창이 다시 보일 때마다 확인해 캐릭터 변경을 따라갑니다. 확실하지 않으면 그대로 둡니다. 마을처럼 스킬창이 회색이면 스킬을 쓸 수 있는 곳에 가서 바뀝니다.", detectMode));
+        p.Children.Add(HelpRow("인식 방식", "끄기: 직접 고른 클래스와 직업각인을 그대로 씁니다. 수동: 스킬창을 다시 맞출 때 준비된 초각스 아이콘으로 인식합니다. 자동: 수동에 더해, 전투 밖에서 스킬창이 다시 보일 때마다 확인해 캐릭터 변경을 따라갑니다. 확실하지 않으면 그대로 둡니다. 마을처럼 스킬창이 회색이면 스킬을 쓸 수 있는 곳에 가야 바뀝니다.", detectMode));
         if (_chars.SameSkillsNote is { } same) p.Children.Add(Note(same));
         CoreRows(p);
         p.Children.Add(SubHeading("지원하는 직업각인", "인식 방식 '수동'·'자동': 초각스 아이콘으로 직업각인을 인식합니다. 아덴 게이지와 아덴스킬이 있는 직업각인은 그것도 읽습니다. " + "표에 없는 클래스도 쿨타임, 버프 막대, 파티 공유는 모두 됩니다. NEW는 지난번에 이 화면을 본 뒤 추가된 것입니다."));
@@ -350,22 +344,103 @@ public partial class SettingsWindow : Window
         Changed();
     }
 
-    /// <summary>설정 → 시스템 성능 (user, 2026-11-11): the two rates, moved here from 스킬창 맞추기.</summary>
+    /// <summary>설정 → 시스템 성능 (user, 2026-11-11): the rates. Every setting that trades CPU for speed shows here too (user,
+    /// 2026-12-06): the same value as its home page's row (both pages refill on showing, <see cref="_perfEdited"/>), a link to
+    /// that page under it, and a white line at each slider's default (<see cref="DefaultMark"/>).</summary>
     void FillPerformance()
     {
         var p = Refill(_secPerformance, AreaPerformance);
-        p.Children.Add(SliderRow("초당 읽기 횟수", ReadSteps.Min, ReadSteps.Max, _s.ReadsPerSecond, 1, v => $"{v:0}회", v => _s.ReadsPerSecond = (int)v, Changed,
-            "화면을 1초에 몇 번 읽을지 정합니다. 높을수록 정확하지만 CPU를 더 씁니다. 모니터 주사율(60·144 Hz)과 상관없이 이 횟수를 넘지 않습니다. 프레임이 떨어지면 낮춰 보세요. 기본 20."));
-        p.Children.Add(SliderRow("초당 그리기 횟수", DrawSteps.Min, DrawSteps.Max, _s.DrawsPerSecond, 1, v => $"{v:0}회", v => _s.DrawsPerSecond = (int)v, Changed,
-            "줄어드는 막대, 반짝임, 깜빡임처럼 움직이는 것이 있을 때 오버레이를 1초에 몇 번 다시 그릴지 정합니다. 높을수록 부드럽지만 CPU를 조금 더 씁니다. 움직이는 것이 없으면 다시 그리지 않습니다. 모니터 주사율에 맞춰 가까운 횟수로 그립니다(60 Hz에서 45는 30처럼). 기본 30."));
-        // The 서포터 창's HP read (user, 2026-11-29): the same setting as 서포터 → 읽기 빈도, shown here beside the other rates.
+        p.Children.Add(Note("슬라이더의 흰 선이 기본값(권장)입니다. 회색 부분은 인식 속도 상한보다 높아서 고를 수 없습니다."));
+        CapMark.Set(_s.ReadsPerSecond);
+        p.Children.Add(DefaultMark.On(Defaulted(SliderRow("인식 속도 상한", ReadSteps.Min, ReadSteps.Max, _s.ReadsPerSecond, 1, v => $"{v:0}회",
+            v => { _s.ReadsPerSecond = (int)v; CapMark.Set((int)v); }, Edited,
+            "화면을 1초에 최대 몇 번 읽을지 정합니다. 아래 인식 항목은 모두 이 횟수를 넘지 않습니다. 높을수록 정확하지만 CPU를 더 씁니다. 모니터 주사율(60·144 Hz)과 상관없이 이 횟수를 넘지 않습니다. 프레임이 떨어지면 낮춰 보세요. 기본 20."),
+            s => s.ReadsPerSecond, (s, v) => s.ReadsPerSecond = v), ReadSteps.Default));
+        p.Children.Add(DefaultMark.On(Defaulted(SliderRow("오버레이 FPS", DrawSteps.Min, DrawSteps.Max, _s.DrawsPerSecond, 1, v => $"{v:0}", v => _s.DrawsPerSecond = (int)v, Changed,
+            "줄어드는 막대, 반짝임, 깜빡임처럼 움직이는 것이 있을 때 오버레이를 1초에 몇 번 다시 그릴지 정합니다. 높을수록 부드럽지만 CPU를 조금 더 씁니다. 움직이는 것이 없으면 다시 그리지 않습니다. 모니터 주사율에 맞춰 가까운 횟수로 그립니다(60 Hz에서 45는 30처럼). 인식 속도 상한과 상관없습니다. 기본 30."),
+            s => s.DrawsPerSecond, (s, v) => s.DrawsPerSecond = v), DrawSteps.Default));
+        void Edited() { _perfEdited = true; Changed(); }
+        // The 서포터 창's HP read (user, 2026-11-29): the same setting as 서포터 → 읽기 빈도.
+        p.Children.Add(SupportRateRow("파티창 체력 인식", v => $"{v:0}회", "게임 파티 창에서 파티원 체력을 1초에 몇 번 읽을지 정합니다. 높을수록 체력이 빨리 바뀌지만 CPU를 더 씁니다. 서포터 창이 꺼져 있으면 읽지 않습니다. 서포터 → 읽기 빈도와 같은 값입니다. 기본 5.", Edited));
+        p.Children.Add(GoLink("서포터 › 서포터 창", AreaSupportHp, "서포터 창"));
+        // 보스 체력 인식: DPS 미터기 › 미터기 읽기's row.
+        p.Children.Add(BossHpRow("보스 체력을 1초에 몇 번 읽을지 정합니다. 많을수록 보스가 처치된 순간을 빨리 알아채지만 CPU를 조금 더 씁니다. DPS 미터기 → 보스 체력 인식과 같은 값입니다. 기본 2.", Edited));
+        p.Children.Add(GoLink("DPS 미터기 › 미터기 읽기", AreaMeter, "미터기 읽기"));
+        // 암수 읽기 빈도: 암수's row, one for all (the live value and the 편집 중 copy, as there).
+        p.Children.Add(AmsuRateRow("암수 읽기 빈도", "폭탄이 보이는 동안 암흑수류탄을 1초에 몇 번 읽을지 정합니다. 낮추면 CPU를 덜 씁니다. 폭탄을 막 찾았을 때, 다시 던져졌을 때, 3초 남았을 때는 1초에 5번 이상 읽습니다. 암수 → 읽기 빈도와 같은 값입니다. 기본 5.", Edited));
+        p.Children.Add(AmsuSearchRow("암수 폭탄 찾기", "폭탄이 없을 때 암흑수류탄을 1초에 몇 번 찾을지 정합니다. 높이면 새 폭탄이 빨리 보이고 CPU를 조금 더 씁니다. 암수 → 폭탄 찾기와 같은 값입니다. 기본 2.", Edited));
+        p.Children.Add(GoLink("암수", AreaAmsu, "암수"));
+        p.Children.Add(SkillRateRow(Edited));
+        p.Children.Add(GoLink("스킬창 › 칸 모양", AreaSkills, "칸 모양"));
+        p.Children.Add(BuffRateRow(Edited));
+        p.Children.Add(GoLink("버프 줄 › 버프 막대", AreaBuffs, "버프 막대"));
+        p.Children.Add(DebuffRateRow(Edited));
+        p.Children.Add(GoLink("레이드 › 관문별 창", AreaRaid, "관문별 창"));
+    }
+
+    /// <summary>A read's rate row under 인식 속도 상한 (user, 2026-12-06): the part over the 상한 greyed and out of reach
+    /// (<see cref="CapMark"/>), the white line at the default or the 상한, whichever is lower. <paramref name="saved"/> reads the
+    /// live value in the slider's unit.</summary>
+    UIElement CappedRow<T>(string label, int min, int max, int def, Func<int> saved, Func<double, string> format, Action<double> set,
+        Action changed, string help, Func<Settings, T> get, Action<Settings, T> put, Settings? on = null)
+    {
+        CapMark.Set(_s.ReadsPerSecond);
+        var row = SliderRow(label, min, max, Math.Max(min, Math.Min(saved(), CapMark.Cap)), 1, format, CapMark.Keep(set),
+            () => { if (!CapMark.Syncing) changed(); }, help);   // following a moved 상한 changes nothing saved (review)
+        return CapMark.On(DefaultMark.On(Defaulted(row, get, put, on), () => Math.Min(def, CapMark.Cap)), () => saved());
+    }
+
+    /// <summary>스킬창 / 버프 / 디버프 인식 (user, 2026-12-06; FeatureRates): on 시스템 성능 and on each home page, one value.</summary>
+    UIElement SkillRateRow(Action changed) => CappedRow("스킬창 인식", FeatureRates.SkillMin, FeatureRates.SkillMax, FeatureRates.SkillDefault, () => _s.SkillReadsPerSecond,
+        v => $"{v:0}회", v => _s.SkillReadsPerSecond = (int)Math.Round(v), changed,
+        $"스킬 칸 하나를 1초에 최대 몇 번 읽을지 정합니다. {FeatureRates.SkillSafe}회보다 낮으면 스킬을 쓴 순간을 놓칠 수 있습니다. 기본은 인식 속도 상한과 같은 횟수입니다.",
+        s => s.SkillReadsPerSecond, (s, v) => s.SkillReadsPerSecond = v);
+
+    UIElement BuffRateRow(Action changed) => CappedRow("버프 인식", FeatureRates.BuffMin, FeatureRates.BuffMax, FeatureRates.BuffDefault, () => _s.BuffReadsPerSecond,
+        v => $"{v:0}회", v => _s.BuffReadsPerSecond = (int)Math.Round(v), changed,
+        $"내 버프 줄을 1초에 몇 번 읽을지 정합니다. 낮추면 새 버프가 조금 늦게 보이고 CPU를 덜 씁니다. 기본 {FeatureRates.BuffDefault}.",
+        s => s.BuffReadsPerSecond, (s, v) => s.BuffReadsPerSecond = v);
+
+    UIElement DebuffRateRow(Action changed) => CappedRow("디버프 인식", FeatureRates.DebuffMin, FeatureRates.DebuffMax, FeatureRates.DebuffDefault, () => _s.DebuffReadsPerSecond,
+        v => $"{v:0}회", v => _s.DebuffReadsPerSecond = (int)Math.Round(v), changed,
+        $"보스 디버프 줄의 아이콘을 1초에 몇 번 읽을지 정합니다. 낮추면 새 디버프가 조금 늦게 보이고 CPU를 덜 씁니다. 2초 미만 남은 시간은 그대로 1초에 10번 읽습니다. 기본 {FeatureRates.DebuffDefault}.",
+        s => s.DebuffReadsPerSecond, (s, v) => s.DebuffReadsPerSecond = v);
+
+    /// <summary>파티창 체력 인식 / 서포터 → 읽기 빈도: one value, under the 상한.</summary>
+    UIElement SupportRateRow(string label, Func<double, string> format, string help, Action changed)
+    {
         var h = _s.SupportHp;
-        p.Children.Add(SliderRow("서포터 체력 읽기", SupportHpSettings.MinRate, SupportHpSettings.MaxRate, h.SafeRate, 1, v => $"{v:0}회",
-            v => h.Rate = (int)Math.Round(v), Changed, "서포터 → 읽기 빈도와 같은 값입니다. 높을수록 파티원 체력이 빨리 바뀌지만 CPU를 더 씁니다. 서포터 창이 꺼져 있으면 읽지 않습니다. 기본 5."));
+        return CappedRow(label, SupportHpSettings.MinRate, SupportHpSettings.MaxRate, new SupportHpSettings().Rate, () => h.SafeRate,
+            format, v => h.Rate = (int)Math.Round(v), changed, help, s => s.SupportHp.Rate, (s, v) => s.SupportHp.Rate = v);
+    }
+
+    /// <summary>보스 체력 인식 in reads a second (user, 2026-12-06; saved as the interval, MeterSettings.HpEvery).</summary>
+    UIElement BossHpRow(string help, Action changed)
+    {
+        var m = _s.Meter;
+        return CappedRow("보스 체력 인식", 1, 10, MeterSettings.HpReads(MeterSettings.DefaultHpEvery), () => MeterSettings.HpReads(m.HpEvery),
+            v => $"{v:0}회", v => m.HpEvery = MeterSettings.HpEveryOf((int)Math.Round(v)), changed, help,
+            s => s.Meter.HpEvery, (s, v) => s.Meter.HpEvery = v);
+    }
+
+    /// <summary>A 시스템 성능 row was changed: its home page shows the new value once shown again (ShowArea refills it).</summary>
+    bool _perfEdited;
+
+    /// <summary>Under a 시스템 성능 row that also lives elsewhere: one line that opens that page (user, 2026-12-06).</summary>
+    UIElement GoLink(string where, string area, string section)
+    {
+        var link = new Hyperlink(new Run($"{where}에서 열기"));
+        link.Click += (_, _) => Go(area, section);
+        link.FontWeight = FontWeights.Normal;
+        link.SetResourceReference(TextElement.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        var line = Muted(new TextBlock { Margin = new(0, 0, 0, Tokens.Space.Block), TextWrapping = TextWrapping.Wrap });
+        line.Inlines.Add(link);
+        CardStack.SetBreak(line, true);
+        return line;
     }
 
     /// <summary>A hotkey as shown, or that there is none.</summary>
-    internal static string KeyOrNone(string key) => key == "" ? "단축키 없음" : KeyNames.Display(key);
+    internal static string KeyOrNone(string key) => key == "" ? KeyNames.Unset : KeyNames.Display(key);   // inside brackets already: 자동 맞추기(미지정)
 
     /// <summary>클래스 확인, which 스킬창 다시 맞추기 does: what it compares, or why it can't for this class.</summary>
     string ClassCheckNote() => _chars.ClassCheckable
@@ -374,7 +449,7 @@ public partial class SettingsWindow : Window
             ? "클래스 확인: 캐릭터를 고르면 그 클래스가 맞는지 게임 화면과 비교합니다."
             : "클래스 확인: 이 클래스는 비교할 그림(Profiles/aden, Profiles/subclass)과 초각스가 없어 클래스를 확인하지 못합니다. 고른 클래스가 맞는지 직접 확인하세요.";
 
-    // ── 내 오버레이 → 전체, 버프/디버프 ───────────────────────────────────────────
+    // ── 전투 캔버스 → 전체, 버프/디버프 ───────────────────────────────────────────
 
     void FillDisplay()
     {
@@ -383,7 +458,7 @@ public partial class SettingsWindow : Window
         UIElement? opacityRow = null;   // 오버레이 표시 and 스킬창이 안 보이면 숨기기: 설정 → 기능 Map (FillShow)
         var plate = Target.Overlay;   // 판 is 편집 중's look (방송·캡처에서 숨김 is in the top bar, BuildTopBar)
         p.Children.Add(Check("배경판", plate.ShowPlate,
-            v => { plate.ShowPlate = v; opacityRow!.IsEnabled = v; }, Changed, "내 오버레이와 파티원 창 뒤에 깔리는 배경판입니다. 분리된 버프 창에는 배경판이 없습니다."));
+            v => { plate.ShowPlate = v; opacityRow!.IsEnabled = v; }, Changed, "전투 캔버스와 파티원 창 뒤에 깔리는 배경판입니다. 분리된 버프 창에는 배경판이 없습니다."));
         p.Children.Add(opacityRow = SliderRow("배경판 불투명도", 0.3, 1, plate.Opacity, 0.05, v => $"{v * 100:0}%", v => plate.Opacity = v, Changed));
         opacityRow.IsEnabled = plate.ShowPlate;
 
@@ -393,6 +468,7 @@ public partial class SettingsWindow : Window
         p.Children.Add(DefaultedCheck(Check("스킬창 읽기", o.SkillRead, v => o.SkillRead = v, Changed,
             "끄면 스킬 쿨을 읽지 않습니다. 쿨타임, 타임라인의 스킬 아이콘, 파티로 보내기가 모두 멈춥니다. 켜 둔 채 스킬 칸만 숨기면 타임라인에 쓰려고 계속 읽습니다."),
             s => s.Overlay.SkillRead, (s, v) => s.Overlay.SkillRead = v));
+        p.Children.Add(SkillRateRow(Changed));   // also on 시스템 성능 (user, 2026-12-06)
         CooldownLookRows(p);
         p.Children.Add(Defaulted(ColorRow(Label("초각스 색"), box.AwakeningChangedColor, v => box.AwakeningChangedColor = v, swatch: false, warnDark: true),
             s => s.Overlay.AwakeningChangedColor, (s, v) => s.Overlay.AwakeningChangedColor = v, Target));
@@ -405,9 +481,12 @@ public partial class SettingsWindow : Window
         FillJudgment();
         FillAmsu();
         FillSupportHp();
+        FillNonCombat();
+        FillAppCard();
+        FillNotices();
     }
 
-    /// <summary>The boxes' 칸 불투명도 and 쿨 숫자 크기 (편집 중's). The same rows in 내 오버레이 → 칸 모양 and in
+    /// <summary>The boxes' 칸 불투명도 and 쿨 숫자 크기 (편집 중's). The same rows in 전투 캔버스 → 칸 모양 and in
     /// the editor's 창 전체; the class's own 쿨 진행 표시 and 남은 쿨 (초) are <see cref="ClassCooldownRows"/>.</summary>
     void CooldownLookRows(Panel p)
     {
@@ -436,14 +515,14 @@ public partial class SettingsWindow : Window
         p.Children.Add(Check("남은 쿨 (초)", read.ShowTimer, v => edit().ShowTimer = v, () => { Changed(); Again(); }));
     }
 
-    /// <summary>A buff bar's 두께, 100% = its spot in the layout (its 길이 is set by dragging its box on 내 오버레이); in 버프/디버프
+    /// <summary>A buff bar's 두께, 100% = its spot in the layout (its 길이 is set by dragging its box on 전투 캔버스); in 버프/디버프
     /// and in the 레이아웃 편집기's 칸 옵션.</summary>
     UIElement[] BuffSizeSliders(BuffKind k, string indent = "")
     {
         var b = _s.Buffs;
         var i = b.Of(k);
         // Of (not Edit) in the getters: it reads the shared defaults without adding an entry to them.
-        return [Defaulted(SliderRow(indent + "두께", BarSizes.MinThickness, BarSizes.MaxThickness, i.Thickness, 0.25, v => $"{v * 100:0}%", v => b.Edit(k).Thickness = v, Changed, "두께는 이 프로필에만 적용됩니다. 막대 길이는 내 오버레이 화면에서 막대 끝(가로는 오른쪽, 세로는 위)을 끌어 바꿉니다. 자유 배치에서는 칸의 모서리를 끕니다."),
+        return [Defaulted(SliderRow(indent + "두께", BarSizes.MinThickness, BarSizes.MaxThickness, i.Thickness, 0.25, v => $"{v * 100:0}%", v => b.Edit(k).Thickness = v, Changed, "두께는 이 프로필에만 적용됩니다. 막대 길이는 전투 캔버스에서 막대 끝(가로는 오른쪽, 세로는 위)을 끌어 바꿉니다. 자유 배치에서는 칸의 모서리를 끕니다."),
                 s => s.Buffs.Of(k).Thickness, (s, v) => s.Buffs.Edit(k).Thickness = v)];
     }
 
@@ -487,7 +566,8 @@ public partial class SettingsWindow : Window
         p.Children.Add(Clearable("아이콘 다시 읽기", nameof(h.RereadIcons), () => h.RereadIcons, v => h.RereadIcons = v));
         p.Children.Add(Clearable("즉시 화면 캡처", nameof(h.CaptureNow), () => h.CaptureNow, v => h.CaptureNow = v));
         p.Children.Add(Clearable("스킬 정보", nameof(h.SkillInfo), () => h.SkillInfo, v => h.SkillInfo = v));
-        p.Children.Add(HelpRow("테스트 모드 (맨 앞 창)", "로스트아크 대신 맨 앞 창(게임 영상 등)을 읽어 오버레이를 테스트합니다. 다시 누르면 꺼집니다. 트레이 → 테스트 모드에서 창을 고를 수도 있습니다. 테스트 모드에서 맞춘 스킬창은 저장되지 않습니다.", Key(nameof(h.TestMode), () => h.TestMode, v => h.TestMode = v)));
+        p.Children.Add(Clearable("앱 설정 오버레이 보기", nameof(h.SettingsCard), () => h.SettingsCard, v => h.SettingsCard = v));
+        p.Children.Add(HelpRow("테스트 모드 (맨 앞 창)", "로스트아크 대신 맨 앞 창(게임 영상 등)을 읽어 오버레이를 테스트합니다. 다시 누르면 꺼집니다. 트레이 → 전투 → 테스트 모드에서 창을 고를 수도 있습니다. 테스트 모드에서 맞춘 스킬창은 저장되지 않습니다.", Key(nameof(h.TestMode), () => h.TestMode, v => h.TestMode = v)));
         // 오버레이 프로필 1–5 (위치, 크기, 판 색; set up in the 레이아웃 편집기): unset by default, so each can be cleared again.
         (Func<string>, Action<string>)[] profiles = [(() => h.Profile1, v => h.Profile1 = v), (() => h.Profile2, v => h.Profile2 = v),
             (() => h.Profile3, v => h.Profile3 = v), (() => h.Profile4, v => h.Profile4 = v), (() => h.Profile5, v => h.Profile5 = v)];

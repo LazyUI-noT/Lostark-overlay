@@ -135,11 +135,6 @@ public sealed partial class Engine
         if (_emblemPending) { _emblemPending = false; CaptureEmblem(); }
         bool greyed = SubclassMatcher.Greyed(_skillColour);
         if (pass.SubclassCrop is not null) { _subclassPending = false; SubclassSlotCaptured?.Invoke(pass.SubclassCrop, greyed ? [.. _skillCrops.OfType<Image>().Select(c => c.Copy())] : null, ReadyOrdinary()); }
-        if (_skillsRequested)
-        {
-            _skillsRequested = false;
-            SkillsCaptured?.Invoke(greyed ? null : ReadyOrdinary());
-        }
         // A greyed bar (a town) is a poor picture of every skill; one icon in one hue is not (전투 태세 Q and W, sBug.mp4:
         // spread 7.5 and 15).
         foreach (int i in greyed ? [] : pass.Icons)

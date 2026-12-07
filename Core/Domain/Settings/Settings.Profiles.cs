@@ -39,6 +39,8 @@ public sealed partial class Settings
         // 파티원 모양's 모든 파티원 rows are the entry's (ProfileEntry.Peers), so the copy keeps its own for them.
         target.PeerParty = target.Party;
         (target.Buffs, target.Party, target.Classes, target.GaugeBars) = (Buffs, Party, Classes, GaugeBars);
+        target.NonCombat = NonCombat;   // one for all (user, 2026-12-06): the copy's canvas moves the live one
+        target.Notices = Notices;   // 알림 오버레이: one for all too
         return target;
     }
 
@@ -99,7 +101,9 @@ public sealed partial class Settings
         CopyPlain(Gauge, target.Gauge);
         var (amsu, judgment, boxes) = (target.Amsu, target.Judgment, target.Debuffs.Boxes);
         own.ApplyTo(target);
-        (target.Amsu, target.Judgment, target.Debuffs.Boxes) = (amsu, judgment, boxes);   // the same values, the rows' objects
+        (target.Amsu, target.Judgment, target.Debuffs.Boxes) = (amsu, judgment, boxes);
+        target.NonCombat = NonCombat;   // the same values, the rows' objects
+        target.Notices = Notices;
     }
 
     static void CopyPlain<T>(T from, T to) where T : class
@@ -217,6 +221,22 @@ public sealed partial class Settings
     public void ApplyLookToAll(LookGroup look)
     {
         foreach (var e in Profiles.SelectMany(p => p.Entries())) TakeLookKeepingSpot(e, look, this);
+    }
+
+    /// <summary>A new install (no settings file; user, 2026-12-07): 프로필 1 is the shipped look <paramref name="preset"/>
+    /// (Profiles/preset-profile1.json, the developer's own 프로필 1) and is on screen; 프로필 2–5 keep the defaults. Without a
+    /// preset (missing or unreadable file) every profile is the default, as before. An existing file never takes it.</summary>
+    public static Settings NewInstall(OverlayProfile? preset)
+    {
+        var s = new Settings();
+        if (preset is null) return s;
+        s.FillProfiles();      // 프로필 2–5 take today's defaults before the preset goes on screen
+        preset.ShotSlot = 0;   // the image slots belong to this PC; slot 0 is empty on a new install
+        s.Profiles[0] = preset;
+        s.ActiveProfile = 0;
+        s.PutOn(preset);
+        s.FillProfiles();
+        return s;
     }
 
     /// <summary>Every profile filled and repaired after a load (<c>SettingsStore.Normalize</c>, <see cref="OverlayProfile.Repair"/>).</summary>

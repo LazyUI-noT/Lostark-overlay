@@ -48,6 +48,12 @@ public static class KeyNames
         return Enum.TryParse(parts[^1], true, out key) && key != Key.None;
     }
 
+    /// <summary>The words for a shortcut not set (user, 2026-12-07): the tray, 설정 and the game-screen texts all say it.</summary>
+    public const string Unset = "미지정";
+
+    /// <summary>A shortcut as shown beside its action: its keys, or (미지정) when none is set.</summary>
+    public static string Shown(string stored) => stored == "" ? $"({Unset})" : Display(stored);
+
     /// <summary>For showing only: "Ctrl+D1" → "Ctrl+1", "Oem3" → "`", "Capital" → "CapsLock".</summary>
     public static string Display(string stored) => string.Join("+", stored.Split('+').Select(Friendly));
 

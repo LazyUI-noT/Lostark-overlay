@@ -57,7 +57,6 @@ public partial class App
             Shutdown(2);
             return;
         }
-        if (SkillInfoShot(args)) return;
 
         // --from=<settings.json> [--profile=N]: a copy of a real settings file (never saved here), with overlay profile N, for screenshots.
         var settingsFile = args.FirstOrDefault(a => a.StartsWith("--from=", StringComparison.Ordinal))?["--from=".Length..];
@@ -101,6 +100,7 @@ public partial class App
             settings.Debuffs.Raid = Raid.모르둠;
         }
         if (args.Contains("--meter")) (settings.Meter.On, settings.Meter.Scope) = (true, MeterScope.파티별);
+        if (args.Contains("--noncombat") || Flag("noncombat") is not null) settings.NonCombat.On = true;   // the 비전투 오버레이 panel, shown (shot.ps1)
         if (Flag("meter-at") is { } at && at.Split(',') is [var meterLeft, var meterTop]
             && double.TryParse(meterLeft, System.Globalization.CultureInfo.InvariantCulture, out var ml) && double.TryParse(meterTop, System.Globalization.CultureInfo.InvariantCulture, out var mt))
             (settings.Meter.Left, settings.Meter.Top) = (ml, mt);   // --meter-at=300,300: where the meter window is saved (screenshots of the page previews)
@@ -194,12 +194,33 @@ public partial class App
             var dir = Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-records");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             var store = new RecordStore(dir);
-            foreach (var r in DemoSnapshots.DemoRecords()) store.Save(r);
+            // --records-proof: the newest of them proven (서포터 확인됨), signed with a throwaway key; the other stays 확인 안 됨
+            if (args.Contains("--records-proof")) Platform.ProofKey.Demo = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            foreach (var (r, nth) in DemoSnapshots.DemoRecords().Select((r, nth) => (r, nth)))   // --records-support: I played them as a support (조피 · 조피/s)
+            {
+                var fight = args.Contains("--records-support") ? r with { Members = [.. r.Members.Select(m => m.Name == r.Me ? m with { Role = MeterRole.서포터 } : m)] } : r;
+                if (nth == 0 && Platform.ProofKey.Demo is { } demoKey) fight = ProofSigner.Sign(fight with { Proof = new(SupportProof.AttackUp, 97.66, 60) }, demoKey);
+                store.Save(fight);
+            }
+            if (Flag("records-many") is { } many && int.TryParse(many, out int count))   // --records-many=30: other characters (the chip line, 다른 캐릭터)
+                foreach (int i in Enumerable.Range(0, count))
+                {
+                    var src = DemoSnapshots.DemoRecords()[i % 2];
+                    store.Save(src with { Character = $"캐릭터{i + 1:00}", StartedAt = src.StartedAt.AddHours(-i - 1), Kept = i % 3 == 0 });
+                }
+            if (args.Contains("--records-note"))   // a 메모 on the newest fight (list icon, timeline box)
+                foreach (var (file, r) in store.List().Where(x => x.Record.Character == "데모캐릭").OrderByDescending(x => x.Record.StartedAt).Take(1))
+                    store.SetNote(file, "2페 카운터 두 번 놓침. 다음엔 각성기를 1페 끝에 아껴 두기");
+            if (Flag("records-pins") is { } pins) settings.RecordPins = [.. pins.Split(',')];   // --records-pins=캐릭터20,캐릭터25
+            if (Flag("roster-fold") is { } rosterFold) (settings.RosterPinsFolded, settings.RosterRestFolded) = (rosterFold.Contains("pins"), rosterFold.Contains("rest"));   // 원정대 · 타임라인's sections folded
+            if (Flag("roster") is { } roster) _settingsWindow.DemoRoster(roster);   // edit,all,settings,support,dps|share|power
+            if (Flag("records-tick") is { } tick && int.TryParse(tick, out int ticks)) _settingsWindow.DemoTick(ticks);   // the first N listed fights ticked
             if (Flag("records-from") is { } extra)   // copies of saved fights beside them, to look at a real one
                 foreach (var file in Directory.GetFiles(extra, "*.json.gz")) File.Copy(file, Path.Combine(dir, Path.GetFileName(file)));
             _settingsWindow.Records = store;
             _settingsWindow.RefreshRecords();
             if (args.Contains("--records-open")) _settingsWindow.OpenNewestRecord();   // the timeline page, for shot.ps1
+            if (Flag("timeline-span")?.Split(',') is [var a, var b]) _settingsWindow.SetTimelineSpan(double.Parse(a, System.Globalization.CultureInfo.InvariantCulture), double.Parse(b, System.Globalization.CultureInfo.InvariantCulture));
             if (Flag("timeline-fold") is { } folded) _settingsWindow.SetTimelineFolds(folded);   // skills,buffs | none
         }
         _tray.SetParty("호스트 중 (3/4)");
@@ -227,6 +248,7 @@ public partial class App
             _amsu.Update(self);
             _ring.Update(self);
             _support.Update(self);
+            _noncombat.Update(new Player(self.Name, self.Snapshot with { NonCombat = Flag("noncombat") == "note" ? DemoSnapshots.DemoNonCombatNote : DemoSnapshots.DemoNonCombat }));
             _raid.Update(self);
             _meter.Update(self);
             ShowPeers(peers);
@@ -244,6 +266,8 @@ public partial class App
         _overlay.Show();
         foreach (var w in Others) w.Show();
         (_meterInUse, _countInUse) = (true, true);   // the demo's figures are always "read": --meter and --raid show their windows
+        _settingsWindow.CardNow = () => DemoCard(1);   // 정보 캔버스's card
+        _noncombatShows = true;   // --noncombat: shown, as in town (the demo has no loading screens or dungeons)
         UpdateVisibility();
         if (args.Contains("--homework-demo")) DemoHomework(settings);
         if (args.Contains("--settings")) _settingsWindow.Show();
@@ -253,16 +277,19 @@ public partial class App
         if (Flag("raid-open") is { } raidOpen) _settingsWindow.DemoRaidOpen(raidOpen, Flag("raid-scroll"));
         if (Flag("scroll") is { } scroll) _settingsWindow.DemoScroll(scroll);
         if (Flag("reading") is { } readingPng) _settingsWindow.DemoReading(readingPng, Flag("reading-show"), Flag("reading-open"), args.Contains("--reading-sample"));
-        if (args.Contains("--resources")) _settingsWindow.DemoResources();
+        if (args.Contains("--resources")) _settingsWindow.DemoResources(args.Contains("--resources-parts"));
         if (args.Contains("--map-hover-test")) _settingsWindow.DemoHoverTest();
+        if (args.Contains("--test-profile")) { Platform.GameWindow.TestMode = true; _settingsWindow.SettingsSwapped(test: true); }   // 설정 as in 테스트 모드: ✕ and [테스트 모드] tags (shot.ps1)
         if (Flag("fold") is { } fold) _settingsWindow.DemoFold(fold);   // before the page is built
         if (Flag("tab") is { } tab) _settingsWindow.ShowTab(tab);
+        if (args.Contains("--buff-lock-rows")) _settingsWindow.DemoBuffLockRows();   // 버프 잠금 shown, as after asdf Enter (after --tab: leaving the page hides it)
         if (args.Contains("--preview-others") || args.Contains("--preview-move") || Flag("preview-zoom") is not null)   // the page preview's switches, for shot.ps1
             _settingsWindow.DemoPreview(args.Contains("--preview-others"),
                 double.TryParse(Flag("preview-zoom"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var zoom) ? zoom : null,
                 args.Contains("--preview-move"));
         if (args.Contains("--hide-off")) _settingsWindow.DemoHideOff();
-        if (Flag("arrange") is { } arrange) Dispatcher.BeginInvoke(() => _settingsWindow.DemoArrange(arrange), DispatcherPriority.ApplicationIdle);   // 내 오버레이: a block held mid-drag (or dropped)   // 내 오버레이's 꺼진 창 off
+        if (Flag("canvas-hover") is { } hovered) Dispatcher.BeginInvoke(() => _settingsWindow.DemoCanvasHover(hovered), DispatcherPriority.ApplicationIdle);   // 전투 캔버스: a window's name tag under the pointer
+        if (Flag("arrange") is { } arrange) Dispatcher.BeginInvoke(() => _settingsWindow.DemoArrange(arrange), DispatcherPriority.ApplicationIdle);   // 전투 캔버스: a block held mid-drag (or dropped)   // 전투 캔버스's 꺼진 창 off
         if (Flag("record-view") is { } view) _settingsWindow.DemoOpenRecord(view == "compare", view == "run");   // with --records: open | compare | run (a fight joined from its files)
         if (Version.TryParse(Flag("update-to"), out var offered))   // the update button as with that release found
             _settingsWindow.SetUpdate(new Release(offered, $"v{offered}", "", ""));
@@ -275,11 +302,15 @@ public partial class App
             guide.Update(DemoView(), [], shown: true);
             guide.CloseRequested += guide.Close;
         }
-        if (args.Contains("--status-card"))   // --status-page=1–3: after a fit, a size wrong, a size switched (shot.ps1 -Window "상태 카드")
-        {
-            var (title, rows) = DemoCard(int.TryParse(Flag("status-page"), out int n) ? n : 1);
-            new StatusCardWindow(settings, capturable: true).Show(title, rows, DemoView(), []);
-        }
+        if (args.Contains("--status-card"))   // --status-page=1–8 (DemoCard; shot.ps1 -Window "앱 설정 오버레이")
+            new StatusCardWindow(settings, capturable: true).Show(DemoCard(int.TryParse(Flag("status-page"), out int n) ? n : 1), DemoView(), null);
+        if (args.Contains("--notices"))   // 알림 오버레이 with three lines, a 문제 among them (shot.ps1 -Window "알림 오버레이")
+            new NoticeWindow(settings, capturable: true).Show(
+            [
+                new(3, NoticeTopic.RaidEntered, "레이드 입장: 업화의 쐐기돌 · 하드", false, null, TimeSpan.Zero, TimeSpan.Zero, false),
+                new(2, NoticeTopic.Sizes, "버프 크기 다름: 게임 화면은 110%인데 앱 설정은 120%입니다.", true, null, TimeSpan.Zero, TimeSpan.Zero, false),
+                new(1, NoticeTopic.Character, "캐릭터를 바드(진실된 용맹)로 바꿨습니다.", false, null, TimeSpan.Zero, TimeSpan.Zero, false),
+            ], DemoView());
         if (args.Contains("--debug")) _settingsWindow.ShowDiagnostics();
         if (args.Contains("--adjust"))   // the layer over the primary screen, as over a 1920×1080 game at HUD 100 (no engine: edits go nowhere)
         {
@@ -297,9 +328,11 @@ public partial class App
         if (Flag("motion") is { } motion)
             _ = RecordMotion(motion, Flag("motion-out") ?? Path.Combine(Path.GetTempPath(), "GaugeOverlay-motion", motion), settings,
                 double.TryParse(Flag("motion-slow"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var slow) ? slow : 4);
-        if (args.Contains("--tray-menu")) Dispatcher.BeginInvoke(() => _tray.DemoShowMenu(Flag("tray-shot")), DispatcherPriority.ApplicationIdle);
+        if (args.Contains("--tray-menu")) Dispatcher.BeginInvoke(() => _tray.DemoShowMenu(Flag("tray-shot"), Flag("tray-open")), DispatcherPriority.ApplicationIdle);
         if (args.Contains("--join")) Dispatcher.BeginInvoke(() => JoinDialog.Ask(settings.Theme), DispatcherPriority.ApplicationIdle);
-        if (args.Contains("--token")) Dispatcher.BeginInvoke(() => TokenDialog.ShowToken("demo-token-1234567890abcdef", settings.Party.HostPort, settings.Theme), DispatcherPriority.ApplicationIdle);
+        // --token: the rendezvous code's view; --token=port: the port-forward code's, shown only after hole punching failed.
+        if (args.Contains("--token")) Dispatcher.BeginInvoke(() => TokenDialog.ShowToken("demo-token-1234567890abcdef", settings.Theme), DispatcherPriority.ApplicationIdle);
+        else if (Flag("token") == "port") Dispatcher.BeginInvoke(() => TokenDialog.ShowPortForward("demo-token-1234567890abcdef", settings.Party.HostPort, settings.Theme), DispatcherPriority.ApplicationIdle);
         // --render-to=<folder>: the shown overlay windows drawn together, each at its place, into <folder>\f0000.png … with their
         // transparency (no screen capture), then the demo exits. For README/post pictures and GIFs laid over a game frame.
         // --render-frames=N (1) every --render-every=ms (100) from --render-at=s (4.5); --render-hide=<text>: leave out windows
@@ -372,6 +405,7 @@ public partial class App
         OverlayPart.Meter => [_meter],
         OverlayPart.Party => [.. _peers],
         OverlayPart.Support => [_support],
+        OverlayPart.NonCombat => [_noncombat],
         _ => [_overlay, _buffs, _gauge],
     };
 
@@ -383,9 +417,23 @@ public partial class App
         var picks = Homework.Allocate(1700, shipped);
         settings.Homework.Characters =
         [
-            new HomeworkCharacter { Name = "데모", ClassName = "워로드", ItemLevel = 1700, Picks = [.. picks] },
+            new HomeworkCharacter { Name = "데모", ClassName = "워로드", Subclass = "고독한 기사", ItemLevel = 1700, Picks = [.. picks] },
             new HomeworkCharacter { Name = "밝기리", ClassName = "발키리", ItemLevel = 1660, FromCard = true, Picks = [.. Homework.Allocate(1660, shipped)] },   // read off its card
         ];
+        // 원정대 · 타임라인's cards (shot.ps1): the demo fights' characters with classes, levels and 전투력, supports among them
+        (string Class, string Sub, int Level, double Power)[] more =
+        [
+            ("바드", "절실한 구원", 1690, 2980), ("소서리스", "점화", 1680, 2801), ("블레이드", "버스트", 1670, 2613), ("데빌헌터", "강화 무기", 1665, 2201),
+            ("홀리나이트", "축복의 오라", 1660, 2330), ("기상술사", "질풍노도", 1650, 2105), ("슬레이어", "처단자", 1640, 1980), ("도화가", "만개", 1640, 1902),
+            ("워로드", "전투 태세", 1620, 1850), ("발키리", "해방자", 1610, 1790),
+        ];
+        settings.Homework.Characters.AddRange(more.Select((m, i) => new HomeworkCharacter
+        {
+            Name = $"캐릭터{i + 1:00}", ClassName = m.Class, Subclass = m.Sub, ItemLevel = m.Level, Picks = [.. Homework.Allocate(m.Level, shipped)],
+        }));
+        settings.CombatPower = more.Select((m, i) => ($"캐릭터{i + 1:00}", m))
+            .ToDictionary(x => x.Item1, x => new Dictionary<string, double> { [CombatPowerBook.KeyOf(x.m.Sub)] = x.m.Power });
+        settings.CombatPower["데모"] = new() { [CombatPowerBook.KeyOf("고독한 기사")] = 3214 };
         var store = new HomeworkStore(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-homework.json"));
         File.Delete(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-homework.json"));
         var now = DateTime.Now;

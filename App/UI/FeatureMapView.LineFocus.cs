@@ -60,7 +60,7 @@ internal sealed partial class FeatureMapView
     /// <summary>The bare face (not a title, switch or chip) of the hovered box or a box of its group: the lines into the boxes
     /// inside 타임라인 end within its frame, so the frame aims like the empty map (user 2026-11-23).</summary>
     bool OnGroupFace(object source) =>
-        source is Border b && _hover is { } h && _faces.Any(kv => kv.Value == b && TopOf(kv.Key) == TopOf(h));
+        source is Border b && _hover is { } h && _faces.Any(kv => kv.Value == b && MapGroup.Same(kv.Key, h, InsideOf));
 
     /// <summary>Lines answer while a box is hovered, only the ones it keeps bright: in a needs view where the data comes from
     /// (trigger A, user 2026-11-22), over a box without one (the 화면 인식 column) where its own lines lead (user 2026-11-23).</summary>
@@ -71,7 +71,7 @@ internal sealed partial class FeatureMapView
 
     /// <summary>A line of <paramref name="box"/>'s group: an outer box and the boxes inside it count as one, so the lines of
     /// 스킬 아이콘 answer over 타임라인 and the other way round (user 2026-11-23).</summary>
-    bool OfGroup(Drawn d, string box) => TopOf(d.Link.From) == TopOf(box) || TopOf(d.Link.To) == TopOf(box);
+    bool OfGroup(Drawn d, string box) => MapGroup.LineOf(d.Link.From, d.Link.To, box, InsideOf);
 
     void EnterLine(Drawn drawn, Point at)
     {

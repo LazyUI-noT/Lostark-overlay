@@ -37,6 +37,10 @@ public partial class SettingsWindow
         : p == _secDebuffs ? new(AreaOverlay, "디버프", new("Debuff", null, 0))
         : p == _secOther ? new(AreaOverlay, "단심", new("Judgment", null, null))
         : p == _secAmsu ? new(AreaOverlay, "암흑수류탄", new("Amsu", null, null))
+        : p == _secNonCombat ? new(AreaNonCombat, AreaNonCombat, null)
+        : p == _secAppCard ? new(AreaAppCard, AreaAppCard, null)
+        : p == _secNotices ? new(AreaNotices, AreaNotices, null)
+        : p == _secRecords ? new(AreaRecords, AreaRecords, null)
         : p == _secSupportLook ? new(AreaSupportHp, "막대·상자 모양", null)
         : p == _secSupportHp ? new(AreaSupportHp, "서포터 창", null)
         : p == _secRaidCount ? new(AreaOverlay, "줄 수 창", RaidCountBox)
@@ -83,8 +87,9 @@ public partial class SettingsWindow
 
     void GoTo(Place place)
     {
-        if (place.Area != AreaOverlay || _canvas is null) { Go(place.Area, place.Section); return; }
-        Go(AreaOverlay);
+        if (place.Area == AreaRecords) _openRosterSettings?.Invoke();   // its rows sit in the folded 설정 box
+        if (!IsCanvasArea(place.Area) || _canvas is null) { Go(place.Area, place.Section); return; }
+        Go(place.Area);
         _canvas.Select(place.Box);   // the inspector follows (Selected)
     }
 

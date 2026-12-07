@@ -2,7 +2,7 @@ namespace GaugeOverlay.Core.Domain;
 
 /// <summary>What tray → 표시 turns on and off.</summary>
 /// <remarks><see cref="Support"/> (서포터 창) has no tray entry: it is listed for the 설정 page's preview and the 기능 맵.</remarks>
-public enum OverlayPart { Skills, Buffs, Gauge, Judgment, Debuffs, Meter, BarCount, Party, Amsu, Support }
+public enum OverlayPart { Skills, Buffs, Gauge, Judgment, Debuffs, Meter, BarCount, Party, Amsu, Support, NonCombat }
 
 /// <summary>Tray → 표시 and 설정 → 표시: each part through the same setting as its own show switch in 설정 (the character's
 /// class for skills and gauge, every buff bar, 단심 for the character, the gates' 디버프 창, the DPS 미터기's window, the main
@@ -20,6 +20,7 @@ public static class TrayToggles
         OverlayPart.Party => s.Party.ShowMembers,
         OverlayPart.Amsu => s.Amsu.On && s.Amsu.Show,
         OverlayPart.Support => s.SupportHp.Wanted(s.ActiveCharacter, support: false),   // the played one's, stored when first played (Seed)
+        OverlayPart.NonCombat => s.NonCombat.On,   // one for all (user, 2026-12-06)
         _ => s.Debuffs.Raid != Raid.없음,   // the raid picked by hand; 디버프 창 자동 is 설정 → 레이드's
     };
 
@@ -69,6 +70,9 @@ public static class TrayToggles
             case OverlayPart.Support:   // the played 직업각인's 표시; on keeps 자동 when it was already on
                 if (on != s.SupportHp.Wanted(s.ActiveCharacter, support: false)) s.SupportHp.SetMode(s.ActiveCharacter, on ? SupportHpMode.켜기 : SupportHpMode.끄기);
                 break;
+            case OverlayPart.NonCombat:   // nothing is read for it: its data is the 스킬 정보 API answer
+                s.NonCombat.On = on;
+                break;
             default:
                 // The raid shown by hand in any dungeon. ponytail: 모르둠 is the only raid with debuffs; a second one gets its
                 // own tray entry (a raid per entry) instead of this one switch.
@@ -77,7 +81,7 @@ public static class TrayToggles
         }
     }
 
-    /// <summary>On, 표시 안 함 (hidden, still read), or off (not read): what the 내 오버레이 canvas names a window that isn't shown.</summary>
+    /// <summary>On, 표시 안 함 (hidden, still read), or off (not read): what the 전투 캔버스 canvas names a window that isn't shown.</summary>
     public static BoxState State(Settings s, OverlayPart part) =>
         IsShown(s, part) ? BoxState.On : Reads(s, part) ? BoxState.Hidden : BoxState.Off;
 

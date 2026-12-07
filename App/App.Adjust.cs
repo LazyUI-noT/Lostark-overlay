@@ -48,7 +48,7 @@ public partial class App
         {
             _layer.Committed(text);
             _settingsWindow.PlaceCommitted(text);
-            _tray.Notify(text);
+            Tell(NoticeTopic.App, text);
         }
         void Apply(FitAdjust a, bool test)
         {
@@ -98,14 +98,16 @@ public partial class App
                 : "수동 조정을 적용했습니다. 게임이 앞에 없어 칸 기준은 저장하지 못했습니다. 게임을 앞에 두고 다시 적용하세요."));
         });
         engine.TestBuffSizeFound += size => Dispatcher.BeginInvoke(() =>
-            _tray.Notify($"테스트 모드: 영상의 버프 크기가 {size}%라 그 크기로 읽습니다. 설정은 바꾸지 않습니다."));
+            Tell(NoticeTopic.App, $"테스트 모드: 영상의 버프 크기가 {size}%라 그 크기로 읽습니다. 설정은 바꾸지 않습니다."));
+        engine.BuffTimersUnread += (trouble, height, toRead) => Dispatcher.BeginInvoke(() =>
+            Tell(NoticeTopic.App, BuffTimerNotice.Text(trouble, height, toRead), kind: NoticeKind.Problem));
         engine.TestBossSizeFound += size => Dispatcher.BeginInvoke(() =>
-            _tray.Notify($"테스트 모드: 영상의 타겟 UI 버프 크기가 {size}%라 보스 아이콘을 그 크기로 읽습니다. 설정은 바꾸지 않습니다."));
+            Tell(NoticeTopic.App, $"테스트 모드: 영상의 타겟 UI 버프 크기가 {size}%라 보스 아이콘을 그 크기로 읽습니다. 설정은 바꾸지 않습니다."));
         engine.PictureNotFound += () => Dispatcher.BeginInvoke(() =>
-            _tray.Notify("테스트 모드: 창 안에서 영상 화면을 찾지 못해 창 전체를 게임 화면으로 읽습니다. 어긋나면 수동 위치 조정에서 맞추세요.", kind: NoticeKind.Problem));
+            Tell(NoticeTopic.App, "테스트 모드: 창 안에서 영상 화면을 찾지 못해 창 전체를 게임 화면으로 읽습니다. 어긋나면 수동 위치 조정에서 맞추세요.", kind: NoticeKind.Problem));
         engine.TestFitMissing += () => Dispatcher.BeginInvoke(() =>
-            _tray.Notify("테스트 모드: 영상에서 스킬창을 찾지 못했습니다. 플레이어 컨트롤이 스킬창을 가리면 숨기세요.", kind: NoticeKind.Problem));
+            Tell(NoticeTopic.App, "테스트 모드: 영상에서 스킬창을 찾지 못했습니다. 플레이어 컨트롤이 스킬창을 가리면 숨기세요.", kind: NoticeKind.Problem));
         engine.PreviewWithoutFit += test => Dispatcher.BeginInvoke(() =>
-            _tray.Notify((test ? "테스트 모드: 스킬창을 찾지 못해" : "맞춘 스킬창이 없어") + " 스킬 칸을 HUD 100% 위치에 두었습니다. 수동 위치 조정에서 칸을 옮긴 뒤 적용하세요.", kind: NoticeKind.Problem));
+            Tell(NoticeTopic.App, (test ? "테스트 모드: 스킬창을 찾지 못해" : "맞춘 스킬창이 없어") + " 스킬 칸을 HUD 100% 위치에 두었습니다. 수동 위치 조정에서 칸을 옮긴 뒤 적용하세요.", kind: NoticeKind.Problem));
     }
 }

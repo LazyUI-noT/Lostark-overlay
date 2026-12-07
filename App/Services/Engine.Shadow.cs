@@ -7,8 +7,8 @@ namespace GaugeOverlay.App.Services;
 
 /// <summary>The 그림자 레이드 gimmick (세르카, 벨가르딘; ShadowHp): while its fill bar replaces the boss bar, the boss HP is the last
 /// bar read less the gimmick's number, fed to the meter as an HP read (the meter, records and the kill check go on as if the
-/// bar showed) and shown inside the gimmick's fill bar. Read in those gates only, with the boss HP (2/s: the meter's step, or the probe;
-/// <see cref="ShadowEvery"/> while the gimmick is on).</summary>
+/// bar showed) and shown inside the gimmick's fill bar. Read in those gates only, with the boss HP (the meter's step, or the probe;
+/// both at 보스 체력 인식, Config.BossHpEvery, the gimmick included: user, 2026-12-07).</summary>
 public sealed partial class Engine
 {
     (long Current, long Max, int? Count)? _lastBar;
@@ -17,10 +17,6 @@ public sealed partial class Engine
     TimeSpan _shadowAt;
     PixelRect? _shadowBar, _shadowDealt;   // the gimmick's fill bar and the damage label's spot, placed when the number is read (the fit may be gone by the publish)
     static readonly TimeSpan ShadowHold = TimeSpan.FromSeconds(3);   // the number unread this long: the gimmick is over
-    static readonly TimeSpan ShadowEvery = TimeSpan.FromMilliseconds(200);
-
-    /// <summary>How often the boss HP is read: <paramref name="usual"/>, faster during the gimmick so its number follows the damage.</summary>
-    TimeSpan BossReadEvery(TimeSpan usual) => _shadow is null || usual < ShadowEvery ? usual : ShadowEvery;
 
     /// <summary>The gimmick's number area when this step reads the boss HP (the meter's, or the probe with the meter off) in a 그림자 gate with its switch on (the gate by the
     /// last bar's max HP, else the one recognised).</summary>

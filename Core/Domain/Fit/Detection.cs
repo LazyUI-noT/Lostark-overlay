@@ -5,10 +5,16 @@ namespace GaugeOverlay.Core.Domain;
 /// <summary>감지 중's mark (pyosi-map.plan.md): ✓ read for certain, ? nothing found yet, ! should have read but didn't.</summary>
 public enum DetectMark { Waiting, Concrete, Failed }
 
+/// <summary>Why a reader can't read at all now (settings-card.plan.md): no fit for the skill bar, the boss debuff icons too small,
+/// the 전분 open without a damage column. None: nothing blocks it (it may still be unseen, like a closed 전분).</summary>
+public enum ReadBlock { None, NoFit, TooSmall, NoColumn }
+
 /// <summary>One reader's 감지 중: its mark since <paramref name="At"/>, since when it has found without a break, since when it has
 /// missed where it should read, and why it failed.</summary>
 public sealed record Detection(DetectMark Mark, TimeSpan At, TimeSpan? FoundSince = null, TimeSpan? MissSince = null, string? Why = null, int Sightings = 0,
-    bool Past = false);   // ✓ from an earlier time (MapMemory): the map's own marks only, never the engine's
+    bool Past = false,   // ✓ from an earlier time (MapMemory): the map's own marks only, never the engine's
+    ReadBlock Block = ReadBlock.None,   // this step's reason it can't read (settings-card.plan.md)
+    TimeSpan? LastFound = null);   // the last step it found, kept over misses: 세팅 정보's green R
 
 /// <summary>What the engine knows each step, from reads it already makes: no capture of its own.</summary>
 public sealed record DetectInputs(bool Seen, bool HasFit, bool? HudVisible, bool AnyBuff, bool GaugeRead, bool InDungeon, bool BossUp,
@@ -54,31 +60,34 @@ public static class DetectBoard
     }
 
     /// <summary>What each reader shows this step: found, whether it should have read, why not, and whether a miss fails at once.</summary>
-    static IEnumerable<(string Id, (bool Found, bool Should, string? Why, bool AtOnce) Seen)> Observe(DetectInputs i)
+    static IEnumerable<(string Id, (bool Found, bool Should, string? Why, bool AtOnce, ReadBlock Block) Seen)> Observe(DetectInputs i)
     {
-        yield return ("skill", i.HasFit ? (i.HudVisible == true, false, null, false) : (false, true, "자동 맞추기가 필요합니다.", true));
-        yield return ("buff", (i.AnyBuff, false, null, false));
+        yield return ("skill", i.HasFit ? (i.HudVisible == true, false, null, false, ReadBlock.None) : (false, true, "자동 맞추기가 필요합니다.", true, ReadBlock.NoFit));
+        yield return ("buff", (i.AnyBuff, false, null, false, ReadBlock.None));
         // ponytail: aden counts any number read while the HUD shows (the reader keeps its last value); a reader stuck on a
         // wrong number stays ✓. Feed a "changed lately" signal if that ever shows up.
-        yield return ("aden", (i.GaugeRead && i.HudVisible == true, false, null, false));
+        yield return ("aden", (i.GaugeRead && i.HudVisible == true, false, null, false, ReadBlock.None));
         yield return ("g-jeonbun", (i.PanelFound, i.InDungeon && i.BossUp, (i.PanelSeen, i.PanelNoColumn) switch
         {
             (true, true) => "전투 분석기에 피해량, 조력 피해량, DPS 칸이 하나도 없어 읽을 수 없습니다. 게임의 전투 분석기 설정에서 그중 하나를 고르세요.",
             (true, false) => "전투 분석기는 보이지만 숫자를 읽을 수 없습니다. 다른 창이 가리고 있으면 전투 분석기를 옮기세요.",
             _ => "보스와 싸우는데 전투 분석기가 안 보입니다. 게임에서 전투 분석기를 열어 두세요.",
-        }, false));
-        yield return ("boss", (i.BossHpRead, false, null, false));
-        yield return ("dungeon", (i.DungeonKnown, false, null, false));
+        }, false, i.PanelSeen && i.PanelNoColumn ? ReadBlock.NoColumn : ReadBlock.None));
+        yield return ("boss", (i.BossHpRead, false, null, false, ReadBlock.None));
+        yield return ("dungeon", (i.DungeonKnown, false, null, false, ReadBlock.None));
         // The boss debuff row (암수 or 낙인 on): any debuff of the row's size counts, a bomb or not (user, 2026-11-17).
-        yield return ("amsu", i.AmsuReadable ? (i.AmsuFound || i.BossRowFilled, false, null, false)
-            : (false, true, "보스 디버프 아이콘이 너무 작아 읽을 수 없습니다. 게임의 타겟 UI 버프 크기를 키우세요.", true));
-        yield return ("judg", (i.JudgmentSeen, false, null, false));
-        yield return ("char", (i.CharacterNamed, false, null, false));   // only while the ESC menu is open: ✓ then stays
+        yield return ("amsu", i.AmsuReadable ? (i.AmsuFound || i.BossRowFilled, false, null, false, ReadBlock.None)
+            : (false, true, "보스 디버프 아이콘이 너무 작아 읽을 수 없습니다. 게임의 타겟 UI 버프 크기를 키우세요.", true, ReadBlock.TooSmall));
+        yield return ("judg", (i.JudgmentSeen, false, null, false, ReadBlock.None));
+        yield return ("char", (i.CharacterNamed, false, null, false, ReadBlock.None));   // only while the ESC menu is open: ✓ then stays
         // Solo play has no 파티 창, so a miss never fails: ? until a party's panel reads.
-        yield return ("partypanel", (i.PartyPanelRead, false, null, false));
+        yield return ("partypanel", (i.PartyPanelRead, false, null, false, ReadBlock.None));
     }
 
-    static Detection Step(Detection d, (bool Found, bool Should, string? Why, bool AtOnce) o, TimeSpan t)
+    static Detection Step(Detection d, (bool Found, bool Should, string? Why, bool AtOnce, ReadBlock Block) o, TimeSpan t) =>
+        Mark(d, o, t) with { Block = o.Block, LastFound = o.Found ? t : d.LastFound };
+
+    static Detection Mark(Detection d, (bool Found, bool Should, string? Why, bool AtOnce, ReadBlock Block) o, TimeSpan t)
     {
         if (o.Found)
         {
@@ -93,6 +102,18 @@ public static class DetectBoard
         bool fail = o.AtOnce || t - since >= FailAfter;
         return fail && d.Mark != DetectMark.Failed ? d with { Mark = DetectMark.Failed, At = t, FoundSince = null, MissSince = since, Why = o.Why }
             : d with { FoundSince = null, MissSince = since, Why = d.Mark == DetectMark.Failed ? o.Why : d.Why };   // a red one's why follows (전분 covered later)
+    }
+
+    /// <summary>세팅 정보's green R lasts <see cref="SettingsCard.SeenFor"/>: a reader still finding is published this often, not every step.</summary>
+    public static readonly TimeSpan FoundEvery = TimeSpan.FromSeconds(2);
+
+    /// <summary>Whether a reader's <see cref="Detection.LastFound"/> moved on <see cref="FoundEvery"/> since it was last published
+    /// (<paramref name="sent"/>), and the published times with this step's taken in.</summary>
+    public static (bool Due, ImmutableDictionary<string, TimeSpan> Sent) Republish(ImmutableDictionary<string, TimeSpan> sent, IReadOnlyDictionary<string, Detection> board)
+    {
+        var moved = board.Where(kv => kv.Value.LastFound is { } at && (!sent.TryGetValue(kv.Key, out var was) || at - was >= FoundEvery))
+            .Select(kv => (kv.Key, kv.Value.LastFound!.Value)).ToList();
+        return moved.Count == 0 ? (false, sent) : (true, sent.SetItems(moved.Select(m => KeyValuePair.Create(m.Key, m.Value))));
     }
 
     /// <summary>The margin round a reader's area in its pictures: a quarter of its size, at least <see cref="MinMargin"/> px.</summary>

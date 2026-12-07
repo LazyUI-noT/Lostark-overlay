@@ -68,7 +68,7 @@ internal static class UiBuild
     {
         var f = new Button { MinWidth = Tokens.Row.Short };
         bool capturing = false, modifierDown = false;
-        void Show() { capturing = modifierDown = false; f.Tag = null; f.Content = get() == "" ? "(없음)" : KeyNames.Display(get()); }
+        void Show() { capturing = modifierDown = false; f.Tag = null; f.Content = KeyNames.Shown(get()); }
         void Assign(string key) { set(key); Show(); }
         static Key Real(KeyEventArgs e) => e.Key switch { Key.System => e.SystemKey, Key.ImeProcessed => e.ImeProcessedKey, _ => e.Key };
         static string Held() => KeyNames.Combo(Keyboard.Modifiers.HasFlag(ModifierKeys.Control),

@@ -104,14 +104,14 @@ public partial class App
             WireSubclass();
             WireMenu();
             WireHotkeys();
-            WireSkillCapture();
             WireGuide();
             WireStatus();
+            WireNotices();
             WireSkillInfo();
             WireParty();
             StartTimers();
             ShowWindows();
-            if (_wasReset) _app._tray.Notify($"설정 파일을 읽지 못해 기본값으로 시작했습니다. 읽지 못한 파일은 {AppPaths.Roaming}에 settings.json.broken-…으로 남겨 두었습니다.", kind: NoticeKind.Problem);
+            if (_wasReset) _app.Tell(NoticeTopic.App, $"설정 파일을 읽지 못해 기본값으로 시작했습니다. 읽지 못한 파일은 {AppPaths.Roaming}에 settings.json.broken-…으로 남겨 두었습니다.", kind: NoticeKind.Problem);
             if (!_settings.FirstRunDone || Environment.GetCommandLineArgs().Contains("--guide")) OpenGuide();   // --guide (dev): as at a first start
             StartUpdates();
         }

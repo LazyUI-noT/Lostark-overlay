@@ -24,7 +24,14 @@ public partial class App
         {
             _app._gameForeground = _foreground.IsGameForeground;
             _engine.GameForeground = _app._gameForeground;   // calibration pictures and 스킬창 맞추기 only while the game is in front
-            _engine.InDungeonChanged += inside => _app.Dispatcher.BeginInvoke(() => { _app._inDungeon = inside; _app.UpdateVisibility(); });
+            _engine.InDungeonChanged += inside => _app.Dispatcher.BeginInvoke(() =>
+            {
+                _app._inDungeon = inside;
+                _app.UpdateVisibility();
+                // The bar is often back before the dungeon is known: entering one starts a 직업각인 watch, which also stops a class
+                // watch from the bar's return switching the class inside (class-detect: never in a dungeon).
+                if (inside) WatchClass(ClassDetect.OnBarBack(_settings.ClassDetect, true, GameWindow.TestMode, _classDev));
+            });
             _engine.ReadBehind = _settings.Screens.ReadBehind;
             _engine.ShownBehindChanged += shown => _app.Dispatcher.BeginInvoke(() => { _app._gameBehind = shown; _app.UpdateVisibility(); });
             _engine.BehindChanged += status => _app.Dispatcher.BeginInvoke(() => _app._settingsWindow.SetBehindStatus(status));
@@ -59,20 +66,26 @@ public partial class App
         /// <summary>When an unasked fit found the bar hidden: its bar-shown edge, if soon (<see cref="ClassDetect.AfterAutoFit"/>), 클래스 인식 자동 skips.</summary>
         TimeSpan? _autoFitBarAt;
 
+        /// <summary>Starts 클래스 인식 자동's watch, if any, and asks the engine for the next ready 초각스.</summary>
+        void WatchClass(ClassWatch watch)
+        {
+            if (watch != ClassWatch.없음 && _characters.WatchClass(watch == ClassWatch.직업각인)) _engine.RequestSubclass();
+        }
+
         void WireFit()
         {
             _engine.HudVisibleChanged += visible => _app.Dispatcher.BeginInvoke(() =>
             {
                 _app._hudVisible = visible;
                 _app.UpdateVisibility();
-                // 클래스 인식 자동: the bar back outside a dungeon, the next ready 초각스 tells the class.
+                // 클래스 인식 자동: the bar back, the next ready 초각스 tells the class (in a dungeon the 직업각인 only).
                 bool afterAutoFit = visible && ClassDetect.AfterAutoFit(_autoFitBarAt, Clock.Now());
                 if (visible) _autoFitBarAt = null;
-                if (visible && ClassDetect.OnBarBack(_settings.ClassDetect, _app._inDungeon, GameWindow.TestMode, _classDev, afterAutoFit) && _characters.WatchClass()) _engine.RequestSubclass();
+                if (visible) WatchClass(ClassDetect.OnBarBack(_settings.ClassDetect, _app._inDungeon, GameWindow.TestMode, _classDev, afterAutoFit));
             });
             _engine.FitNeeded += vp => _app.Dispatcher.BeginInvoke(() =>
             {
-                if (_settings.FirstRunDone) _app._tray.Notify($"이 게임 화면 크기({vp.Width}×{vp.Height})에 맞춘 스킬창이 없습니다. 모든 스킬이 준비되면 설정 → 인게임 설정 → 자동 맞추기를 누르세요.", () => _app._settingsWindow.OpenAt(SettingsWindow.AreaFit, SettingsWindow.SecFit), NoticeKind.Problem);
+                if (_settings.FirstRunDone) _app.Tell(NoticeTopic.NoFit, $"이 게임 화면 크기({vp.Width}×{vp.Height})에 맞춘 스킬창이 없습니다. 모든 스킬이 준비되면 설정 → 인게임 설정 → 자동 맞추기를 누르세요.", NoticeKind.Problem);
             });
             _engine.AutoFitted += (vp, fit, message, detected, barNew) => _app.Dispatcher.BeginInvoke(() =>
             {
@@ -85,7 +98,7 @@ public partial class App
                 _app._settingsWindow.SetFitResult(message, false);
                 FirstRunOver();
                 StepGuide();
-                if (!CardFitted()) _app._tray.Notify(message, null, NoticeKind.Guide);
+                if (!CardFitted()) _app.Tell(NoticeTopic.FitResult, message, NoticeKind.Guide);
             });
             _engine.FitFinished += (vp, fit, message, detected, test, canRevert) => _app.Dispatcher.BeginInvoke(() =>
             {
@@ -99,7 +112,7 @@ public partial class App
                 if (fit is not null && !test) FirstRunOver();
                 StepGuide();
                 if (fit is not null && !test && CardFitted()) return;   // the card tells it
-                _app._tray.Notify(text, fit is null ? () => _app._settingsWindow.OpenAt(SettingsWindow.AreaFit, SettingsWindow.SecFit) : null, fit is null ? NoticeKind.Problem : NoticeKind.Guide);
+                _app.Tell(NoticeTopic.FitResult, text, fit is null ? NoticeKind.Problem : NoticeKind.Guide);
             });
         }
 
@@ -110,7 +123,7 @@ public partial class App
                 if (_characters.OnEmblem(emblem) is { } note)
                 {
                     _app._settingsWindow.Reload();
-                    _app._tray.Notify(note);
+                    _app.Tell(NoticeTopic.Subclass, note);
                 }
                 _characters.CheckClass(emblem);   // against the class now set; Configure (below) warns if it's another
                 OnSettingsChanged();   // also saves a newly learned emblem
@@ -134,10 +147,13 @@ public partial class App
             });
             // A character picked by hand (tray, 설정 or first run, all through CharacterService.Pick): its emblem is learned.
             _characters.Picked += _engine.RequestEmblem;
-            _app._settingsWindow.GainsResetRequested += () => { _engine.ResetGains(); _app._tray.Notify($"{_settings.ActiveCharacter}의 배운 게이지 값을 지웠습니다."); };
+            _app._settingsWindow.GainsResetRequested += () => { _engine.ResetGains(); _app.Tell(NoticeTopic.App, $"{_settings.ActiveCharacter}의 배운 게이지 값을 지웠습니다."); };
             // 스킬창 다시 맞추기 by hotkey (the tray and 설정 below): the same Refit.
             _app._hotkeys.Pressed += action => { if (action == nameof(HotkeySettings.DetectCharacter)) _app.Dispatcher.BeginInvoke(() => Refit()); };
         }
+
+        /// <summary>A 클래스 인식 retry is waiting (<see cref="ClassDetect.RetryAfter"/>).</summary>
+        bool _classRetry;
 
         void WireClassFinder()
         {
@@ -160,16 +176,20 @@ public partial class App
                         if (_characters.OnClassFound(found, slots, greyed) is { } changed)
                         {
                             _app._settingsWindow.Reload();
-                            _app._tray.Notify(changed);
+                            _app.Tell(NoticeTopic.Character, changed);
                         }
-                        if (_characters.Watching) _ = Task.Delay(ClassDetect.RetryAfter).ContinueWith(_ => _app.Dispatcher.BeginInvoke(() => { if (_characters.Watching) _engine.RequestSubclass(); }));
+                        if (_characters.Watching && !_classRetry)
+                        {
+                            _classRetry = true;   // one retry pending at a time: a watch restarted meanwhile doesn't double them
+                            _ = Task.Delay(ClassDetect.RetryAfter).ContinueWith(_ => _app.Dispatcher.BeginInvoke(() => { _classRetry = false; if (_characters.Watching) _engine.RequestSubclass(); }));
+                        }
                     }
                     // The search is optional: the engine has already spent this capture, so a failure here must not lose the 직업각인 request below.
                     catch (Exception ex) when (ex is not OutOfMemoryException) { Trace.WriteLine($"[class] search failed: {ex}"); }
                 }
-                if (_characters.OnSubclassSlot(slot, greyedSkills) is not { } note) { OnSettingsChanged(); return; }   // ClassMismatch or the history may have changed
+                if (_characters.OnSubclassSlot(slot, greyedSkills, SkillPoolLearning.Offered(greyedSkills is not null, GameWindow.TestMode, ordinary)) is not { } note) { OnSettingsChanged(); return; }   // ClassMismatch or the history may have changed
                 _app._settingsWindow.Reload();
-                _app._tray.Notify(note);
+                _app.Tell(NoticeTopic.Subclass, note);
                 OnSettingsChanged();
             });
             _engine.OrbSubclassSeen += sub => _app.Dispatcher.BeginInvoke(() =>
@@ -178,7 +198,7 @@ public partial class App
                 // Configure first in any case: the request is used up, so the engine stops reading the orb's colour.
                 if (_characters.OnOrbSubclass(sub) is not { } note) { OnSettingsChanged(); return; }
                 _app._settingsWindow.Reload();
-                _app._tray.Notify(note);
+                _app.Tell(NoticeTopic.Subclass, note);
                 OnSettingsChanged();
             });
         }

@@ -31,6 +31,8 @@ public partial class App
         RaidStatus? _hiddenStatus;   // the 줄 수 창 while it is estimated
         System.Collections.Immutable.ImmutableDictionary<string, Detection>? _detectRemembered;   // the marks MapMemory last looked at
         TimeSpan? _frameAt;
+        readonly SupportProof _supportProof = new();   // 서포터 확인 of the fight part being recorded (support-proof.plan.md)
+        (int Fight, int Part) _proofOf;   // the 전분 record and the recorder's part it belongs to
 
         // The gates with learned and this raid's HP values: what RaidData.ByHp and HiddenHp (2-2 → 2-3) name a boss by.
         IReadOnlyList<RaidGate> HpGates() => HpChange.Effective(_raidGates, _settings.Raids, _fightHp);
@@ -85,9 +87,12 @@ public partial class App
             _app._settingsWindow.SetSizes(mine?.Sizes);   // 게임 설정 값's ✓ ? ✗ (before 감지: the map's red follows them)
             StepSizes();   // a size read 10 times at another value: switched or offered (auto-fit.plan.md, phase 6)
             StepStatus();
+            NoticeSnapshot(mine);   // 알림 오버레이: sizes and a dungeon entered (notice-overlay.plan.md)
             if (mine is not null) _app._settingsWindow.SetDetect(mine);   // 감지 중 on the map, only redrawn while it shows
             if (mine is not null && !ReferenceEquals(mine.Detect, _detectRemembered) && !GameWindow.TestMode && mine.DetectView.Height > 0
                 && MapMemory.Remember(_settings.SeenReads, Geometry.ViewportKey(mine.DetectView), mine.Detect)) Save(now: false);   // 기능 맵 keeps what worked lit
+            if (mine is not null && !ReferenceEquals(mine.Detect, _detectRemembered) && !GameWindow.TestMode && _engine.GameAreaKey is { } cardArea
+                && CardMemory.Remember(_settings.CardSeen, cardArea, CardStamp(mine.Sizes), mine.Detect)) Save(now: false);   // 세팅 정보 keeps what worked green
             _detectRemembered = mine?.Detect;
             _app._countReadAt = WindowLinger.Seen(_app._countReadAt, mine?.Raid?.Count is not null, Clock.Now());
             _app.CheckInUse();
@@ -134,6 +139,7 @@ public partial class App
             _app._amsu.Update(me);
             _app._ring.Update(me);
             _app._support.Update(me);
+            UpdateNonCombat(mine);
             _app._raid.Update(mine is not null ? new Player("", _hiddenStatus is not null && mine.Meter is not null ? mine with { Raid = _hiddenStatus } : mine) : null);
             _app._meter.Update(me);
             bool overGame = _app._overlay.Visibility == Visibility.Visible || _app._meter.Visibility == Visibility.Visible;
@@ -141,6 +147,24 @@ public partial class App
             _app._shadowDealt.Update(mine?.Shadow is { } gimmick ? (EasyRead.Of(gimmick.Dealt), gimmick.DealtLabel) : null, overGame);
             _app._bossHp.Update(mine?.BossHp is { } boss ? (boss.Text, boss.Label) : null, overGame);
             _app.ShowPeers(_peers);
+        }
+
+        // 서포터 확인 (support-proof.plan.md): this step's support read into the part's proof, handed to the recorder once proven.
+        // Starts over with each 전분 record and each recorded part (a proof never carries into the next part, guard 10); never in
+        // 테스트 모드 (guard 5). Live it unlocks with 전투 기록 off too; only the save needs a part recorded.
+        RecordProof? StepProof(MeterStatus status, bool small)
+        {
+            var of = (status.Clock.Fight, _recorder.Part);
+            if (GameWindow.TestMode || of != _proofOf)
+            {
+                _supportProof.Reset();
+                _proofOf = of;
+                if (GameWindow.TestMode) return null;
+            }
+            bool known = (RaidData.ByHp(HpGates(), status.Boss.Max)?.Gate ?? RaidData.Find(_raidGates, _app._raidSeen)) is not null;
+            var proof = _supportProof.Step(status.Support, BossDamage.Taken(status.Boss), SupportProof.Players(small, known), Clock.Now(), status.Clock.Timer ?? 0, status.SupportClear);
+            if (proof is not null) _recorder.Prove(proof, of.Part);
+            return proof;
         }
 
         // The meter's second: my figures to the party (내 피해량 보내기), then the view from mine and everyone's.
@@ -156,8 +180,9 @@ public partial class App
             bool small = (RaidData.ByHp(HpGates(), status.Boss.Max)?.Gate ?? RaidData.Find(_raidGates, _app._raidSeen))?.SmallParty == true
                 || _latest?.Dungeon?.Kind == DungeonKind.Guardian;
             var header = HeaderBoss(status.Boss.Max);
+            bool proven = StepProof(status, small) is not null;   // A: no lock at all
             var view = BuffLock.Apply(MeterView.Build(status, role, PartyName(), _characters.ClassId, samples, me, host, _settings.Meter, _meterHistory, Clock.Now(), myParty, _meterAlign, _latest?.Buffs, small, _latest?.Daenantu == true, _app._meterOrder),
-                BuffUnlock.Locked ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty) : null)
+                BuffUnlock.Locked && !proven ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty) : null)
                 with
             {
                 Dungeon = header.Name,
@@ -280,7 +305,8 @@ public partial class App
             string? who = _homework.Current;
             string? chosen = who is not null && gate is not null ? _settings.MeterCompare.GetValueOrDefault(MeterCompare.Key(who, gate, difficulty)) : null;
             var store = StoreNow();
-            string key = $"{who}|{gate}|{difficulty}|{chosen}|{store == _testRecords}|{store.Changed}";
+            bool newest = _settings.MeterCompareOn;   // 실시간 비교: the newest when no fight is ticked 비교 (user, 2026-12-06)
+            string key = $"{who}|{gate}|{difficulty}|{chosen}|{newest}|{store == _testRecords}|{store.Changed}";
             if (key == _compareKey) return _compareGhost;
             if (_compareRead.TryGetValue(key, out var known))
             {
@@ -292,7 +318,7 @@ public partial class App
             {
                 try
                 {
-                    var ghost = MeterCompare.Pick(store.List(), who, gate, difficulty, chosen) is { } pick ? new MeterGhost(MeterCompare.Ghost(pick.Record), pick.How) : null;
+                    var ghost = MeterCompare.Pick(store.List(), who, gate, difficulty, chosen, newest) is { } pick ? new MeterGhost(MeterCompare.Ghost(pick.Record), pick.How) : null;
                     _app.Dispatcher.BeginInvoke(() =>
                     {
                         if (_compareRead.Count >= 16) _compareRead.Clear();   // keys carry the store's change count: old ones never match again

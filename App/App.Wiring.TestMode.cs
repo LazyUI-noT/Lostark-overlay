@@ -25,7 +25,7 @@ public partial class App
             _app.ApplyDisplay();   // after the mode and pick: "the game's display" is the picked window's now
             if (on) _engine.RequestDetect();   // the video's character
             _app._tray.SetTestMode(on, GameWindow.Picked);
-            _app._tray.Notify(notice ?? (!on ? "테스트 모드 꺼짐: 로스트아크 창을 다시 찾습니다."
+            _app.Tell(NoticeTopic.App, notice ?? (!on ? "테스트 모드 꺼짐: 로스트아크 창을 다시 찾습니다."
                 : picked != 0 ? "테스트 모드 켜짐: 고른 창을 게임 화면처럼 읽습니다. 저장된 세팅에 영향을 주지 않습니다."
                 : "테스트 모드 켜짐: 맨 앞 창을 게임 화면처럼 읽습니다. 저장된 세팅에 영향을 주지 않습니다."));
         }
@@ -42,9 +42,10 @@ public partial class App
             _app._tray.TestWindowPicked += hwnd =>
             {
                 if (GameWindow.Exists(hwnd)) SetTest(true, hwnd);
-                else _app._tray.Notify("테스트 모드: 고른 창이 이미 닫혔습니다. 트레이 → 테스트 모드에서 다른 창을 고르세요.", kind: NoticeKind.Problem);
+                else _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 이미 닫혔습니다. 트레이 → 전투 → 테스트 모드에서 다른 창을 고르세요.", kind: NoticeKind.Problem);
             };
             _app._tray.TestOff += () => SetTest(false, 0);
+            _app._settingsWindow.TestOffRequested += () => SetTest(false, 0);
             if (Environment.GetEnvironmentVariable("GAUGE_TEST_PROCESS") is { Length: > 0 } testProcess)   // dev: 테스트 모드 follows that process, no keys (replay.ps1 -Background)
             {
                 // dev: with GAUGE_TEST_TITLE only the player window of that title (parallel-replays.plan.md: one player per copy)
@@ -71,7 +72,7 @@ public partial class App
             {
                 if (_closedTold == hwnd || !GameWindow.TestMode || GameWindow.Picked != hwnd || GameWindow.Exists(hwnd)) return;
                 _closedTold = hwnd;
-                _app._tray.Notify("테스트 모드: 고른 창이 닫혔습니다. 트레이 → 테스트 모드에서 다른 창을 고르거나 테스트 모드를 끄세요.", kind: NoticeKind.Problem);
+                _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 닫혔습니다. 트레이 → 전투 → 테스트 모드에서 다른 창을 고르거나 테스트 모드를 끄세요.", kind: NoticeKind.Problem);
             });
         }
     }

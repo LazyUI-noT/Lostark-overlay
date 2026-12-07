@@ -17,8 +17,8 @@ namespace GaugeOverlay.App.UI;
 /// in 3 lanes zoomed out and 2 fully zoomed, the ones under the line on top: Timeline.IconSize / IconLanes / IconsUnder); then a line per buff
 /// (공증 red, 아덴 피증 yellow, 초각스 피증 blue) lit while it was up, with its share of the fight (and of the seconds shown when
 /// zoomed). The skill row and the buff lines (with the 암수 line) each fold to one row by a click on their label (user,
-/// 2026-11-22). Phase markers dashed. Hovering shows each figure beside what it reads at that second; a click pins the line, which can
-/// then be dragged (double click or Esc lets it go). Text and rows follow <see cref="FontScale"/>. Wheel or +/− zooms around the cursor, dragging or ←/→ scrubs. Draws
+/// 2026-11-22). Phase markers dashed. Hovering shows each figure beside what it reads at that second; dragging marks a range
+/// (my figures in it; any click or Esc lets it go). Text and rows follow <see cref="FontScale"/>. Wheel or +/− zooms around the cursor, dragging or ←/→ scrubs. Draws
 /// only while shown.</summary>
 sealed partial class TimelineView : FrameworkElement
 {
@@ -50,7 +50,7 @@ sealed partial class TimelineView : FrameworkElement
     double PxPerSecond => PlotW / Math.Max(1e-9, _window.Span);
     double IconPx => Timeline.IconSize(PxPerSecond, MinIcon, MaxIcon);
     double NarrowestSpan => Timeline.NarrowestSpan(PlotW, MaxIcon);
-    double? LineX => _pinned is { } pin ? LabelW + _window.X(pin, PlotW) : _hover;   // the hover line, pinned or under the mouse
+    double? LineX => _hover;   // the hover line, under the mouse
     double StripH => _regions.Count > 0 ? 50 * _font : 0;   // the regions' names and figures, over the curves
     double BlockHeight => HeadH + LegendH + StripH + CurveH + 8 + SkillRowH + 4 + BuffsH;   // one record's natural height
     double _curveH = CurveH;   // its curves: taller when the view is taller than its records (the full page)
@@ -143,15 +143,14 @@ sealed partial class TimelineView : FrameworkElement
     double _length;
     Point? _drag;
     double _pressedAt;
-    double? _pinned;   // a clicked second, on the shown clock: the line stays there, and can be dragged
-    bool _movingLine, _dragged;
+    bool _dragged, _panning;
+    (double From, double To)? _span;   // a dragged range, on the shown clock (user, 2026-12-06): my figures in it
+    (FightRecord Record, double From, double To, SpanFigures? Figures)? _spanFigures;   // the last range's, so a redraw doesn't recount
     double _curveTop, _skillTop, _buffTop, _dpsTop, _dmgTop, _bossTop = 1;
-    const double TagH = 17, TagGap = 2, TagSample = 14, FlipAfter = 0.6, GrabLine = 6, DragStart = 3;
-    static readonly Pen PinnedPenDark = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF))), 1.5)), PinnedPenLight = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromRgb(0, 0, 0))), 1.5));
-    Pen PinnedPen => _lightBg ? PinnedPenLight : PinnedPenDark;
+    const double TagH = 17, TagGap = 2, TagSample = 14, FlipAfter = 0.6, DragStart = 3;
     double? _hover;   // the cursor's x while over the view and not dragging: values at that second
 
-    public TimelineView() => (Focusable, ClipToBounds, Cursor) = (true, true, Cursors.SizeWE);
+    public TimelineView() => (Focusable, ClipToBounds, Cursor) = (true, true, Cursors.Cross);
 
     /// <summary>The chart's parts the page can switch off.</summary>
     [Flags]
@@ -173,7 +172,7 @@ sealed partial class TimelineView : FrameworkElement
         IReadOnlyList<(double From, double To)> unhittable, Func<long, double?> hpPerLine, IReadOnlyList<(double T, bool Enter)> gimmicks)
     {
         (_hpPerLine, _gimmicks, _gimmickZones) = (hpPerLine, gimmicks, Timeline.GimmickZones(opened.Record));
-        _pinned = null;
+        _span = null;
         (_shown, _compared, _regions, _unhittable, _bossHp) = ([opened], compared, regions, unhittable, BossHpGraph.Of(opened.Record));
         _length = Math.Max(opened.Record.Duration - opened.Offset, compared.Count == 0 ? 0 : compared.Max(c => c.Record.Duration - c.Offset));
         _window = TimeWindow.Whole(_length);
@@ -203,6 +202,9 @@ sealed partial class TimelineView : FrameworkElement
     /// <summary>The buff lock's cap for the opened fight (BuffLock.CapFor; null: unlocked): 공증's % capped at it, 아덴 피증 and
     /// 초각스 피증 with no % and only 10 min after the fight.</summary>
     public double? BuffCap { get; set; }
+
+    /// <summary>The header's 서포터 확인 state for a record (support-proof.plan.md phase 5); null: none shown (a dealer's).</summary>
+    public Func<FightRecord, string?> ProofNote { get; set; } = _ => null;
 
     bool BuffLocked => BuffCap is not null;
 
@@ -272,7 +274,8 @@ sealed partial class TimelineView : FrameworkElement
         x += RaidBadgeView.Draw(dc, new(x, y + 1), r.Gate, null, 11 * _font, HeadH - 2, dpi);
         x += Text(dc, $"{r.Gate ?? "알 수 없음"} ", new(x, y + 2), 12, fg, bold: true, width: Math.Max(1, ActualWidth - x));
         x += RaidBadgeView.Draw(dc, new(x, y + 1), null, r.Difficulty, 11 * _font, HeadH - 2, dpi);
-        Text(dc, $" · {Clock(r.Duration)}", new(x, y + 2), 12, fg, bold: true, width: Math.Max(1, ActualWidth - x));
+        x += Text(dc, $" · {Clock(r.Duration)}", new(x, y + 2), 12, fg, bold: true, width: Math.Max(1, ActualWidth - x));
+        if (ProofNote(r) is { } proof) Text(dc, $" · {proof}", new(x, y + 2), 12, fg, opacity: 0.7, width: Math.Max(1, ActualWidth - x));
         y += HeadH;
         dc.PushClip(new RectangleGeometry(new(LabelW, y, PlotW, bottom - y)));
         foreach (double p in r.Phases.Where(p => !_gimmicks.Any(m => Math.Abs(m.T - p) <= SamePhase))) { double px = X(p, offset); dc.DrawLine(PhasePen, new(px, y), new(px, bottom)); }
@@ -290,7 +293,8 @@ sealed partial class TimelineView : FrameworkElement
             // Mine also has my share of the boss's damage over the fight (내 몫, as the list shows it).
             string share = name == r.Me && r.MyShare is { } s ? $" · 기여 {s * 100:0.0}%" : "";
             dc.DrawRectangle(Frozen(new SolidColorBrush(colours[name])), null, new(lx, y + 5, 8, 8));
-            lx += 11 + Text(dc, $"{name} {AmountText.Dps(dps)}{share}", new(lx + 11, y + 1), 11, fg, bold: name == r.Me) + 12;
+            string rate = SpanMath.IsSupport(r, name) ? $"{SpanMath.RateWord(true)} " : "";   // a support's figure is 조피/s (user, 2026-12-06)
+            lx += 11 + Text(dc, $"{name} {rate}{AmountText.Dps(dps)}{share}", new(lx + 11, y + 1), 11, fg, bold: name == r.Me) + 12;
         }
         for (int i = 0; i < _compared.Count; i++)   // the fights compared: who and when, my average DPS and share
         {
@@ -318,7 +322,8 @@ sealed partial class TimelineView : FrameworkElement
         _buffTop = y;
         if (_buffsFolded) DrawFolded(dc, r.AmsuOn ? "버프 · 암수" : "버프", y, fg);
         else DrawBuffs(dc, r, offset, seen, zoomed, y, fg);
-        if ((_pinned is { } pin ? LabelW + _window.X(pin, PlotW) : _hover) is { } hx && hx >= LabelW && hx <= LabelW + PlotW) DrawHover(dc, r, offset, colours, hx, bottom - Block + HeadH, bottom);
+        if (ReferenceEquals(r, _shown[0].Record)) DrawSpan(dc, r, offset, _curveTop, bottom, fg);
+        if (_hover is { } hx && hx >= LabelW && hx <= LabelW + PlotW) DrawHover(dc, r, offset, colours, hx, bottom - Block + HeadH, bottom);
         return bottom;
     }
 
@@ -344,13 +349,35 @@ sealed partial class TimelineView : FrameworkElement
             Centred(region.Name, 1, 12, fg, bold: true);
             if (region.Players.FirstOrDefault(p => p.Name == r.Me) is { } mine)
             {
-                string full = $"{AmountText.Damage(mine.Damage)} · DPS {AmountText.Dps(mine.Dps)}";   // a narrow region drops the word, not the number
+                string full = $"{AmountText.Damage(mine.Damage)} · {SpanMath.RateWord(SpanMath.IsSupport(r, r.Me))} {AmountText.Dps(mine.Dps)}";   // a narrow region drops the word, not the number
                 bool fits = Format(full, 11 * _font, gold, false, 2000).WidthIncludingTrailingWhitespace <= x1 - x0 - 6;
                 Centred(fits ? full : $"{AmountText.Damage(mine.Damage)} · {AmountText.Dps(mine.Dps)}", 16, 11, gold);
             }
             Centred($"{Clock(region.To - region.From)} · {(region.BossTaken is { } boss ? $"보스 {AmountText.Damage(boss)}" : "보스 HP ???")}", 31, 10, faint);
         }
         dc.Pop();
+    }
+
+    // The dragged range: a band down the curves and rows, and over it my amount, per second and length (조피 · 조피/s for a support).
+    void DrawSpan(DrawingContext dc, FightRecord r, double offset, double top, double bottom, Brush fg)
+    {
+        if (_span is not { } span) return;
+        double x0 = Math.Max(LabelW, LabelW + _window.X(span.From, PlotW)), x1 = Math.Min(LabelW + PlotW, LabelW + _window.X(span.To, PlotW));
+        if (x1 - x0 < 1) return;
+        dc.DrawRectangle(Faint(fg, 0.12).Brush, new Pen(Faint(fg, 0.45).Brush, 1), new Rect(x0, top, x1 - x0, bottom - top));
+        if (_spanFigures is not { } cached || !ReferenceEquals(cached.Record, r) || cached.From != span.From + offset || cached.To != span.To + offset)
+            _spanFigures = cached = (r, span.From + offset, span.To + offset, SpanMath.Of(r, r.Me, span.From + offset, span.To + offset));
+        var mine = cached.Figures;
+        bool support = mine?.Support ?? SpanMath.IsSupport(r, r.Me);
+        string text = mine is { } f
+            ? $"{Clock(f.Seconds)} · {SpanMath.AmountWord(support)} {AmountText.Damage(f.Amount)} · {SpanMath.RateWord(support)} {AmountText.Dps(f.PerSecond)}"
+            : $"{Clock(span.To - span.From)} · 기록 없음";
+        var line = Format(text, 12 * _font, Frozen(new SolidColorBrush(Mine)), true, 2000);
+        double w = line.WidthIncludingTrailingWhitespace + 12, h = line.Height + 6;
+        double x = Math.Clamp((x0 + x1 - w) / 2, LabelW, Math.Max(LabelW, LabelW + PlotW - w));
+        double y = top + 22 * _font;   // under the curves' key line
+        dc.DrawRoundedRectangle(TipBack, new Pen(Frozen(new SolidColorBrush(Mine)), 1), new Rect(x, y, w, h), 4, 4);
+        dc.DrawText(line, new(x + 6, y + 3));
     }
 
     // 대난투: a see-through red zone down the block, under the curves.
@@ -584,12 +611,12 @@ sealed partial class TimelineView : FrameworkElement
             first = false;
             double cy = y + BuffH / 2;
             bool lineShown = BuffLock.LineShown(kind, BuffLocked, r, now), percent = BuffShareShown && BuffLock.PercentShown(kind, BuffLocked);
-            string Share(TimeWindow w) => BuffLock.Figure(Timeline.BuffShare(r, kind, w), BuffCap);
+            string Share(TimeWindow w) => BuffLock.Figure(Timeline.BuffShare(r, kind, w), BuffLock.CapOf(kind, BuffCap));
             Text(dc, !lineShown ? $"{name} (10분 뒤)" : percent ? $"{name} {Share(new TimeWindow(0, r.Duration))}" + (zoomed ? $" ({Share(seen)})" : "") : name,
                 new(0, y), 11, fg, opacity: lineShown ? 1 : 0.6);
             // A 4-man raid: the party's share (the boss HP lost under it) at the line's right end, for the window shown.
             if (percent && SmallParty && Timeline.PartyBuffShare(r, kind, zoomed ? seen : new TimeWindow(0, r.Duration)) is { } party)
-                Text(dc, $"파티 {BuffLock.Figure(party, BuffCap)}", new(LabelW + PlotW + 4, y), 10, fg, opacity: 0.8, width: RightW - 4);
+                Text(dc, $"파티 {BuffLock.Figure(party, BuffLock.CapOf(kind, BuffCap))}", new(LabelW + PlotW + 4, y), 10, fg, opacity: 0.8, width: RightW - 4);
             dc.DrawLine(track, new(LabelW, cy), new(LabelW + PlotW, cy));
             if (!lineShown) { y += BuffH; continue; }
             var glow = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(70, color.R, color.G, color.B))), 9) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });

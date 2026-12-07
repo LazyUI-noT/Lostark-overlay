@@ -26,7 +26,7 @@ public sealed partial class Engine
         var now = v.Due;
         if (_amsuOn != config.AmsuOn) (_amsuOn, _amsuWatch) = (config.AmsuOn, new AmsuWatch());
         if (_brandOn != config.BrandOn) (_brandOn, _brand) = (config.BrandOn, new BrandWatch());
-        (_amsuWatch.Rate, _amsuWatch.Bombs, _amsuWatch.Brand) = (config.AmsuRate, _amsuOn, _brandOn ? _brand : null);   // one strip, snap and walk for both
+        (_amsuWatch.Reads, _amsuWatch.Searches, _amsuWatch.Bombs, _amsuWatch.Brand) = (config.AmsuReads, config.AmsuSearches, _amsuOn, _brandOn ? _brand : null);   // one strip, snap and walk for both
         // Only in a dungeon (the in-game meter or a boss bar, held through cutscenes); cleared on leaving (StepPresence).
         if (!Amsu.Watched(v, _amsuOn || _brandOn, poll)) return (null, null);
         if (!Amsu.Readable(_vp, _fit!, AmsuSize(config)))   // icons too small to read (80% at 1080p): nothing shown, a bomb up cleared

@@ -17,6 +17,13 @@ public static class RecordEdits
         || !SameSlots(saved.Skills, edited.Skills, (a, b) => a == b)
         || !SameSlots(saved.Unsure, edited.Unsure, (a, b) => a.SequenceEqual(b));
 
+    /// <summary>편집 changed my class or 직업각인 (support-proof.plan.md, decision 5): the 서포터 확인 goes for good (changing back
+    /// stays unproven), and my member's role follows the new 직업각인, so the timeline (the saved role) and the record list (the
+    /// 직업각인) agree (<paramref name="role"/> null: the class isn't known here, the saved role stays). Unchanged otherwise.</summary>
+    public static FightRecord Reclassed(FightRecord saved, FightRecord edited, MeterRole? role) =>
+        saved.MyClass == edited.MyClass && saved.MySubclass == edited.MySubclass ? edited
+            : edited with { Proof = null, Members = [.. edited.Members.Select(m => m.Name == edited.Me && m.Role is not null && role is not null ? m with { Role = role } : m)] };
+
     /// <summary>A blank box is no name: 적용 stores it as none.</summary>
     static string? Name(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

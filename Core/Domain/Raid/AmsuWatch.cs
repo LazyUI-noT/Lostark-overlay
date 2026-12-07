@@ -55,8 +55,11 @@ public sealed class AmsuWatch
     // A 낙인 asks for more than the 0.5 s identification passes only under 2 s left (replays br1, br2: 5/s passes for it cost 2.5×).
     bool BrandUp(TimeSpan now) => Brand?.Fast(now) == true;
 
-    /// <summary>설정's 읽기 빈도 (AmsuPace): 높음 reads on the shared cadence, 낮음 far less.</summary>
-    public AmsuRate Rate { get; set; } = AmsuRate.높음;
+    /// <summary>설정's 암수 인식 (AmsuPace): reads a second, 5 on the shared cadence, fewer reads less while nothing is near.</summary>
+    public int Reads { get; set; } = AmsuPace.DefaultReads;
+
+    /// <summary>설정's 폭탄 찾기 (AmsuPace): looks a second while no bomb is found.</summary>
+    public int Searches { get; set; } = AmsuPace.DefaultSearches;
 
     public AmsuState State { get; private set; } = AmsuState.None;
 
@@ -85,7 +88,7 @@ public sealed class AmsuWatch
         // Unseen at the last frame pass on a row that showed and had room (behind "+N" or in a cutscene it is rightly unseen).
         bool missed = _framesAt != TimeSpan.MinValue && _seen && !_full && State.Up.Values.Any(b => b.LastSeen < _framesAt);
         bool pending = State.Up.Values.Any(b => b.Pending is not null);   // a timer jump waiting for its second read
-        return AmsuPace.Of(Rate, timed, _found.Count + (BrandUp(now) ? 1 : 0), left, _foundSince is { } f ? now - f : TimeSpan.Zero, missed, pending);
+        return AmsuPace.Of(Reads, timed, _found.Count + (BrandUp(now) ? 1 : 0), left, _foundSince is { } f ? now - f : TimeSpan.Zero, missed, pending, Searches);
     }
 
     /// <summary>The pass due at <paramref name="now"/>, and whether it reads the boss's HP text (a frame pass due to identify).</summary>

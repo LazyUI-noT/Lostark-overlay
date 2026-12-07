@@ -5,7 +5,7 @@ namespace GaugeOverlay.Core.Domain;
 
 /// <summary>낙인's bar (user, 2026-11-15): the boss debuff row read 2/s for the 낙인 icons (<see cref="BrandReader"/>). Icon only, the
 /// bar is full while the icon shows and goes <see cref="Grace"/> after it was last seen (a missed read, a cutscene). At 100% and up
-/// (<see cref="AmsuLayout.Timed"/>) its "N초" is read too (user, 2026-11-18): once two reads agree the bar drains, its length fitted
+/// (<see cref="Timed"/>) its "N초" is read too (user, 2026-11-18): once two reads agree the bar drains, its length fitted
 /// by <see cref="BuffTracker"/>, and a timed icon that vanishes from a full row (pushed out behind "+N") or an unseen one counts to
 /// its end. Holds the
 /// row's line, snapped per layout as <see cref="AmsuWatch"/> does (again on each read until a filled row snaps it); captures nothing.</summary>
@@ -16,6 +16,18 @@ public sealed class BrandWatch
     BuffState _state = BuffState.Absent(BuffKind.낙인, TimeSpan.Zero);
     TimeSpan _readAt = TimeSpan.MinValue, _seenAt;
     AmsuLayout? _layout;
+
+    /// <summary>On-screen size (game area times the boss debuff size, against 1080 high) the brand's seconds are read from (decision
+    /// D54, user 2026-11-18, kept 2026-12-06): 100, above Amsu's 80 (its boss glyphs were learned on Amsu's text only).</summary>
+    public const int TimedFrom = 100;
+
+    /// <summary>Whether the brand's seconds are read in this layout: where Amsu's are, and from <see cref="TimedFrom"/> on screen.</summary>
+    internal static bool Timed(AmsuLayout layout) => Timed(layout.Timed, layout.TextScale);
+
+    /// <summary>The same by the game area and 타겟 UI 버프 크기, for 세팅 정보 (settings-card.plan.md): one rule with the layout's.</summary>
+    public static bool Timed(Viewport vp, int bossSize) => Timed(Amsu.Timed(vp, bossSize), Geometry.BuffScale(vp, bossSize));
+
+    static bool Timed(bool amsuTimed, double textScale) => amsuTimed && textScale >= TimedFrom / 100.0 - 0.005;
     int _line;
     bool _snapped;
     Image? _sized;
@@ -60,7 +72,7 @@ public sealed class BrandWatch
         var hit = BrandReader.FindSlot(sized, layout.Scale, filled, line, _gate);
         _slot = hit?.Slot;
         // ponytail: the timer is looked for under the walk's slot; an icon the finder matched up to 6 px off it still reads (the window is wider).
-        double? seconds = hit is { } h && layout.Timed ? AmsuReader.ReadSeconds(strip, h.Slot.Icon, layout.TextScale, MostSeconds) : null;
+        double? seconds = hit is { } h && Timed(layout) ? AmsuReader.ReadSeconds(strip, h.Slot.Icon, layout.TextScale, MostSeconds) : null;
         return Step(hit?.Icon, seconds, walk.Full, walk.Seen, t);
     }
 
@@ -72,7 +84,7 @@ public sealed class BrandWatch
     /// <summary>A quick read of the "N초" under the icon's last slot (a timer pass: no search, the icon was seen on the frame pass).</summary>
     internal void Timer(AmsuLayout layout, Image strip, TimeSpan t)
     {
-        if (_slot is { } slot && layout.Timed && _state.Active && AmsuReader.ReadSeconds(strip, slot.Icon, layout.TextScale, MostSeconds) is { } s) Count(s, t);
+        if (_slot is { } slot && Timed(layout) && _state.Active && AmsuReader.ReadSeconds(strip, slot.Icon, layout.TextScale, MostSeconds) is { } s) Count(s, t);
     }
 
     readonly IconGate<BrandIcon?> _gate = BrandReader.Gate();   // a slot searched only when its icon changed (HANDOFF 3d)

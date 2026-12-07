@@ -23,7 +23,7 @@ public sealed partial class Engine
             // In or out of 테스트 모드: the video's fit and calibration (memory only) and the game's saved ones don't mix.
             _testFitsBy.Clear();
             ResetSource();   // 테스트 모드 reads the video's window itself (CaptureFactory), the game the screen
-            (_pictureNoticed, _fitMiss, _pictureLog, _quietFitLog) = (false, default, null, null);
+            (_pictureNoticed, _fitMiss, _pictureLog, _quietFitLog, _buffTimerWatch) = (false, default, null, null, BuffTimerWatch.Start);
             (_vp, _fit, _fitNeededRaised, _lastViewport, _vpPinned) = (default, null, false, TimeSpan.MinValue, false);
             Array.Clear(_cal);
             for (int i = 0; i < _states.Length; i++) _states[i] = SlotState.Unknown(SlotInfo.All[i]);
@@ -45,7 +45,7 @@ public sealed partial class Engine
         {
             _testFitsBy.Remove(refind);   // the picture, fit, buff and boss sizes found on the last video in that window
             if (refind == hwnd)   // else the window changes this step, which starts it afresh anyway
-                (_vp, _fit, _fitNeededRaised, _lastViewport, _vpPinned, _pictureNoticed, _fitMiss) = (default, null, false, TimeSpan.MinValue, false, false, default);
+                (_vp, _fit, _fitNeededRaised, _lastViewport, _vpPinned, _pictureNoticed, _fitMiss, _buffTimerWatch) = (default, null, false, TimeSpan.MinValue, false, false, default, BuffTimerWatch.Start);
             (_pictureLog, _quietFitLog) = (null, null);
             Trace.WriteLine("[engine] test mode: window picked, the video's picture, fit, buff and boss sizes are found again");
         }
@@ -59,7 +59,7 @@ public sealed partial class Engine
         if (hwnd != _hwnd || monitor != _monitor || _source is null)
         {
             ResetSource();
-            if (hwnd != _hwnd) (_vpPinned, _pictureNoticed, _fitMiss) = (false, false, default);   // another video in test mode (each keeps its own TestFits)
+            if (hwnd != _hwnd) (_vpPinned, _pictureNoticed, _fitMiss, _buffTimerWatch) = (false, false, default, BuffTimerWatch.Start);   // another video in test mode (each keeps its own TestFits)
             (_hwnd, _monitor) = (hwnd, monitor);
             _source = CaptureFactory.Create(hwnd, test);
             _sourceSeesBehind = _source.SeesBehind;

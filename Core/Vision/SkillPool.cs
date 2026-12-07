@@ -2,8 +2,8 @@ using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.Core.Vision;
 
-/// <summary>Tells a greyed-out bar's 직업각인 by its 일반 skills (스킬 등록): each 직업각인 has a pool of 일반 slot crops submitted
-/// in colour, and a greyed slot counts for the one whose pool holds its skill, wherever it sat on the bar.</summary>
+/// <summary>Tells a greyed-out bar's 직업각인 by its 일반 skills: each 직업각인 has a pool of 일반 slot crops learned
+/// in colour (SkillPoolLearning: a colour 초각스 read that tells the 직업각인), and a greyed slot counts for the one whose pool holds its skill, wherever it sat on the bar.</summary>
 public static class SkillPool
 {
     // Measured (SkillPoolTests): a greyed slot scores 0.89–1.00 against its own skill in colour, 0.82 at most against another

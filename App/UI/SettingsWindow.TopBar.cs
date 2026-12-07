@@ -74,7 +74,7 @@ public partial class SettingsWindow
             var b = Toggle($"{i + 1}", "profile", i == _s.ActiveProfile);
             (b.Margin, b.MinWidth, b.Padding, b.Style) = (new(0, 0, 4, 0), 36, new(10, 4, 10, 4), ProfileButtonStyle);
             b.ToolTip = $"프로필 {i + 1}: 모든 창의 위치·크기와 모양(색, 불투명도, 표시 방식)을 프로필마다 따로 저장합니다.";
-            b.Checked += (_, _) => { if (n != _s.ActiveProfile) { RecordStep(); ProfileRequested?.Invoke(n); ShowProfileButtons(); } };
+            b.Checked += (_, _) => { if (n != _s.ActiveProfile) { FlushSync(); RecordStep(); ProfileRequested?.Invoke(n); ShowProfileButtons(); } };
             profiles.Children.Add(_profileButtons[i] = b);
         }
         _testProfile.GroupName = "profile";
@@ -82,6 +82,14 @@ public partial class SettingsWindow
             (new(6, 0, 2, 0), new(10, 4, 10, 4), false, false, ProfileButtonStyle);
         _testProfile.ToolTip = "테스트 모드를 켜면 자동으로 이 프로필이 됩니다. 옵션과 위치가 따로 저장되고, 끄면 전에 쓰던 프로필로 돌아갑니다.";
         profiles.Children.Add(_testProfile);
+        // 테스트 모드 끄기 beside [테스트], shown only in it (user, 2026-12-07); the tray's 테스트 모드 끄기 does the same.
+        (_testOff.Content, _testOff.Padding, _testOff.Margin, _testOff.VerticalAlignment, _testOff.Visibility) =
+            ("✕", new(8, 4, 8, 4), new(0, 0, 4, 0), VerticalAlignment.Center, Visibility.Collapsed);
+        _testOff.ToolTip = "테스트 모드 끄기: 전에 쓰던 프로필로 돌아갑니다.";
+        UiBuild.Fill(_testOff, System.Windows.Media.Color.FromRgb(0xC4, 0x2B, 0x1C), System.Windows.Media.Brushes.White);   // a red box (user, 2026-12-07); white on it is about 5.5:1
+        System.Windows.Automation.AutomationProperties.SetName(_testOff, "테스트 모드 끄기");
+        _testOff.Click += (_, _) => TestOffRequested?.Invoke();
+        profiles.Children.Add(_testOff);
         TopBarContent.Children.Add(profiles);
 
         // Global, not 편집 중's look; the tray has the same switch (user, 2026-11-17, status/decisions.md). Not a page row:
@@ -131,6 +139,7 @@ public partial class SettingsWindow
             btn.FontWeight = picked ? FontWeights.Bold : FontWeights.Normal;
         }
         _testProfile.IsChecked = _inTestProfile;
+        _testOff.Visibility = _inTestProfile ? Visibility.Visible : Visibility.Collapsed;
     }
 
     readonly CheckBox _captureHidden = new();
@@ -164,6 +173,10 @@ public partial class SettingsWindow
     }
 
     readonly RadioButton _testProfile = new() { Content = "테스트" };
+    readonly Button _testOff = new();
+
+    /// <summary>The ✕ beside [테스트]: the app turns 테스트 모드 off.</summary>
+    public event Action? TestOffRequested;
     bool _inTestProfile;
 
     /// <summary>The live settings are now [Test]'s or the ones before it: everything is shown afresh, and undo can't reach across.</summary>

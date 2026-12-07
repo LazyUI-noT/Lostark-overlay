@@ -60,13 +60,13 @@ public sealed partial class PartySession : IDisposable
     readonly Action<byte[], IPEndPoint> _send;
     readonly bool _isHost;
     readonly Version _app;   // this app's version: sent in a Hello (peer), required of joiners (host)
-    readonly IPEndPoint? _hostEndpoint;   // peer only
+    IPEndPoint? _hostEndpoint;            // peer only: the token's host, or the candidate whose handshake reply came first (PartySession.Punch.cs)
     readonly byte[] _hostPin = [];        // peer only
     readonly DeviceIdentity? _device;     // peer only: signs the Hello (not owned)
     readonly bool _rejoin;                // peer only: started after losing the host (RejoinFor, "다시 연결 중…")
     TimeSpan? _pendingSince;              // peer only: the host is deciding (first Pending)
     TimeSpan _lastNow;                    // the time of the last Tick or Receive, for calls made without one (Decline)
-    readonly string? _token;              // host only
+    readonly string? _token, _directToken;   // host only: the code to show (rendezvous if registered) and the port-forward code
     readonly List<Member> _members = [];   // everyone in the session, self included, in join order
     readonly HashSet<ulong> _admitted = [];   // host only: every id admitted, departed and unconfirmed too
     bool _welcomed, _hadPeer;
@@ -90,14 +90,17 @@ public sealed partial class PartySession : IDisposable
         (_lastHeartbeat, _joinStarted) = (now, now);
     }
 
-    PartySession(SessionCrypto crypto, string name, TimeSpan now, Action<byte[], IPEndPoint> send, Version app, IPEndPoint publicEndpoint)
+    PartySession(SessionCrypto crypto, string name, TimeSpan now, Action<byte[], IPEndPoint> send, Version app, IPEndPoint publicEndpoint,
+        byte[]? rendezvousId)
         : this(crypto, name, now, send, app)
     {
         _isHost = true;
-        _token = SessionCrypto.EncodeToken(publicEndpoint, crypto.Secret, SessionCrypto.Pin(crypto.PublicKey));
+        var pin = SessionCrypto.Pin(crypto.PublicKey);
+        _directToken = JoinCode.Direct(publicEndpoint, crypto.Secret, pin);
+        _token = rendezvousId is null ? _directToken : JoinCode.Rendezvous(rendezvousId, crypto.Secret, pin);
     }
 
-    PartySession(SessionCrypto crypto, string name, TimeSpan now, Action<byte[], IPEndPoint> send, Version app, IPEndPoint host, byte[] hostPin,
+    PartySession(SessionCrypto crypto, string name, TimeSpan now, Action<byte[], IPEndPoint> send, Version app, IPEndPoint? host, byte[] hostPin,
         DeviceIdentity device, bool rejoin)
         : this(crypto, name, now, send, app)
     {
@@ -106,11 +109,12 @@ public sealed partial class PartySession : IDisposable
 
     /// <summary>Starts a new session with a fresh secret; <see cref="Token"/> carries <paramref name="publicEndpoint"/> (IPv4).
     /// Only joiners on app version <paramref name="app"/> are let in; with <paramref name="approveJoins"/>, a device not in
-    /// <paramref name="trusted"/> (fingerprints) waits for <see cref="Approve"/>.</summary>
+    /// <paramref name="trusted"/> (fingerprints) waits for <see cref="Approve"/>. With <paramref name="rendezvousId"/> (the
+    /// Worker's session id), <see cref="Token"/> is the rendezvous code and <see cref="DirectToken"/> the port-forward one.</summary>
     public static PartySession Host(IPEndPoint publicEndpoint, string name, TimeSpan now, Action<byte[], IPEndPoint> send, Version app,
-        bool approveJoins = false, IEnumerable<string>? trusted = null)
+        bool approveJoins = false, IEnumerable<string>? trusted = null, byte[]? rendezvousId = null)
     {
-        var s = new PartySession(SessionCrypto.CreateNew(), name, now, send, app, publicEndpoint);
+        var s = new PartySession(SessionCrypto.CreateNew(), name, now, send, app, publicEndpoint, rendezvousId);
         s.SetAdmission(approveJoins, trusted ?? []);
         return s;
     }
@@ -133,8 +137,13 @@ public sealed partial class PartySession : IDisposable
     /// <summary>This member's id in the session.</summary>
     public ulong Id => _crypto.SenderId;
 
-    /// <summary>Host only: the token to give to peers; null otherwise and once ended. Never logged or saved.</summary>
+    /// <summary>Host only: the token to give to peers (the rendezvous code when the host registered with the Worker, else
+    /// the port-forward code); null otherwise and once ended. Never logged or saved.</summary>
     public string? Token => Ended ? null : _token;
+
+    /// <summary>Host only: the port-forward code (today's layout), shown after a punch or the Worker failed; null otherwise
+    /// and once ended. Never logged or saved.</summary>
+    public string? DirectToken => Ended ? null : _directToken;
 
     /// <summary>A peer was welcomed by the host (a host counts as welcomed).</summary>
     public bool Welcomed => _isHost || _welcomed;
@@ -274,11 +283,17 @@ public sealed partial class PartySession : IDisposable
         _lastNow = now;
         if (!Welcomed)
         {
-            if (_pendingSince is { } asked ? now - asked > ApprovalWait : now - _joinStarted > (_rejoin ? RejoinFor : JoinTimeout))
+            // A punching join ends with its punch; a punching rejoin starts a new round until RejoinFor, like a Direct one.
+            if (_pendingSince is { } asked ? now - asked > ApprovalWait : (_punch is null || _rejoin) && now - _joinStarted > (_rejoin ? RejoinFor : JoinTimeout))
                 End(_pendingSince is not null ? "호스트가 응답하지 않았습니다."
                     : _rejoin ? HostLost
                     : "호스트에 연결하지 못했습니다. 참가 코드가 맞는지, 호스트가 포트를 열었는지, 같은 버전인지 확인하세요.");
-            else if (now - _lastHello >= HelloEvery) SendHello(now);
+            else if (_pendingSince is null && _punch is { } punch && punch.Expired(now))
+            {
+                if (_rejoin) RestartPunch(now);
+                else PunchOut();
+            }
+            else if (_punch is { Stopped: false } || now - _lastHello >= HelloEvery) SendHello(now);
             return;
         }
         if (now - _lastHeartbeat >= HeartbeatEvery)
@@ -294,6 +309,7 @@ public sealed partial class PartySession : IDisposable
         }
         if (_isHost)
         {
+            TickPunches(now);
             foreach (var m in _members.Where(m => m.Id != Id && (now - m.LastHeard > (m.Confirmed ? DropAfter : JoinTimeout)
                 || m.Ask == Approval.Asking && now - m.AskedAt > ApprovalWait + JoinTimeout)).ToList())
             {
@@ -327,8 +343,9 @@ public sealed partial class PartySession : IDisposable
         var m = _members.Find(x => x.Id == sender);
         if (type == MessageType.Hello)
         {
-            if (_crypto.Group.TryOpen(data, out _, out _, out var helloBody) && Protocol.TryReadHello(helloBody, out var hello))
-                OnHello(m, sender, hello, from, now);
+            if (!_crypto.Group.TryOpen(data, out _, out _, out var helloBody)) return;
+            Answered(from);   // the path from this joiner works: its punch probes stop
+            if (Protocol.TryReadHello(helloBody, out var hello)) OnHello(m, sender, hello, from, now);
             return;
         }
         // Only this member's pair key opens its packets: another token holder can't speak for it. And only from the
@@ -387,14 +404,14 @@ public sealed partial class PartySession : IDisposable
         {
             // Every token holder has the group key, so the handshake is taken only from the token's host endpoint:
             // another member can't end this join with a Refuse of its own (the Welcome is also pinned to the host key).
-            if (!from.Equals(_hostEndpoint) || !_crypto.Group.TryOpen(data, out _, out _, out var handshake)) return;
-            if (type == MessageType.Welcome) OnWelcome(sender, handshake, now);
+            if (!IsHostCandidate(from) || !_crypto.Group.TryOpen(data, out _, out _, out var handshake)) return;
+            if (type == MessageType.Welcome) OnWelcome(sender, handshake, from, now);
             else if (type == MessageType.Refuse) End(Protocol.ReadRefuse(handshake));
-            else if (type == MessageType.Pending && _pendingSince is null) (_pendingSince, _statusDirty) = (now, true);
+            else if (type == MessageType.Pending && _pendingSince is null) { _punch?.Stop(); (_pendingSince, _statusDirty) = (now, true); }
             return;
         }
         var host = HostMember;
-        if (sender != _hostId || !host.Key!.TryOpen(data, out _, out _, out var body)) return;
+        if (!from.Equals(_hostEndpoint) || sender != _hostId || !host.Key!.TryOpen(data, out _, out _, out var body)) return;
         host.LastHeard = now;
         switch (type)
         {
@@ -439,10 +456,11 @@ public sealed partial class PartySession : IDisposable
     }
 
     /// <summary>Peer: the pin proves the key is the token's host's, so only that host can welcome us.</summary>
-    void OnWelcome(ulong sender, byte[] body, TimeSpan now)
+    void OnWelcome(ulong sender, byte[] body, IPEndPoint from, TimeSpan now)
     {
         if (!Protocol.TryReadWelcome(body, out var hostKey, out var cookie)
             || !SessionCrypto.Pin(hostKey).AsSpan().SequenceEqual(_hostPin) || _crypto.Pair(hostKey, cookie) is not { } pair) return;
+        LockHost(from);
         (_welcomed, _hostId) = (true, sender);
         _members.Add(new Member(sender, "", _hostEndpoint, pair, now, confirmed: true));
         _statusDirty = true;
@@ -503,10 +521,16 @@ public sealed partial class PartySession : IDisposable
         if (to.Endpoint is { } ep && (key ?? to.Key) is { } k) _send(_crypto.Seal(k, (byte)type, body), ep);
     }
 
+    /// <summary>To the host; a punching joiner sends to each candidate on its schedule until a reply, then to each at
+    /// <see cref="HelloEvery"/> until the Welcome locks one. Accepted risk (security review, M2): a Worker that names a
+    /// candidate it controls gets this signed Hello and can replay it to the host; that only blocks this join (join-DoS).</summary>
     void SendHello(TimeSpan now)
     {
+        var to = _hostEndpoint is { } host ? [host] : _punch!.Stopped ? _hostCandidates : _punch.Due(now);
+        if (to.Count == 0) return;
         _lastHello = now;
-        _send(_crypto.Seal(_crypto.Group, (byte)MessageType.Hello, Protocol.Hello(_myName, _crypto.PublicKey, _app, _device!, _hostPin, Id)), _hostEndpoint!);
+        var body = Protocol.Hello(_myName, _crypto.PublicKey, _app, _device!, _hostPin, Id);
+        foreach (var ep in to) _send(_crypto.Seal(_crypto.Group, (byte)MessageType.Hello, body), ep);
     }
 
     /// <summary>Host: relays a member's new State to the others, at most every <see cref="MinSendGap"/> per member, so a

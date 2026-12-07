@@ -143,7 +143,7 @@ public partial class App
             Tags: (IReadOnlyList<HomeworkTag>)[.. x.Character.Picks.Select(p => Homework.Tag(p, clears.Where(k => k.Character == x.Character.Name), raids, hw.Tags, week)).OfType<HomeworkTag>()])).ToList();
         var classes = ProfileLoader.LoadClasses(CharacterService.DefaultProfilesDir);
         var book = settings.CombatPower;
-        var power = MenuPower.Tags(read, current, CardOrder.Owners(read, current, hw.Characters, order), book, key => MenuPower.RoleIn(classes, key));
+        var power = MenuPower.Tags(read, current, CardOrder.OwnersWithPlayed(read, current, hw.Characters, order), book, key => MenuPower.RoleIn(classes, key));
         var tags = new UI.HomeworkWindow.Tags();
         tags.Set([.. cards.Select(x => (x.Card, x.Tags))], [.. power.Select(t => t with { Line = Geometry.MenuArea(vp, t.Line) })], vp.Height / 1080.0);
         var picture = new System.Windows.Controls.Image

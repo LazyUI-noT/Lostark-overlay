@@ -32,7 +32,10 @@ public sealed record RecordSpan(double From, double To);
 /// candidates of a slot left unsure (<paramref name="Unsure"/>, for 편집) and a [Test] fight's proposed class · 직업각인; since 0.20
 /// the character's best 전투력 for the 직업각인 played and its item level from the last API lookup (<see cref="RecordPower"/>; null
 /// without one, and in older records); since 0.27 my party's other 3 (<paramref name="Mates"/>, <see cref="PartyMates"/>; null
-/// in older records and imports from older versions).</summary>
+/// in older records and imports from older versions); since 0.30 the 코어 levels set for the 직업각인 played (<paramref name="Core"/>,
+/// "331" = 해 3 · 달 3 · 별 1, <see cref="RecordCore"/>; null when 코어 빌드 적용 was off, and in older records); since 0.30 the player's
+/// own 메모 (<paramref name="Note"/>, <see cref="RecordNote"/>; local only, never exported; null: none); since 0.30 the signed
+/// 서포터 확인 (<paramref name="Proof"/>, <see cref="ProofSigner"/>; null: not proven, in older records, imports and [Test] fights).</summary>
 public sealed record FightRecord(
     DateTime StartedAt,
     string? Gate,
@@ -57,7 +60,10 @@ public sealed record FightRecord(
     double? CombatPower = null,
     double? ItemLevel = null,
     IReadOnlyList<RecordSpan>? Assumed = null,
-    IReadOnlyList<RecordMate?>? Mates = null)
+    IReadOnlyList<RecordMate?>? Mates = null,
+    string? Core = null,
+    string? Note = null,
+    RecordProof? Proof = null)
 {
     /// <summary>My share at the end (my last figure over the last boss figure; on a clear over all the boss's HP, the part its
     /// bar showed last counted as taken); null under the meter's dash rule.</summary>

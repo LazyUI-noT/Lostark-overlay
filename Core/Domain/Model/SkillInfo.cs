@@ -5,9 +5,10 @@ using GaugeOverlay.Core.Data;
 namespace GaugeOverlay.Core.Domain;
 
 /// <summary>One skill in the 스킬 정보 view (skill-info.plan.md): the picked tripod's slot (1–3) per tier (null: none), the real
-/// cooldown in seconds, the real mana cost, whether 마나 용광로 adds its share on top (+마용), the 무력화 grade and number.</summary>
+/// cooldown in seconds, the real mana cost, whether 마나 용광로 adds its share on top (+마용), the 무력화 grade and number, and the
+/// tooltip's 기력 / 충격 / 배터리 costs as written (tripods not counted: no sample shows them change it).</summary>
 public sealed record SkillInfo(string Name, string Icon, int SkillType, IReadOnlyList<int?> Tripods, double? Cooldown, int? Mana,
-    bool ManaFurnace, string? Grade, int? Stagger);
+    bool ManaFurnace, string? Grade, int? Stagger, IReadOnlyList<ApiCost>? Costs = null);
 
 /// <summary>The numbers the game's tooltip doesn't show, worked out from an armory answer. Pure.
 /// <list type="bullet">
@@ -43,7 +44,7 @@ public static partial class SkillInfoCalc
         var picked = skill.Tripods.Where(t => t.Picked).ToList();
         int?[] tiers = [.. Enumerable.Range(0, 3).Select(tier => picked.FirstOrDefault(t => t.Tier == tier)?.Slot is int s and > 0 ? s : (int?)null)];
         return new SkillInfo(skill.Name, skill.Icon, skill.SkillType, tiers, Cooldown(build, skill), Mana(build, skill, picked),
-            skill.Mana is not null && build.Nodes.Any(n => n.Name == Furnace), skill.Grade, Stagger(build, skill, picked, table));
+            skill.Mana is not null && build.Nodes.Any(n => n.Name == Furnace), skill.Grade, Stagger(build, skill, picked, table), skill.Costs);
     }
 
     static double? Cooldown(ApiBuild build, ApiSkill skill)

@@ -10,9 +10,11 @@ public readonly record struct StepClock(TimeSpan Due, TimeSpan LastVote, TimeSpa
 
 /// <summary>What the settings and the engine's waits ask this step: the 스킬창 읽기 off vote, the 각성기 label, the gauge and
 /// the ring (each set and not waiting for a raid), the 버프 크기 in 설정 (null: buffs off), the 보스 디버프 size, the debuff row
-/// (on in this raid, as last read), and 위치 조정's live 버프 크기 and 테스트 모드's.</summary>
+/// (on in this raid, as last read), and 위치 조정's live 버프 크기 and 테스트 모드's. <see cref="BuffEvery"/> and
+/// <see cref="DebuffFrameEvery"/>: 버프 / 디버프 인식 (FeatureRates); null = the defaults.</summary>
 public readonly record struct StepAsks(bool VoteOnly, bool Label, bool Gauge, bool Ring, int? BuffSize, bool BuffsWait,
-    int DebuffSize, bool Debuffs, DebuffSlots DebuffRow, bool Previewing, int? PreviewBuffSize, int? TestBuffSize);
+    int DebuffSize, bool Debuffs, DebuffSlots DebuffRow, bool Previewing, int? PreviewBuffSize, int? TestBuffSize,
+    TimeSpan? BuffEvery = null, TimeSpan? DebuffFrameEvery = null);
 
 /// <summary>What one read step captures (Engine.Step, ecc-audit fix 8): each read due by its own cadence, the sizes the buff
 /// and debuff rows are read at, and the debuff row's pass (cadence v2: frames, or the fast timers alone). Pure.</summary>
@@ -32,8 +34,8 @@ public readonly record struct StepDue(bool VoteOnly, bool Label, bool Poll, int?
         var due = c.Due;
         // 위치 조정 tries a 버프 크기 live; 테스트 모드 has the one applied for the video; else 설정's. The debuff row follows it.
         int? tried = a.PreviewBuffSize ?? a.TestBuffSize;
-        bool buffPoll = Elapsed(due, c.LastBuff, BuffEvery);
-        var pass = a.Debuffs ? DebuffSchedule.Due(a.DebuffRow, due) : RowPass.None;
+        bool buffPoll = Elapsed(due, c.LastBuff, a.BuffEvery ?? BuffEvery);
+        var pass = a.Debuffs ? DebuffSchedule.Due(a.DebuffRow, due, a.DebuffFrameEvery) : RowPass.None;
         bool icons = pass == RowPass.Frames;
         var pace = GaugePace.Every(due, c.CastAt);
         return new(

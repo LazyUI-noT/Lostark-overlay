@@ -9,6 +9,11 @@ namespace GaugeOverlay.Core.Vision;
 /// whether it is the support view.</summary>
 public sealed record JeonbunReading(long Damage, long Dps, int Timer, bool Support);
 
+/// <summary>The support view's proof figures (support-proof.plan.md): 공격 증가 유효율 and 피해 증가 유효율 in % (0–100) and 조력 피해량,
+/// each null unless its column's title is sure (<see cref="JeonbunReader.SureMargin"/> over every other title) and its cell read
+/// whole in the game's format; <see cref="Timer"/> the panel's own, never a hint.</summary>
+public sealed record SupportCells(int Timer, double? AttackUp, double? DamageUp, long? Assist);
+
 /// <summary>What a 전분 column holds, by its title: the player picks the four columns and their order. Only 피해량 (조력 피해량
 /// for a support) and DPS are read; 1분 피해량, 1분 DPS, the 유효율 columns and any other are 기타.</summary>
 public enum JeonbunColumn { 피해량, DPS, 조력피해량, 기타 }
@@ -190,6 +195,80 @@ public static class JeonbunReader
 
     static JeonbunColumn[] Columns(Image panel, JeonbunLayout layout) =>
         [.. Enumerable.Range(0, layout.Count).Select(c => Classify(panel, layout, c))];
+
+    /// <summary>A sure title's lead over the next title (by name). Measured on the support and dealer saves (2026-12-07): the right
+    /// title 0.97–0.99, the nearest other 0.82 at most (1분 피해량 beside 조력 피해량, a 0.16 lead; the 유효율 titles lead by 0.27+).</summary>
+    public const double SureMargin = 0.12;
+
+    /// <summary>A proof column's title score floor, on top of a sure title: a game column without a template can be sure as its
+    /// look-alike. Measured 2026-12-07 (×1, ×4/3, ×2): the right proof titles 0.961–0.989; 시너지B 유효율 (no template) on the 559
+    /// panel scores 0.912–0.925 as 시너지A 유효율 when scaled and is sure as it.</summary>
+    public const double ProofTitle = 0.95;
+
+    static readonly (string Name, float[] Grid)[] NamedTitles =
+        [.. JeonbunTitles.All.Select(t => (t.Name, t.Rows.SelectMany(r => r.Select(c => (float)DigitReader.GreyRamp.IndexOf(c) * 28.3f)).ToArray()))];
+
+    static readonly Regex PercentText = new(@"^(\d{1,3})\.(\d{2})%$", RegexOptions.CultureInvariant);
+
+    /// <summary>The proof figures (<see cref="SupportCells"/>) on my live row, or null: no layout, no timer read, or none of the
+    /// three columns sure and whole. Never 강화: a proof takes no guesses (support-proof.plan.md, "100% confirmation").</summary>
+    public static SupportCells? ReadSupport(Image panel, double scale)
+    {
+        if (_soft || Layout(panel, scale) is not { } layout || MyRow(panel, scale) is null) return null;
+        if (TimerText(panel, layout) is not { } clock || Clock.Match(clock) is not { Success: true } m) return null;
+        int timer = int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value);
+        double? attack = null, damage = null;
+        long? assist = null;
+        string?[]? cells = null;
+        for (int c = 0; c < layout.Count; c++)
+        {
+            var ranked = RankedTitles(panel, layout, c);
+            if (Sure(ranked) is not { } title || ranked[0].Value < ProofTitle
+                || title is not ("공격 증가 유효율" or "피해 증가 유효율" or "조력 피해량")) continue;
+            cells ??= Cells(panel, layout);
+            if (cells[c] is not { } text) continue;
+            if (title == "조력 피해량") { assist = Amount(text); continue; }
+            if (PercentText.Match(text) is not { Success: true } p) continue;
+            double value = int.Parse(p.Groups[1].Value) + int.Parse(p.Groups[2].Value) / 100.0;
+            if (value > 100) continue;
+            if (title == "공격 증가 유효율") attack = value; else damage = value;
+        }
+        return attack is null && damage is null && assist is null ? null : new(timer, attack, damage, assist);
+    }
+
+    /// <summary>Column <paramref name="column"/>'s title by name when sure: it scores <see cref="MinTitle"/> or more and leads
+    /// every other title by <see cref="SureMargin"/>, tried at the same heights and nudges as <see cref="Classify"/>; else null.</summary>
+    internal static string? SureTitle(Image panel, JeonbunLayout layout, int column) =>
+        Sure(RankedTitles(panel, layout, column));
+
+    static string? Sure(List<KeyValuePair<string, double>> ranked)
+    {
+        if (ranked.Count == 0) return null;
+        double lead = ranked[0].Value - (ranked.Count > 1 ? ranked[1].Value : 0);
+        return ranked[0].Value >= MinTitle && lead >= SureMargin ? ranked[0].Key : null;
+    }
+
+    /// <summary>Every title's best score in column <paramref name="column"/>, best first (<see cref="SureTitle"/>; tests).</summary>
+    internal static List<KeyValuePair<string, double>> RankedTitles(Image panel, JeonbunLayout layout, int column)
+    {
+        int reach = (int)Math.Round(TitleShift * layout.Scale), nudge = Math.Max(1, (int)Math.Round(TitleNudge * layout.Scale));
+        var best = new Dictionary<string, double>();
+        void Score(float[] grid)
+        {
+            foreach (var (name, t) in NamedTitles)
+                if (BossDigits.Ncc(grid, t) is var s && (!best.TryGetValue(name, out var b) || s > b)) best[name] = s;
+        }
+        for (int dy = -reach; dy <= reach; dy++)
+        {
+            if (TitleInkOf(panel, layout, column, dy) is not { } ink) continue;
+            for (int dx = -nudge; dx <= nudge; dx++) Score(ink.Grid(dx));
+        }
+        return [.. best.OrderByDescending(p => p.Value)];
+    }
+
+    /// <summary>Each column's sure title (<see cref="SureTitle"/>) or null, for tests.</summary>
+    internal static string?[] SureTitles(Image panel, double scale) =>
+        Layout(panel, scale) is { } layout ? [.. Enumerable.Range(0, layout.Count).Select(c => SureTitle(panel, layout, c))] : [];
 
     // Tried around the title, at 1080p (scaled): up or down, as the panel's crop (a found spot) can sit a pixel or two off;
     // then across at the best height, as the box's whole-pixel centring lands a title (a short one, DPS) between the

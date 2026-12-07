@@ -10,7 +10,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>전투 기록's timeline page (records-timeline.design.md): a top bar (← 목록, the character and the fight, 보관 or
-/// 비교 맞추기, 아이콘 / 키, 스킬 등록) and the timeline filling the rest of the page. One fight, or the two picked for 비교.</summary>
+/// 비교 맞추기, 아이콘 / 키, 내보내기) and the timeline filling the rest of the page. One fight, or the two picked for 비교.</summary>
 public partial class SettingsWindow
 {
     const double PageSpare = 40;   // the page's padding and the cards' edges below the timeline
@@ -30,10 +30,11 @@ public partial class SettingsWindow
         ShowRecords(opened, compared, all);
         _secRecords.Children.Clear();
         _secRecords.Children.Add(TimelineBar(picked));
+        if (compared.Count == 0 && !opened.File.StartsWith(BinKey) && StoreOf(opened.File) is ({ } noteStore, var noteName) && !RecordStore.IsHeld(noteName))
+            _secRecords.Children.Add(NoteBox(noteStore, noteName, opened.Record.Note));   // 메모, one fight only (user, 2026-12-07)
         var checks = ChartChecks(opened.Record);
         AddSkillRate(checks, opened, compared);
         _secRecords.Children.Add(checks);
-        if (_registerNote is { } note) _secRecords.Children.Add(Note(note));
         _secRecords.Children.Add(TimelineWithList(all, opened));
         if (!_recordsHooked) { _recordsHooked = true; Body.SizeChanged += (_, _) => FitTimeline(); }
         Dispatcher.BeginInvoke(FitTimeline, DispatcherPriority.Loaded);
@@ -128,7 +129,10 @@ public partial class SettingsWindow
         var r = opened.Record;
         _timeline.BuffShareShown = _s.Meter.BuffShare() != ThreeWay.끄기;
         var named = RaidGates.FirstOrDefault(g => RaidData.Label(g) == r.Gate);
-        _timeline.BuffCap = Services.BuffUnlock.Locked ? BuffLock.CapFor(RaidGates, BuffCaps, BossBook.FightHp(r.Boss), named, r.Difficulty) : null;
+        // 서포터 확인 (support-proof.plan.md): a support's fight says whether it was proven (A) or stays locked (B); a dealer's says nothing.
+        _timeline.ProofNote = f => f.Members.FirstOrDefault(m => m.Name == f.Me)?.Role != MeterRole.서포터 ? null
+            : ProofSigner.Valid(f, Platform.ProofKey.Key) ? "서포터 확인됨" : Services.BuffUnlock.Locked ? "서포터 확인 안 됨 · 잠김" : "서포터 확인 안 됨";
+        _timeline.BuffCap = Services.BuffUnlock.Locked && !ProofSigner.Valid(r, Platform.ProofKey.Key) ? BuffLock.CapFor(RaidGates, BuffCaps, BossBook.FightHp(r.Boss), named, r.Difficulty) : null;   // 서포터 확인: A, no lock
         _timeline.SmallParty = (RaidData.ByHp(RaidGates, BossBook.FightHp(r.Boss))?.Gate ?? named)?.SmallParty == true;
         _timeline.Keys = _s.Keys;
         _timeline.UseIcons = _useIcons ?? _hasIcons;
@@ -143,8 +147,8 @@ public partial class SettingsWindow
     IReadOnlyList<(double From, double To)> UnhittableOf(FightRecord f) =>
         Timeline.Outside(Timeline.BossUnhittable(f, max => RaidData.HpPerLine(RaidGates, f.Gate, max)), Timeline.GimmickSpans(f, MarksOf(f)));
 
-    /// <summary>Beside the chart's checks: a skill to ring and average, picked per class · 직업각인 whatever the meter counts (it starts on
-    /// the meter's), 보스 타격 불가 제외, and the average of the opened fight and each compared one of its class.</summary>
+    /// <summary>Beside the chart's checks: a skill to ring and average, picked per class · 직업각인 whatever the meter counts (with none
+    /// saved, the first skill used: no fallback to the meter's, decisions meter-timeline), 보스 타격 불가 제외, and the average of the opened fight and each compared one of its class.</summary>
     void AddSkillRate(Panel row, (string File, FightRecord Record) opened, IReadOnlyList<(string File, FightRecord Record)> compared)
     {
         var whole = _timelineWhole ?? opened.Record;
@@ -155,7 +159,7 @@ public partial class SettingsWindow
         var skill = Combo();
         skill.MinWidth = 110;
         skill.VerticalAlignment = VerticalAlignment.Center;
-        skill.ItemsSource = SkillChoices(s => $"{SlotKeyName(s)} · {Name(s)}", SlotInfo.All.Where(used.Contains));
+        skill.ItemsSource = SkillChoices(s => $"{SlotKeyName(s)} · {Name(s)}", SlotInfo.All.Where(used.Contains), aden: used);   // an 아덴 slot the record shows cast is that class's 아덴 skill
         skill.SelectedItem = skill.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (SlotId?)i.Tag == ClassProfiles.WindowsOf(_s, key).TimelineSkill) ?? skill.Items[0];
         var exclude = new CheckBox
         {
@@ -211,7 +215,7 @@ public partial class SettingsWindow
     };
 
     /// <summary>The top bar: ← 목록, the character and the fight(s), 보관 for one fight or 비교 맞추기 for two, 아이콘 / 키 when
-    /// the fight has icons, and 스킬 등록.</summary>
+    /// the fight has icons, and 내보내기.</summary>
     UIElement TimelineBar(IReadOnlyList<(string File, FightRecord Record)> picked)
     {
         var first = picked[0];
@@ -247,13 +251,9 @@ public partial class SettingsWindow
             if (Timeline.AmsuGain(first.Record) is var (mine, all, share))   // 10.35% of the damage done while a bomb was up
                 bar.Children.Add(BarText($"암수 이득: 내 {AmountText.Damage(mine)} ({share * 100:0.0}%) · 전체 {AmountText.Damage(all)}"));
             if (!IsImported(first.File)) actions.Children.Add(KeepButton(first.File, first.Record.Kept, new(0, 0, 12, 0)));   // imported: kept for good, no 보관 (as in the list)
-            if (MeterCompareButton(first.File, first.Record, new(0, 0, 12, 0)) is { } meter) actions.Children.Add(meter);
         }
         else actions.Children.Add(AlignBox(picked));
         if (_hasIcons) AddLaneToggles(actions);
-        var register = new Button { Content = "스킬 등록", Margin = new(Tokens.Space.Block, 0, 0, 0) };
-        register.Click += (_, _) => RegisterSkills(first.Record);
-        actions.Children.Add(register);
         var export = new Button { Content = picked.Count > 1 ? $"내보내기 ({picked.Count})" : "내보내기", Margin = new(Tokens.Space.Block, 0, 0, 0), ToolTip = "보이는 전투를 다른 사람에게 보낼 파일로 저장합니다." };
         export.Click += (_, _) => ExportFights([.. picked.Select(x => x.Record)]);
         actions.Children.Add(export);
@@ -288,17 +288,27 @@ public partial class SettingsWindow
         Text = text, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Block, 0),
     };
 
-    /// <summary>보관 as a button, gold (the theme's on colour) while kept (user, 2026-11-10). Off on a fight past the newest
-    /// <see cref="Settings.RecordKeep"/>, it goes to the 휴지통 at once, after a warning.</summary>
+    /// <summary>보관 as a button, gold (the theme's on colour) and reading 보관 중 while kept (user, 2026-11-10, 2026-12-07). Off on a
+    /// fight past the newest <see cref="Settings.RecordKeep"/>, it goes to the 휴지통 at once, after a warning.</summary>
     System.Windows.Controls.Primitives.ToggleButton KeepButton(string file, bool kept, Thickness margin)
     {
         var (store, name) = StoreOf(file);
         var keep = new System.Windows.Controls.Primitives.ToggleButton
         {
-            Content = "보관", IsChecked = kept, Margin = margin, Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight), VerticalAlignment = VerticalAlignment.Center,
+            Content = KeepLabel(kept), IsChecked = kept, Margin = margin, Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight), VerticalAlignment = VerticalAlignment.Center,
             Style = TryFindResource(typeof(System.Windows.Controls.Primitives.ToggleButton)) as Style,
             ToolTip = kept ? "보관을 풉니다. 최근 기록 수 밖의 기록이면 바로 휴지통으로 갑니다." : "보관하면 최근 기록에서 밀려나도 보관 탭에 남습니다.",
         };
+        HookKeep(keep, file);
+        System.Windows.Automation.AutomationProperties.SetName(keep, "보관");   // the label is a grid now: screen readers get the word
+        return keep;
+    }
+
+    /// <summary>보관 on or off by a toggle (the timeline's button, the list's ★): off on a fight past the newest
+    /// <see cref="Settings.RecordKeep"/> sends it to the 휴지통 at once, after a warning.</summary>
+    void HookKeep(System.Windows.Controls.Primitives.ToggleButton keep, string file)
+    {
+        var (store, name) = StoreOf(file);
         keep.Click += (_, _) =>
         {
             bool on = keep.IsChecked == true;
@@ -310,8 +320,18 @@ public partial class SettingsWindow
             }
             RecordAction(() => store?.SetKept(name, on, _s.RecordKeep));
         };
-        return keep;
     }
+
+    /// <summary>보관 or 보관 중, both laid in one cell with the unshown one hidden, so the button keeps the width of the longer
+    /// and doesn't change size when it lights up (user, 2026-12-07).</summary>
+    static Grid KeepLabel(bool kept) => new()
+    {
+        Children =
+        {
+            new TextBlock { Text = "보관", HorizontalAlignment = HorizontalAlignment.Center, Visibility = kept ? Visibility.Hidden : Visibility.Visible },
+            new TextBlock { Text = "보관 중", HorizontalAlignment = HorizontalAlignment.Center, Visibility = kept ? Visibility.Visible : Visibility.Hidden },
+        },
+    };
 
     /// <summary>비교 맞추기: the two fights line up at the start, or at the start of a phase.</summary>
     StackPanel AlignBox(IReadOnlyList<(string File, FightRecord Record)> picked)
@@ -343,29 +363,6 @@ public partial class SettingsWindow
     void SetIcons(bool on)
     {
         _useIcons = on;
-        FillRecords();
-    }
-
-    /// <summary>스킬 등록 registers the character being played. Another character's fight, or the game off, gets instructions
-    /// instead (SkillRegisterAdvice): the button can't capture another character's bar.</summary>
-    void RegisterSkills(FightRecord r)
-    {
-        string character = RecordCharacter.ClassOf(r);
-        _registerNote = SkillRegisterAdvice.For(character, ActiveLabel(), _gameRunning) switch
-        {
-            SkillRegister.Go => null,
-            SkillRegister.SetClassFirst => "이 전투에는 클래스가 없습니다. 전투 기록 목록에서 이 전투의 편집을 눌러 클래스와 직업각인을 정한 뒤 스킬 등록을 누르세요.",
-            SkillRegister.PlayThatCharacter => $"이 전투의 캐릭터({character})로 게임에 접속해, 스킬을 쓸 수 있는 곳에서 일반스킬이 모두 준비됐을 때 여기의 스킬 등록을 누르세요. 인게임 설정의 스킬 등록이나 트레이 메뉴에서도 됩니다.",
-            _ => $"게임이 켜져 있을 때 등록합니다. 이 전투의 캐릭터({character})로 접속해, 일반스킬이 모두 준비됐을 때 스킬 등록을 누르세요.",
-        };
-        if (_registerNote is null) SkillsSubmitRequested?.Invoke(null);   // null: the played character, which the note asks for   // the result comes back through SetSkillsResult
-        FillRecords();
-    }
-
-    /// <summary>스킬 등록 finished, or failed: the timeline redraws with the icons it has now, and the page says what happened.</summary>
-    void SkillsRegistered(string text)
-    {
-        (_registerNote, _timelineShows) = (text, null);
         FillRecords();
     }
 

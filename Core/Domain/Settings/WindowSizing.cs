@@ -1,6 +1,6 @@
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>The windows whose size is set by dragging their outline on 내 오버레이 (no slider).</summary>
+/// <summary>The windows whose size is set by dragging their outline on 전투 캔버스 (no slider).</summary>
 public enum SizedWindow { Judgment, Amsu, Raid, Meter, Gauge, Ring }
 
 /// <summary>What the window's Width/Height settings mean: <c>Two</c> sizes (단심 길이/두께, 암수 크기/막대 길이), one size kept in

@@ -29,7 +29,7 @@ public static class RecordExport
     const int Version = 1;
     const string MeName = "나";
 
-    /// <summary>The fight as it is shared: the names replaced, the character dropped, not 보관.</summary>
+    /// <summary>The fight as it is shared: the names replaced, the character and the 메모 dropped (free text may name the party), not 보관.</summary>
     public static FightRecord Anonymous(FightRecord r)
     {
         var names = new Dictionary<string, string> { [r.Me] = MeName };
@@ -39,6 +39,8 @@ public static class RecordExport
         {
             Me = MeName,
             Character = null,
+            Note = null,
+            Proof = null,   // 서포터 확인 is this install's (support-proof.plan.md, guard 8)
             Kept = false,
             Members = [.. r.Members.Select(m => m with { Name = names[m.Name] })],
             Samples = [.. r.Samples.Select(s => s with { Name = names[s.Name] })],
@@ -68,7 +70,7 @@ public static class RecordExport
             }
             json.Position = 0;
             var file = JsonSerializer.Deserialize<ExportFile>(json, SettingsStore.Json);
-            return [.. (file?.Fights ?? []).Where(r => RecordStore.IsValid(r) && Fits(r)).Take(MaxFights).Select(r => r with { Character = null })];
+            return [.. (file?.Fights ?? []).Where(r => RecordStore.IsValid(r) && Fits(r)).Take(MaxFights).Select(r => r with { Character = null, Note = null, Proof = null })];
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or NotSupportedException) { return []; }
     }

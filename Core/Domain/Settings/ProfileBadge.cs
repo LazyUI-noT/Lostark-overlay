@@ -4,10 +4,10 @@ namespace GaugeOverlay.Core.Domain;
 public enum BadgeAt { None, Tab, Section, Option }
 
 /// <summary>Badge rule (class-profiles.plan.md, Intent F): one badge per tab that is all per profile, or per section / option
-/// in a mostly global tab; never one per setting, and none on a section the inspector hosts (the 내 오버레이 tab's badge covers it).</summary>
+/// in a mostly global tab; never one per setting, and none on a section the inspector hosts (the 전투 캔버스 tab's badge covers it).</summary>
 public static class ProfileBadge
 {
-    public const string OverlayTab = "내 오버레이";
+    public const string OverlayTab = "전투 캔버스";
     public const string RaidCountNote = "줄 수 창 안내";
 
     /// <summary>Rail pages whose look card carries the badge: (area, section; null = the area's only section).</summary>
@@ -17,7 +17,7 @@ public static class ProfileBadge
         ("스킬창", "창 구성"),   // the 합쳐서 / 따로 switch (per profile and class): its own chip, not a look
     ];
 
-    /// <summary>Where <paramref name="look"/> shows its badge: a rail page's card, else the 내 오버레이 tab (inspector-hosted).</summary>
+    /// <summary>Where <paramref name="look"/> shows its badge: a rail page's card, else the 전투 캔버스 tab (inspector-hosted).</summary>
     public static (string Area, string? Section) Home(LookGroup look) => look switch
     {
         LookGroup.스킬칸 => SectionHomes[0],

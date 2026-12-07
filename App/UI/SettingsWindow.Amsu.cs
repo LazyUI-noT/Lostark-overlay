@@ -4,9 +4,22 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>내 오버레이 → 암흑수류탄 (amsu.design.md): the switch (any boss), the look, colours, 투명도, 크기 and the warning.</summary>
+/// <summary>전투 캔버스 → 암흑수류탄 (amsu.design.md): the switch (any boss), the look, colours, 투명도, 크기 and the warning.</summary>
 public partial class SettingsWindow
 {
+    /// <summary>폭탄 찾기 (user, 2026-12-07): looks a second while no bomb is found, on 암수 and on 시스템 성능; one for all.</summary>
+    System.Windows.UIElement AmsuSearchRow(string label, string help, Action changed) =>
+        CappedRow(label, AmsuPace.MinSearches, AmsuPace.MaxSearches, AmsuPace.DefaultSearches, () => _s.Amsu.SearchesPerSecond, v => $"{v:0}회",
+            v => (Target.Amsu.SearchesPerSecond, _s.Amsu.SearchesPerSecond) = ((int)Math.Round(v), (int)Math.Round(v)), changed, help,
+            s => s.Amsu.SearchesPerSecond, (s, v) => (s.Amsu.SearchesPerSecond, _s.Amsu.SearchesPerSecond) = (v, v), Target);
+
+    /// <summary>암수 읽기 빈도 as a slider, 1–10 reads a second (user, 2026-12-06: a bar like the other rates), on 암수 and on
+    /// 시스템 성능. One for all (user, 2026-12-02): the live value and the 편집 중 copy.</summary>
+    System.Windows.UIElement AmsuRateRow(string label, string help, Action changed) =>
+        CappedRow(label, AmsuPace.MinReads, AmsuPace.MaxReads, AmsuPace.DefaultReads, () => _s.Amsu.ReadsPerSecond, v => $"{v:0}회",
+            v => (Target.Amsu.ReadsPerSecond, _s.Amsu.ReadsPerSecond) = ((int)Math.Round(v), (int)Math.Round(v)), changed, help,
+            s => s.Amsu.ReadsPerSecond, (s, v) => (s.Amsu.ReadsPerSecond, _s.Amsu.ReadsPerSecond) = (v, v), Target);
+
     void FillAmsu()
     {
         var a = Target.Amsu;   // per 직업각인 entry; its switch and 읽기 빈도 are one for all
@@ -21,9 +34,8 @@ public partial class SettingsWindow
         p.Children.Add(Defaulted(HelpRow("암수 창 표시", "표시 안 함: 창만 숨기고 암흑수류탄은 계속 읽어 타임라인의 암수 줄에 씁니다.",
             EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], a.Show ? ThreeWay.켜기 : ThreeWay.표시안함, v => a.Show = v == ThreeWay.켜기)),
             s => s.Amsu.Show, (s, v) => s.Amsu.Show = v, Target));   // per 직업각인 in each profile with the rest of 암수 (user, 2026-12-02)
-        p.Children.Add(Defaulted(HelpRow("읽기 빈도", "높음: 자주 읽어서 시간이 바로 맞습니다. 낮음: 폭탄이 없을 땐 1초마다 찾고, 찾으면 1초 동안 시간을 맞춘 뒤 3초 남을 때까지 1초마다만 확인합니다. 다른 사람이 다시 던져도 1초 안에 맞춰집니다. 암흑수류탄을 켠 뒤 프레임이 떨어지면 낮음을 써 보세요. 시간을 못 읽는 크기에서는 낮음으로 둬도 높음처럼 읽습니다.",
-            EnumCombo([(AmsuRate.높음, "높음 (정확)"), (AmsuRate.낮음, "낮음 (가벼움)")], _s.Amsu.Rate, v => (a.Rate, _s.Amsu.Rate) = (v, v))),
-            s => s.Amsu.Rate, (s, v) => (s.Amsu.Rate, _s.Amsu.Rate) = (v, v), Target));   // one for all (user, 2026-12-02): the live value, the 편집 중 copy too
+        p.Children.Add(AmsuRateRow("읽기 빈도", "폭탄이 보이는 동안 1초에 몇 번 읽을지 정합니다. 5보다 낮추면 시간이 넉넉할 때 덜 읽어서 CPU를 덜 씁니다. 폭탄을 막 찾았을 때, 다시 던져졌을 때, 3초 남았을 때는 1초에 5번 이상 읽습니다. 시간을 못 읽는 크기에서는 낮춰도 5번 이상 읽습니다. 흰 선이 기본값입니다. 설정 → 시스템 성능에도 있습니다.", Changed));
+        p.Children.Add(AmsuSearchRow("폭탄 찾기", "폭탄이 없을 때 1초에 몇 번 찾을지 정합니다. 높이면 새 폭탄이 빨리 보이고 CPU를 조금 더 씁니다. 흰 선이 기본값입니다. 설정 → 시스템 성능에도 있습니다.", Changed));
         p.Children.Add(Defaulted(Row("표시 방식", EnumCombo([(AmsuLook.막대, "막대"), (AmsuLook.원, "원"), (AmsuLook.숫자, "숫자"), (AmsuLook.세로막대, "세로 막대 (버프 모양)")], a.Look,
             v => { a.Look = v; Dispatcher.BeginInvoke(FillAmsu); })), s => s.Amsu.Look, (s, v) => s.Amsu.Look = v, Target));
         if (a.Look == AmsuLook.세로막대)
@@ -41,6 +53,6 @@ public partial class SettingsWindow
             s => s.Amsu.WarnColor, (s, v) => s.Amsu.WarnColor = v, Target));
         p.Children.Add(Defaulted(SliderRow("불투명도", AmsuSettings.MinOpacity, 1, a.Opacity, 0.05, v => $"{v * 100:0}%", v => a.Opacity = v, Changed),
             s => s.Amsu.Opacity, (s, v) => s.Amsu.Opacity = v, Target));
-        p.Children.Add(Note("크기는 내 오버레이 화면에서 암수 창을 눌러 윤곽의 흰 점을 끌어 바꿉니다. 모서리는 비율을 지키고, 막대 모양에서는 오른쪽·아래 점이 너비·높이를 따로 바꿉니다. Ctrl+화살표로 1px씩 바꿀 수도 있습니다."));
+        p.Children.Add(Note("크기는 전투 캔버스에서 암수 창을 눌러 윤곽의 흰 점을 끌어 바꿉니다. 모서리는 비율을 지키고, 막대 모양에서는 오른쪽·아래 점이 너비·높이를 따로 바꿉니다. Ctrl+화살표로 1px씩 바꿀 수도 있습니다."));
     }
 }

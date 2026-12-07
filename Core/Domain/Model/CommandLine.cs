@@ -7,21 +7,21 @@ public static class CommandLine
 {
     public static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
     {
-        "adjust", "amsu", "amsu-look", "apart", "arrange", "as", "auto-test", "bar",
-        "buff-lock", "build-gauge", "check-submission", "close-gaps", "cooldown", "copy-demo", "cores", "debuffs",
+        "adjust", "amsu", "amsu-look", "apart", "arrange", "as", "auto-test", "bar", "canvas-hover",
+        "buff-lock", "buff-lock-rows", "build-gauge", "check-submission", "close-gaps", "cooldown", "copy-demo", "cores", "debuffs",
         "debug", "demo", "demo-hud", "demo-screen", "detach-buffs", "duelist", "edit", "edit-as",
         "fill", "first-run", "fold", "first-run-page", "fps", "from", "gauge-off", "gauge-upright", "glow",
         "guide", "hide", "hide-buff", "hide-off", "homework-demo", "hp-table", "icons", "join",
         "judgment", "judgment-icon", "map-chip", "map-cut", "map-fail", "map-hover", "map-hover-test", "map-line",
         "map-line-hover", "map-open", "map-past", "map-pin", "map-preview", "map-scroll", "map-seen", "meter",
         "meter-at", "meter-look", "meter-range", "meter-skill", "meter-solo", "meter-waiting", "motion", "motion-out",
-        "motion-slow", "my-number", "name-length", "no-picture", "no-ui", "only-part", "order", "party-test",
+        "motion-slow", "my-number", "name-length", "no-picture", "no-ui", "noncombat", "notices", "only-part", "order", "party-punch-test", "party-test",
         "peer-colors", "pick", "preview-move", "preview-others", "preview-zoom", "profile", "profiles", "raid",
         "raid-open", "raid-scroll", "read-menu", "reading", "reading-open", "reading-sample", "reading-show", "record-test",
-        "record-view", "records", "records-from", "records-open", "reduced", "region", "render-sim", "render-to",
-        "resources", "scroll", "settings", "settings-list", "side-buffs", "skill-info-mode", "skill-info-res", "skill-info-shot", "spread",
+        "record-view", "records", "records-from", "records-many", "records-note", "records-open", "records-pins", "records-proof", "records-support", "records-tick", "reduced", "region", "roster", "roster-fold", "render-sim", "render-to", "test-profile",
+        "resources", "resources-parts", "scroll", "settings", "settings-list", "side-buffs", "spread",
         "status-card", "status-page", "store", "support", "support-hp", "support-look", "tab", "tags-out", "theme",
-        "timeline-fold", "token", "trace-gauge", "tray-menu", "tray-shot", "unseen", "update-to", "updated",
+        "timeline-fold", "timeline-span", "token", "trace-gauge", "tray-menu", "tray-open", "tray-shot", "unseen", "update-to", "updated",
     };
 
     /// <summary>The "--name" or "--name=value" arguments whose name is not <see cref="Known"/>, in order; other arguments

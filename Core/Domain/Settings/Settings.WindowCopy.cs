@@ -29,6 +29,12 @@ public sealed partial class Settings
         return new CopyUndo(r.ToProfile, before, followed);
     }
 
+    /// <summary>프로필 모두 적용: the active profile's picked windows of <paramref name="fromClass"/> into its every 직업각인
+    /// (<see cref="ProfileSync"/>). Null when it is off or can't run.</summary>
+    public CopyUndo? SyncProfile(string fromClass, IReadOnlyCollection<ClassInfo> classes) =>
+        ActiveProfile >= 0 && ActiveProfile < Profiles.Count && Profiles[ActiveProfile].Sync is { On: true } sync
+            ? CopyWindows(sync.Request(ActiveProfile, fromClass), classes) : null;
+
     static string? OwnKey(string entry) => entry == ClassProfiles.Template ? null : entry;
 
     /// <summary>The boxes' part (<see cref="WindowCopy.Parts"/>): groups, colours, effects, 배치, 아덴, per 직업각인 of a profile.

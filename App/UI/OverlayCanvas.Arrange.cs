@@ -145,6 +145,16 @@ public sealed partial class OverlayCanvas
 
     /// <summary>Demo only (<c>--arrange=from,to,fx,fy[,drop]</c>): <paramref name="from"/> held over <paramref name="to"/> at
     /// (fx, fy) of its box, as a mouse would; with <paramref name="drop"/> the drop is made too. For screenshots.</summary>
+    /// <summary>Demo `--canvas-hover=<name>`: as if the pointer were on that window's name tag (lit, in front), for shot.ps1.</summary>
+    internal void DemoHover(string name)
+    {
+        var tag = _faint.Children.OfType<TextBlock>().FirstOrDefault(t => t.Tag is NameTag { R: not null } && new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text.Contains(name));
+        if ((tag?.Tag as NameTag)?.R is not { } r) return;
+        Front(r);
+        Light(true);
+        Outline(_hover, r, Whole(r));
+    }
+
     internal void DemoArrange(Part from, Part to, double fx, double fy, bool drop)
     {
         if (_mine.PartRect(from) is not { } a || _mine.PartRect(to) is not { } b) return;

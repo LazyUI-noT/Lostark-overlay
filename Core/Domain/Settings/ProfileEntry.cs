@@ -200,9 +200,9 @@ public class ProfileEntry
         // Copies, so editing the live ones leaves this entry as stored until the next switch captures them.
         if (Amsu is not null)
         {
-            var (rate, on) = (s.Amsu.Rate, s.Amsu.On);   // 읽기 빈도 and 암흑수류탄 읽기 are one for all (user, 2026-12-02): an entry's own is never put on
+            var (rate, search, on) = (s.Amsu.ReadsPerSecond, s.Amsu.SearchesPerSecond, s.Amsu.On);   // 읽기 빈도 and 암흑수류탄 읽기 are one for all (user, 2026-12-02): an entry's own is never put on
             s.Amsu = Amsu.Copy();
-            (s.Amsu.Rate, s.Amsu.On) = (rate, on);
+            (s.Amsu.ReadsPerSecond, s.Amsu.SearchesPerSecond, s.Amsu.On) = (rate, search, on);
         }
         if (Judgment is not null) s.Judgment = Judgment.Copy();
         if (MeterBarOpacity is not null) s.Meter.BarOpacity = MeterBarOpacity;

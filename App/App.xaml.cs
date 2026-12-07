@@ -29,6 +29,7 @@ public partial class App : Application
             return;
         }
         if (e.Args.Contains("--party-test")) { PartySelfTest.Run(this); return; }
+        if (e.Args.Contains("--party-punch-test")) { PartyPunchTest.Run(this); return; }
         if (e.Args.Contains("--build-gauge")) { BuildGauge(e.Args); Shutdown(); return; }
         if (e.Args.Contains("--check-submission")) { CheckSubmission(e.Args); Shutdown(); return; }
         if (e.Args.Contains("--trace-gauge")) { TraceGauge(e.Args); Shutdown(); return; }
@@ -41,7 +42,7 @@ public partial class App : Application
     }
 
     /// <summary>The developer modes that check their flags like --demo; a normal start (or --updated) never refuses one.</summary>
-    static readonly string[] DevModes = ["--party-test", "--build-gauge", "--check-submission", "--trace-gauge", "--read-menu"];
+    static readonly string[] DevModes = ["--party-test", "--party-punch-test", "--build-gauge", "--check-submission", "--trace-gauge", "--read-menu"];
 
     static readonly TimeSpan UpdateHandover = TimeSpan.FromSeconds(30);
     static readonly TimeSpan SaveOnExit = TimeSpan.FromSeconds(3);   // a fight record still being written when the app closes
@@ -83,7 +84,9 @@ public partial class App : Application
         }
         if (_errorShown) return;
         _errorShown = true;
-        _tray.Notify($"오류가 생겼지만 GaugeOverlay는 계속 실행됩니다. 자세한 내용은 로그 파일({LogDir})에 있습니다.", kind: NoticeKind.Problem);
+        // Showing it builds a window: if that is what failed, the handler must not throw again (WPF would end the app).
+        try { Tell(NoticeTopic.App, $"오류가 생겼지만 GaugeOverlay는 계속 실행됩니다. 자세한 내용은 로그 파일({LogDir})에 있습니다.", kind: NoticeKind.Problem); }
+        catch (Exception ex) { Trace.WriteLine($"[app] error notice failed: {ex}"); }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -112,6 +115,9 @@ public partial class App : Application
     OverlayWindow _meter = null!;   // DPS 미터기
     OverlayWindow _support = null!;   // 서포터 창: my party's HP
     OverlayWindow _ring = null!;   // 기력·충격 창: 브레이커's ring
+    OverlayWindow _noncombat = null!;   // 비전투 오버레이: the chosen skills' numbers outside dungeons
+    bool _noncombatShows;   // NonCombatVisibility's answer now (AppSession steps it with each snapshot)
+    bool _skillInfoOpen;   // the tray's 스킬 정보 (or its hotkey) shows 캐릭 정보 오버레이 for 보이는 시간 or until pressed again
     OverlayTextWindow _shadow = null!;   // 그림자 레이드 기믹 체력, in the gimmick's fill bar
     OverlayTextWindow _shadowDealt = null!;   // 대난투's damage, easy to read, beside its number
     OverlayTextWindow _bossHp = null!;   // 보스 체력 쉽게 보기, beside the boss's name
@@ -120,7 +126,7 @@ public partial class App : Application
     IReadOnlyList<RaidGate> _raidGates = [];   // Profiles/raids.json
     string? _raidSeen;   // the gate 자동 인식 recognises now
     /// <summary>The windows besides yours that follow it: the party slots and the buff bars'.</summary>
-    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring, _support];
+    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring, _support, _noncombat];
     bool AnyDragging => _overlay.Dragging || Others.Any(w => w.Dragging);
     SettingsWindow _settingsWindow = null!;
     AdjustLayer _layer = null!;
@@ -169,6 +175,7 @@ public partial class App : Application
         _meter = new OverlayWindow(settings, meter: true);
         _ring = new OverlayWindow(settings, ring: true);
         _support = new OverlayWindow(settings, support: true);
+        _noncombat = new OverlayWindow(settings, noncombat: true);
         _shadow = OverlayTextWindow.InBar(settings);
         _shadowDealt = OverlayTextWindow.Label(settings, textShare: 0.6, OverlayTextWindow.ShadowPart);   // about the size of the gimmick's number
         _bossHp = OverlayTextWindow.Label(settings, textShare: 0.5, OverlayTextWindow.BossHpPart);   // about the size of the boss's name
@@ -177,7 +184,7 @@ public partial class App : Application
         _homeworkTags = new HomeworkWindow();
         _settingsWindow = new SettingsWindow(settings, characters);
         _layer = new AdjustLayer();
-        _tray = new Tray { NoticeShown = kind => Notices.Shows(settings, kind) };
+        _tray = new Tray();
         _hotkeys = new Hotkeys();
         _owned.AddRange([_tray, _hotkeys]);
 
@@ -255,7 +262,7 @@ public partial class App : Application
         if (failed != _failedHotkeys && failed != "")
         {
             Trace.WriteLine($"[app] hotkey not registered: {failed}");
-            _tray.Notify($"단축키를 쓸 수 없음({failed}): 다른 단축키나 다른 프로그램이 이미 쓰거나 지원하지 않는 조합입니다. 마우스 옆 버튼도 쓸 수 없습니다.", kind: NoticeKind.Problem);
+            Tell(NoticeTopic.App, $"단축키를 쓸 수 없음({failed}): 다른 단축키나 다른 프로그램이 이미 쓰거나 지원하지 않는 조합입니다. 마우스 옆 버튼도 쓸 수 없습니다.", kind: NoticeKind.Problem);
         }
         _failedHotkeys = failed;
         _tray.SetHotkeys(_settings.Hotkeys);
@@ -264,6 +271,7 @@ public partial class App : Application
         _tray.SetRaid(_settings.Raids, _raidGates, _raidSeen);
         _tray.SetCaptureHidden(_settings.Overlay.ExcludeFromCapture);
         _tray.SetStatusCard(_settings.StatusCard);
+        _tray.SetNotices(_settings.Notices.On);
         _tray.SetCharacters(_characters.ClassTree, _settings.ActiveCharacter, _settings.FavoriteClasses);
         _tray.SetParts(part => TrayToggles.IsShown(_settings, part));
         UpdateVisibility();   // 오버레이 표시
@@ -272,12 +280,12 @@ public partial class App : Application
     /// <summary>오버레이 프로필 (hotkey, tray): the windows go to that profile's spots and sizes, and it is saved.</summary>
     void SwitchProfile(int profile)
     {
-        if (GameWindow.TestMode) { _tray.Notify("테스트 모드: 테스트 프로필을 쓰는 동안 프로필을 바꿀 수 없습니다. 테스트 모드를 끄면 전에 쓰던 프로필로 돌아갑니다."); return; }
+        if (GameWindow.TestMode) { Tell(NoticeTopic.App, "테스트 모드: 테스트 프로필을 쓰는 동안 프로필을 바꿀 수 없습니다. 테스트 모드를 끄면 전에 쓰던 프로필로 돌아갑니다."); return; }
         // mid-drag, the drop would land in the other profile's spots
         if (profile == _settings.ActiveProfile || AnyDragging) return;
         _settings.SwitchProfile(profile);
         ApplyProfile();
-        _tray.Notify($"{Josa.By($"프로필 {profile + 1}")} 바꿨습니다.");
+        Tell(NoticeTopic.Profile, $"{Josa.By($"프로필 {profile + 1}")} 바꿨습니다.");
     }
 
     /// <summary>The windows go to the active profile's spots and sizes (after a switch, or a copy into it from 설정 → 복사).</summary>
@@ -381,6 +389,13 @@ public partial class App : Application
     /// <summary>The overlays may show: always, but with <see cref="FocusOnly"/> only with the game (the player) in front.</summary>
     bool FocusAllows => !FocusOnly || _gameForeground || _overlay.EditMode;
 
+    /// <summary>오버레이 표시's rule for 앱 설정 오버레이 (user, 2026-12-06: the 정보 overlays follow it, as 캐릭 정보 오버레이 does in
+    /// UpdateVisibility): 끄기 never, 자동 with the game (or 설정) in front, 항상 표시 whatever is in front; hidden while 설정's canvas
+    /// draws the windows itself.</summary>
+    internal bool InfoOverlaysMayShow => OverlayVisibility.Show(editMode: false, mode: _settings.Overlay.Mode(), ownForeground: _ownForeground,
+        gameForeground: GameSeen, hudVisible: true, auto: OverlayAuto.게임앞, inDungeon: true, firstRunDone: _settings.FirstRunDone,
+        canvasShown: _settingsWindow.CanvasShown && _ownForeground) && FocusAllows;
+
     /// <summary>Shows the last 숙제 tags again (null when none are up): set by ShowTags, run when the game is seen again.</summary>
     Action? _replayTags;
 
@@ -391,7 +406,7 @@ public partial class App : Application
     {
         if (_quitting) return;
         var o = _settings.Overlay;
-        bool canvas = _settingsWindow.CanvasShown && _ownForeground;   // 설정's 내 오버레이 page draws the windows itself, while it is in front (minimized or behind the game it stays IsVisible)
+        bool canvas = _settingsWindow.CanvasShown && _ownForeground;   // 설정's 전투 캔버스 page draws the windows itself, while it is in front (minimized or behind the game it stays IsVisible)
         bool show = OverlayVisibility.Show(editMode: _overlay.EditMode, mode: o.Mode(), ownForeground: _ownForeground,
             gameForeground: _gameForeground || _gameBehind, hudVisible: _hudVisible, auto: o.Auto(), inDungeon: _inDungeon || !_settings.Meter.On || _autoAsAlways, firstRunDone: _settings.FirstRunDone,
             canvasShown: canvas) && FocusAllows;
@@ -418,6 +433,15 @@ public partial class App : Application
         _amsu.Visibility = TrayToggles.IsShown(_settings, OverlayPart.Amsu) ? _overlay.Visibility : Visibility.Hidden;   // 표시 안 함 keeps the read
         _support.Visibility = _overlay.EditMode || _settings.SupportHp.Shows(_settings.ActiveCharacter, _characters.Role == Role.서포터, _inDungeon || _autoAsAlways) ? _overlay.Visibility : Visibility.Hidden;
         _ring.Visibility = _settings.Ring.On && _characters.Ring is not null ? _overlay.Visibility : Visibility.Hidden;   // only a class with a ring
+        // 비전투 오버레이 shows outside dungeons, where 오버레이 표시's 던전 안에서 hides the rest: so its own check, as the meter's,
+        // with the HUD as for the others (noncombat-overlay.plan.md).
+        bool outside = OverlayVisibility.Show(editMode: _overlay.EditMode, mode: o.Mode(), ownForeground: _ownForeground,
+            gameForeground: _gameForeground || _gameBehind, hudVisible: _hudVisible, auto: OverlayAuto.게임앞, inDungeon: true, firstRunDone: _settings.FirstRunDone,
+            canvasShown: canvas) && FocusAllows;
+        // Opened from the tray (스킬 정보) it shows anywhere, in a dungeon or with the HUD hidden too, under 오버레이 표시's rule.
+        var noncombat = outside && _settings.NonCombat.On && (_noncombatShows || _overlay.EditMode) || _skillInfoOpen && InfoOverlaysMayShow ? Visibility.Visible : Visibility.Hidden;
+        if (noncombat != _noncombat.Visibility) Trace.WriteLine($"[vis] 캐릭 정보 {(noncombat == Visibility.Visible ? "shown" : "hidden")}: game in front {_gameForeground}, behind {_gameBehind}, 설정 {_ownForeground}, loading timer {_noncombatShows}, 스킬 정보 {_skillInfoOpen}");
+        _noncombat.Visibility = noncombat;
         // 숙제 tags: only over the game (in front, or seen behind with Alt+Tab 중에도 항상 표시); an Alt+Tab hides them at once,
         // since no menu read comes while the game is behind to do it (user, 2026-11-08).
         bool tagsSeen = GameSeen && FocusAllows;
@@ -473,7 +497,7 @@ public partial class App : Application
     });
 
     // ── --demo: the real UI driven by DemoSnapshots; no capture, no party, nothing saved ──────
-    // Flags: --settings, --first-run, --debug, --edit, --hide-off (꺼진 창 off on 내 오버레이), --pick=<Part>|plate|copy (a part's box options in 설정), --tab=<settings tab header>, --cooldown=<CooldownStyle>, --fill=<FillFrom>,
+    // Flags: --settings, --first-run, --debug, --edit, --hide-off (꺼진 창 off on 전투 캔버스), --pick=<Part>|plate|copy (a part's box options in 설정), --tab=<settings tab header>, --cooldown=<CooldownStyle>, --fill=<FillFrom>,
     // --theme=<UiTheme>, --peer-colors=<ColorSource>, --support=<number 1–4>, --my-number=<1–4>, --name-length=<2–14>,
     // --glow (계속 빛남 in chosen colours and 쿨 돈 뒤 지난 시간 on 일반스킬 and 초각스), --icons (아이콘으로 표시 on 일반스킬 and 초각스),
     // --unseen=<클래스> (설정 → 직업 인식 shows that class as newly added),

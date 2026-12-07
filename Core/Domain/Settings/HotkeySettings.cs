@@ -15,8 +15,11 @@ public sealed class HotkeySettings
     public string RereadIcons { get; set; } = "";
     /// <summary>즉시 화면 캡처: takes the game window at once into 새 캡처 (no countdown); unset ("") by default.</summary>
     public string CaptureNow { get; set; } = "";
-    /// <summary>스킬 정보 (skill-info.plan.md): shows or hides the real cooldown, 무력화 and mana of each skill; unset ("") by default.</summary>
+    /// <summary>스킬 정보 (skill-info.plan.md): shows or hides 캐릭 정보 오버레이 (전투력, 변경점, each skill's real cooldown, 무력화 and
+    /// mana) at its 정보 캔버스 spot; unset ("") by default.</summary>
     public string SkillInfo { get; set; } = "";
+    /// <summary>앱 설정 오버레이 보기 (was 세팅 정보 보기, settings-card.plan.md): shows 앱 설정 오버레이 over the game for 5 s; unset ("") by default.</summary>
+    public string SettingsCard { get; set; } = "";
     /// <summary>오버레이 프로필 1–5; unset ("") by default.</summary>
     public string Profile1 { get; set; } = "";
     public string Profile2 { get; set; } = "";
@@ -30,7 +33,7 @@ public sealed class HotkeySettings
     public IReadOnlyList<(string Action, string Combo)> All() =>
     [
         (nameof(EditMode), EditMode), (nameof(ToggleOverlay), ToggleOverlay), (nameof(DetectCharacter), DetectCharacter),
-        (nameof(DetectSubclass), DetectSubclass), (nameof(RereadIcons), RereadIcons), (nameof(CaptureNow), CaptureNow), (nameof(SkillInfo), SkillInfo),
+        (nameof(DetectSubclass), DetectSubclass), (nameof(RereadIcons), RereadIcons), (nameof(CaptureNow), CaptureNow), (nameof(SkillInfo), SkillInfo), (nameof(SettingsCard), SettingsCard),
         (nameof(TestMode), TestMode), (nameof(Profile1), Profile1), (nameof(Profile2), Profile2), (nameof(Profile3), Profile3),
         (nameof(Profile4), Profile4), (nameof(Profile5), Profile5),
     ];

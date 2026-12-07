@@ -41,10 +41,19 @@ public sealed partial class Settings : IJsonOnDeserializing
     public JudgmentSettings Judgment { get; set; } = new();
     /// <summary>설정 → 암흑수류탄: the 암수 창 (amsu.design.md).</summary>
     public AmsuSettings Amsu { get; set; } = new();
-    /// <summary>초당 읽기 횟수 (ReadSteps): the read loop's steps a second, 5–30.</summary>
+    /// <summary>비전투 오버레이 (noncombat-overlay.plan.md); off in an older file.</summary>
+    public NonCombatSettings NonCombat { get; set; } = new();
+    /// <summary>알림 오버레이 (notice-overlay.plan.md); off in an older file. One for all.</summary>
+    public NoticeOverlaySettings Notices { get; set; } = new();
+    /// <summary>인식 속도 상한 (ReadSteps; was 초당 읽기 횟수): the read loop's steps a second, 10–30, and every read's cap.</summary>
     public int ReadsPerSecond { get; set; } = ReadSteps.Default;
     /// <summary>초당 그리기 횟수 (DrawSteps): the overlays' redraws a second while something moves, 10–60.</summary>
     public int DrawsPerSecond { get; set; } = DrawSteps.Default;
+
+    /// <summary>스킬창 / 버프 / 디버프 인식 (FeatureRates, user 2026-12-06): each read's own most a second under ReadsPerSecond.</summary>
+    public int SkillReadsPerSecond { get; set; } = FeatureRates.SkillDefault;
+    public int BuffReadsPerSecond { get; set; } = FeatureRates.BuffDefault;
+    public int DebuffReadsPerSecond { get; set; } = FeatureRates.DebuffDefault;
     public UpdateSettings Updates { get; set; } = new();
     /// <summary>설정 → 레이드: the 줄 수 창, boss recognition and each gate's switches (project B).</summary>
     public RaidSettings Raids { get; set; } = new();
@@ -60,10 +69,19 @@ public sealed partial class Settings : IJsonOnDeserializing
     public bool SplitMigrated { get; set; } = true;
     /// <summary>Kept so an older version doesn't migrate again (the 0.20 keep of fights past the count; expired 2026-11-29).</summary>
     public bool RecordOverflowKept { get; set; } = true;
-    /// <summary>전투 기록's rows: 날짜순 (newest first) or 레이드순 (RaidOrder.Group) (user, 2026-11-10).</summary>
+    /// <summary>Kept so an older version still reads the file (its 레이드순; the raid filter replaced it, user 2026-12-07). Unused.</summary>
     public bool RecordSortByRaid { get; set; }
-    /// <summary>레이드순's raid order as the user set it (숙제 raid ids); raids not in it follow, highest entry level first.</summary>
+    /// <summary>The raid order the user set under the old 레이드순 (숙제 raid ids), kept for the raid filter's chip order (RecordFilter.Raids);
+    /// raids not in it follow, highest entry level first. 레이드순 itself went with the raid filter (user, 2026-12-07).</summary>
     public List<string> RecordRaidOrder { get; set; } = [];
+
+    /// <summary>타임라인: the characters pinned to the front of the chip line (at most <see cref="RecordBar.MaxPins"/>, in pin order;
+    /// user, 2026-12-07). One for all (the 설정 window's own page).</summary>
+    public List<string> RecordPins { get; set; } = [];
+    /// <summary>원정대 · 타임라인: the 🔒 고정 and 캐릭터 sections folded to one line of name chips (false: open). One for all, fold state,
+    /// not a 설정 row (roster-timeline.plan.md).</summary>
+    public bool RosterPinsFolded { get; set; }
+    public bool RosterRestFolded { get; set; }
     /// <summary>휴지통 비우기 (user, 2026-11-10): the day and hour (0–23, PC clock) the bin empties every week.</summary>
     public DayOfWeek BinEmptyDay { get; set; } = BinSchedule.DefaultDay;
     public int BinEmptyHour { get; set; } = BinSchedule.DefaultHour;
@@ -71,7 +89,8 @@ public sealed partial class Settings : IJsonOnDeserializing
     public DateTime BinEmptiedAt { get; set; }
     /// <summary>설정 → 경고: the warnings the user turned off (다시 보지 않기, or the page's switch).</summary>
     public HashSet<WarningKind> MutedWarnings { get; set; } = [];
-    /// <summary>설정 → 경고 → Windows 알림: the kinds of tray notice turned off (<see cref="Notices.Shows"/>); empty = all on.</summary>
+    /// <summary>Was 설정 → 경고 → Windows 알림 (the kinds of tray notice turned off); no longer read since the app has no Windows 알림
+    /// (user, 2026-12-07). Kept so a file opened by an older version still has it.</summary>
     public HashSet<NoticeKind> MutedNotices { get; set; } = [];
     /// <summary>전투 기록: how long the 전분 timer may stay stopped (a wipe) or hidden (a cutscene) before the fight ends.</summary>
     public int RecordPauseSeconds { get; set; } = 120;
@@ -203,6 +222,10 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// the record's file name. A raid not here, or whose file is gone, compares with its most recent fight (자동).</summary>
     public Dictionary<string, string> MeterCompare { get; set; } = [];
 
+    /// <summary>설정 → 타임라인 → 실시간 비교 (user, 2026-12-06: one switch for all): with no fight ticked 비교 for the raid, the
+    /// meter compares with the newest one while on, and draws no 비교 line while off.</summary>
+    public bool MeterCompareOn { get; set; } = true;
+
     /// <summary>표시 안 함 per "클래스 · 직업각인" ("" = 기본) for the windows shown per character (user, 2026-11-05): buff bars and
     /// the DPS 미터기. Read through <see cref="ClassProfiles.WindowsOf"/>.</summary>
     public Dictionary<string, CharacterWindows> CharacterWindows { get; set; } = [];
@@ -240,6 +263,12 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// one colour. A picture file path from before the slots loads as null (user, 2026-11-20).</summary>
     public string? PreviewBack { get; set; }
 
+    /// <summary>전투 캔버스's inspector width in DIP, set by the splitter left of it (user, 2026-12-06); clamped when shown.</summary>
+    public double InspectorWidth { get; set; } = 400;
+
+    /// <summary>전투 캔버스's tools folded: the checks, the help line and the 인게임 설정 row hidden (user, 2026-12-06).</summary>
+    public bool CanvasToolsFolded { get; set; }
+
     /// <summary>Skill-bar fit per viewport size, keyed "W×H" (Geometry.ViewportKey).</summary>
     public Dictionary<string, Fit> Fits { get; set; } = [];
 
@@ -250,8 +279,34 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// <summary>The readers that worked once per game area (Geometry.ViewportKey): 기능 맵 keeps them lit (<see cref="MapMemory"/>).</summary>
     public Dictionary<string, HashSet<string>> SeenReads { get; set; } = [];
 
-    /// <summary>상태 카드 over the game after a fit and on a game size that doesn't match (tray; <see cref="Domain.StatusCard"/>).</summary>
+    /// <summary>The reads 세팅 정보 keeps green per game area (<see cref="CardMemory"/>).</summary>
+    public Dictionary<string, CardSeen> CardSeen { get; set; } = [];
+
+    /// <summary>세팅 정보 (was 상태 카드) shown on its own over the game after a fit and on a game size that doesn't match (tray; <see cref="Domain.StatusCard"/>).</summary>
     public bool StatusCard { get; set; } = true;
+
+    /// <summary>앱 설정 오버레이's top left as a share of the game view (0–1), set on 정보 캔버스 (user, 2026-12-06); NaN: on the 전분's
+    /// spot (<see cref="SettingsCard.Place"/>). One for all.</summary>
+    public double CardLeft { get; set; } = double.NaN;
+    public double CardTop { get; set; } = double.NaN;
+
+    /// <summary>앱 설정 오버레이's size on top of the game's own scale (user, 2026-12-06), <see cref="CardMinScale"/>–<see cref="CardMaxScale"/>.</summary>
+    public double CardScale { get; set; } = 1;
+    public const double CardMinScale = 0.6, CardMaxScale = 2;
+
+    /// <summary>앱 설정 오버레이's 보이는 시간 (user, 2026-12-06): how long it stays after a fit, a size ✗ or switched, and when asked
+    /// (tray, hotkey, 지금 보기). A loading card stays the whole loading screen. One for all.</summary>
+    public int CardSeconds { get => _cardSeconds; set => _cardSeconds = Math.Clamp(value, CardMinSeconds, CardMaxSeconds); }
+    int _cardSeconds = 5;
+    public const int CardMinSeconds = 1, CardMaxSeconds = 60;
+
+    /// <summary>When the card shows on its own (user, 2026-12-06; <see cref="Domain.StatusCard.Wants"/>): during a loading screen, after a
+    /// fit, when a game size is ✗ or was switched, and not at all, those first two, while every read is ✓ (<see cref="SettingsCard.AllSeen"/>).
+    /// One for all.</summary>
+    public bool CardOnLoading { get; set; } = true;
+    public bool CardOnFit { get; set; } = true;
+    public bool CardOnWrong { get; set; } = true;
+    public bool CardQuietWhenFine { get; set; } = true;
 
     /// <summary>시작하기's steps kept as done: a guardian fight seen, a step skipped (<see cref="SetupGuide"/>).</summary>
     public HashSet<string> GuideDone { get; set; } = [];

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GaugeOverlay.Core.Cooldown;
 using GaugeOverlay.Core.Domain;
 
@@ -288,6 +289,7 @@ public sealed class BuffReader
 
     static readonly GlyphSet[] Sets = Parse(BuffGlyphs.Sets);
     static readonly GlyphSet[] BossSets = Parse(BossGlyphs.Sets);
+    static readonly GlyphSet[] SourceSets = Parse(BuffGlyphsSource.Sets);
 
     static GlyphSet[] Parse((int Size, double Enlarge, (char Ch, string[] Rows)[] Glyphs)[] sets) => [.. sets.Select(s =>
     {
@@ -298,17 +300,106 @@ public sealed class BuffReader
 
     readonly GlyphSet _set;
     readonly double _enlarge;
+    /// <summary>A picture shown smaller than the game drew it (small-buff-timer.plan.md): every set, blurred as its text is at
+    /// this size, with its enlargement; the one whose '초' fits best reads. Null: the game's own reading.</summary>
+    readonly (GlyphSet Set, double Enlarge)[]? _small;
+
+    /// <summary>Below this buff scale (<see cref="Geometry.BuffScale"/>) no game draws its buff row: 버프 크기 80 at 1080 is the
+    /// smallest. A 테스트 모드 picture there is a video shown smaller than it was recorded.</summary>
+    public const double SmallPictureScale = BuffTimerWatch.SmallScale;
+
+    /// <summary>The smallest buff scale whose timers a small picture reads (small-buff-timer.plan.md, user 2026-12-07: below
+    /// it the bar stays full). Measured: the 1440p clip at 0.68 (737 high) puts the bar within 0.5 s of full size in 99.8%
+    /// of frames and buff_gameplay (1080p, 120%) at 0.72 in 95%; at 0.60 they fall to 89% and 74%, at 0.53 to 40%.</summary>
+    public const double MinSmallScale = 0.65;
+
+    // A tens digit on a small picture: real ones score 0.90+ (p10, 1204 on the 1440p clip at 737 high), and a one-digit
+    // timer changing between frames shows a tens of 0.71–0.78 (p90) that isn't there; MinTens (0.70) would invent it.
+    const double MinTensSmall = 0.84;
+
+    // '초' on a small picture with a learned font: 0.85+ (p10 of 7914 right reads, 1440p clip at 737 high); a 1080p video the
+    // font doesn't belong to scores 0.61–0.79 but once (0.82 in 32 s, buff_80_to_110 at 100% shrunk to 720 and 810), so
+    // 0.80 keeps 96% of the right reads and leaves the other font's text unread. 0.78 (tried 2026-12-07) put the 1440p clip at
+    // 804 high from 96% to 99% of frames within 0.5 s, but read one 1080p frame in 15 s at 720 high ("4" for 14) and no
+    // refresh after it: a lone read drains a bar that then misses its refresh, worse than a full bar.
+    const double MinChoSmall = 0.80;
 
     /// <summary>A reader for boxes at <paramref name="buffScale"/> (<see cref="Geometry.BuffScale"/>): the glyph set of the
     /// nearest buff size at 1080 (scale × 100), with its enlargement adjusted by the remaining ratio.</summary>
     public BuffReader(double buffScale) : this(Sets, buffScale) { }
 
-    BuffReader(GlyphSet[] sets, double scale)
+    BuffReader(GlyphSet[] sets, double scale, bool blur = false)
     {
         double size = scale * 100;
         _set = sets.MinBy(s => Math.Abs(s.Size - size))!;
         _enlarge = _set.Enlarge * _set.Size / size;
+        if (blur) _set = BlurredAt(_set, _enlarge);
     }
+
+    BuffReader(double scale, (GlyphSet, double)[] small) : this(Sets, scale) => _small = small;
+
+    /// <summary>The reader for a buff row at <paramref name="buffScale"/>: in 테스트 모드 below <see cref="SmallPictureScale"/>
+    /// the small-picture one (a video shown smaller than recorded keeps the font of the game that drew it, which may be any
+    /// set: 1080 at its 버프 크기, or a larger game's), else the game's own.</summary>
+    public static BuffReader For(double buffScale, int buffSize, bool testMode) =>
+        testMode && buffScale < SmallPictureScale ? ForSmallPicture(buffScale, buffSize) : new BuffReader(buffScale);
+
+    /// <summary>The small-picture reader: the fonts learned from footage of a larger game at <paramref name="buffSize"/>
+    /// (<see cref="BuffGlyphsSource"/>), each blurred as shown at <paramref name="buffScale"/>. Only those: 1080's own sets blurred
+    /// put the bar within 0.5 s in only 69–74% of frames on buff_80_to_110 shrunk to 0.67–0.75 (wrong numbers), so a video
+    /// with no learned font, or below <see cref="MinSmallScale"/>, reads no timer and its bars stay full (user, 2026-12-07).</summary>
+    internal static BuffReader ForSmallPicture(double buffScale, int buffSize) => new(buffScale,
+        SmallCandidates.GetOrAdd((buffSize, (int)Math.Round(buffScale * 1000)), _ => buffScale < MinSmallScale ? [] : [.. SourceSets
+            .Where(s => (int)Math.Round(s.Size * Geometry.ReferenceHeight / (double)SourceHeight) == buffSize)
+            .Select(s => (Set: s, Enlarge: s.Enlarge * s.Size / (buffScale * 100)))
+            .Select(c => (BlurredAt(c.Set, c.Enlarge), c.Enlarge))]));
+
+    /// <summary>The small-picture candidates per 버프 크기 and buff scale (in thousandths): built once, not every frame.</summary>
+    static readonly ConcurrentDictionary<(int BuffSize, int Scale), (GlyphSet, double)[]> SmallCandidates = new();
+
+    /// <summary>The game height <see cref="BuffGlyphsSource"/> was learned at: its set's size is the buff scale there.</summary>
+    const int SourceHeight = 1440;
+
+    static readonly ConcurrentDictionary<(int Size, int Step), GlyphSet> BlurCache = new();
+
+    /// <summary><paramref name="s"/> as its text looks shown 1/<paramref name="enlarge"/> of its cells and enlarged back
+    /// (cached in steps of 0.05).</summary>
+    static GlyphSet BlurredAt(GlyphSet s, double enlarge) =>
+        BlurCache.GetOrAdd((s.Size, (int)Math.Round(enlarge * 20)), k => Blurred(s, 20.0 / k.Step));
+
+    /// <summary>The set as text shown at <paramref name="f"/> of its cells and enlarged back (the way a small picture's text
+    /// reaches <see cref="Read"/>): each glyph averaged down to its on-screen pixels, then bilinear up to its cell.</summary>
+    static GlyphSet Blurred(GlyphSet s, double f)
+    {
+        Glyph B(Glyph g)
+        {
+            int gw = Math.Max(1, (int)Math.Round(g.W * f)), gh = Math.Max(1, (int)Math.Round(g.H * f));
+            var small = BossDigits.Resample(i => g.Luma[i], g.W, 0, g.W, 0, g.H, gw, gh);
+            var up = new float[g.W * g.H];
+            for (int y = 0; y < g.H; y++)
+            {
+                double sy = Math.Clamp((y + 0.5) * gh / g.H - 0.5, 0, gh - 1);
+                int y0 = (int)sy, y1 = Math.Min(gh - 1, y0 + 1);
+                double fy = sy - y0;
+                for (int x = 0; x < g.W; x++)
+                {
+                    double sx = Math.Clamp((x + 0.5) * gw / g.W - 0.5, 0, gw - 1);
+                    int x0 = (int)sx, x1 = Math.Min(gw - 1, x0 + 1);
+                    double fx = sx - x0;
+                    up[y * g.W + x] = (float)((small[y0 * gw + x0] * (1 - fx) + small[y0 * gw + x1] * fx) * (1 - fy)
+                        + (small[y1 * gw + x0] * (1 - fx) + small[y1 * gw + x1] * fx) * fy);
+                }
+            }
+            return new Glyph(g.Ch, g.W, g.H, up);
+        }
+        return s with { Cho = B(s.Cho), Dot = B(s.Dot), Digits = [.. s.Digits.Select(B)] };
+    }
+
+    /// <summary>A reader with the glyph set of buff size <paramref name="setSize"/> (80–120, or a <see cref="BuffGlyphsSource"/>
+    /// scale) for boxes at <paramref name="buffScale"/>, blurred as a small picture shows it when <paramref name="blur"/>; for
+    /// the sweeps.</summary>
+    internal static BuffReader ForSet(double buffScale, int setSize, bool blur = false) =>
+        new([.. Sets.Concat(SourceSets).Where(s => s.Size == setSize)], buffScale, blur);
 
     /// <summary>A reader for the boss row's "N초" at <paramref name="textScale"/> (<see cref="Geometry.BuffScale"/> at the 보스 디버프
     /// 크기) with the boss text's own glyphs (<see cref="BossGlyphs"/>, 80% and 90% at 1080): the buff glyphs score that peach,
@@ -318,39 +409,77 @@ public sealed class BuffReader
     /// <summary>Scores of the last <see cref="ReadTimer"/>: '초', the ones digit and the tens candidate, for diagnostics.</summary>
     internal (double Cho, double Ones, double Tens) LastScores { get; private set; }
 
+    /// <summary>The set size the last small-picture read chose (0: the game's reading), for diagnostics.</summary>
+    internal int LastSet { get; private set; }
+
+    /// <summary>Each set's '초' score in the last small-picture read, for diagnostics.</summary>
+    internal Dictionary<int, double> LastChoScores { get; } = [];
+
     /// <summary>The timer shown in <paramref name="timer"/> (relative to <paramref name="area"/>): whole seconds, or
     /// tenths below 1 s; null when it can't be read.</summary>
     public double? ReadTimer(Image area, PixelRect timer)
     {
+        var rect = new PixelRect(timer.X, timer.Y - Margin, timer.Width, timer.Height + 2 * Margin);
+        if (_small is { } candidates) return ReadSmall(area, rect, candidates);
         // The text is matched at the glyphs' own size: the capture is scaled to it (bilinear), which keeps strokes that
         // shrinking the 10-level glyphs to a smaller text would lose.
-        var text = Resample(area, new PixelRect(timer.X, timer.Y - Margin, timer.Width, timer.Height + 2 * Margin), _enlarge);
-        return Read(text) ?? Read(TextGrey(text));
+        var text = Resample(area, rect, _enlarge);
+        return Read(text, _set, _enlarge, MinCho, MinTens) ?? Read(TextGrey(text), _set, _enlarge, MinCho, MinTens);
     }
 
-    double? Read(Image image)
+    /// <summary>A small picture's timer: read with the set whose '초' fits it best.</summary>
+    double? ReadSmall(Image area, PixelRect rect, (GlyphSet Set, double Enlarge)[] candidates)
     {
-        // The luminance once for the whole text (icon-gates.plan.md): each glyph window is copied out of it, the same numbers
-        // LumaFast gave per window.
-        var text = new Luma(LumaFast(image, new PixelRect(0, 0, image.Width, image.Height)), image.Width, image.Height);
-        int top = (int)Math.Round(Margin * _enlarge), bottom = text.Height - top;
         LastScores = default;
-        var cho = Best([_set.Cho], text, 0, text.Width - _set.Cho.W, top - 2, bottom - _set.Cho.H + 2);
-        if (cho.Score < MinCho) return null;
-        var ones = Best(_set.Digits, text, cho.X - DigitCell - 1, cho.X - DigitCell + 1, cho.Y - 1, cho.Y + 1);
+        LastChoScores.Clear();
+        LastSet = 0;
+        GlyphSet? bestSet = null;
+        Image? bestText = null;
+        double bestEnlarge = 0, bestScore = double.NegativeInfinity;
+        if (candidates.Length == 1) (bestSet, bestText, bestEnlarge) = (candidates[0].Set, Resample(area, rect, candidates[0].Enlarge), candidates[0].Enlarge);   // nothing to choose: no '초' pass to pick by
+        else foreach (var (set, enlarge) in candidates)
+        {
+            var text = Resample(area, rect, enlarge);
+            double score = Cho(LumaOf(text), set, enlarge).Score;
+            LastChoScores[set.Size] = score;
+            if (score > bestScore) (bestSet, bestText, bestEnlarge, bestScore) = (set, text, enlarge, score);
+        }
+        if (bestSet is null || bestText is null) return null;
+        LastSet = bestSet.Size;
+        return Read(bestText, bestSet, bestEnlarge, MinChoSmall, MinTensSmall)
+            ?? Read(TextGrey(bestText), bestSet, bestEnlarge, MinChoSmall, MinTensSmall);
+    }
+
+    // The luminance once for the whole text (icon-gates.plan.md): each glyph window is copied out of it, the same numbers
+    // LumaFast gave per window.
+    static Luma LumaOf(Image image) => new(LumaFast(image, new PixelRect(0, 0, image.Width, image.Height)), image.Width, image.Height);
+
+    static (Glyph? Glyph, int X, int Y, double Score) Cho(Luma text, GlyphSet set, double enlarge)
+    {
+        int top = (int)Math.Round(Margin * enlarge), bottom = text.Height - top;
+        return Best([set.Cho], text, 0, text.Width - set.Cho.W, top - 2, bottom - set.Cho.H + 2);
+    }
+
+    double? Read(Image image, GlyphSet set, double enlarge, double minCho, double minTens)
+    {
+        var text = LumaOf(image);
+        var cho = Cho(text, set, enlarge);
+        LastScores = (cho.Score, 0, 0);
+        if (cho.Score < minCho) return null;
+        var ones = Best(set.Digits, text, cho.X - DigitCell - 1, cho.X - DigitCell + 1, cho.Y - 1, cho.Y + 1);
         LastScores = (cho.Score, ones.Score, 0);
         if (ones.Score < MinDigit) return null;
         int d1 = ones.Glyph!.Ch - '0';
         // Tenths are shown only below 1 s ("0.7초"), so the digit before the point is 0, and a whole timer never has a 0
         // there (its tens is 1 or 2). The 4 px dot can match as faintly as 0.30 on a busy background while the 0 is clear
         // (도화가support.mp4: 0.81+, against 0.26 at most left of a whole "1"), so a clear 0 decides on its own.
-        var dot = Best([_set.Dot], text, ones.X - DotCell - 1, ones.X - DotCell + 1, ones.Y - 1, ones.Y + 1);
-        var zero = Best([_set.Digits[0]], text, ones.X - DotCell - DigitCell - 1, ones.X - DotCell - DigitCell + 1, ones.Y - 1, ones.Y + 1);
+        var dot = Best([set.Dot], text, ones.X - DotCell - 1, ones.X - DotCell + 1, ones.Y - 1, ones.Y + 1);
+        var zero = Best([set.Digits[0]], text, ones.X - DotCell - DigitCell - 1, ones.X - DotCell - DigitCell + 1, ones.Y - 1, ones.Y + 1);
         if (zero.Score >= MinZero || dot.Score >= MinDot && zero.Score >= MinDigit) return d1 / 10.0;
         // Every buff lasts 20 s or less, so a tens digit is 1 or 2.
-        var tens = Best([_set.Digits[1], _set.Digits[2]], text, ones.X - DigitCell - 1, ones.X - DigitCell + 1, ones.Y - 1, ones.Y + 1);
+        var tens = Best([set.Digits[1], set.Digits[2]], text, ones.X - DigitCell - 1, ones.X - DigitCell + 1, ones.Y - 1, ones.Y + 1);
         LastScores = (cho.Score, ones.Score, tens.Score);
-        return tens.Score >= MinTens ? (tens.Glyph!.Ch - '0') * 10 + d1 : d1;
+        return tens.Score >= minTens ? (tens.Glyph!.Ch - '0') * 10 + d1 : d1;
     }
 
     /// <summary>The best of <paramref name="glyphs"/> with its top-left anywhere in x0..x1 × y0..y1.</summary>

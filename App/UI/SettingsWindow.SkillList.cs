@@ -7,7 +7,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>스킬창 → 내 스킬: the 스킬 칸 표시 switch (the same as 표시's and the tray's), then the 편집 중 pick's skills by
-/// group: the group's 표시 and 아이콘, each skill's show switch and colour. The same settings 내 오버레이's 칸 옵션 edits,
+/// group: the group's 표시 and 아이콘, each skill's show switch and colour. The same settings 전투 캔버스's 칸 옵션 edits,
 /// so the settings file doesn't change.</summary>
 public partial class SettingsWindow
 {
@@ -17,12 +17,12 @@ public partial class SettingsWindow
     {
         string? cls = BoxKey;
         var p = Refill(_secSkillList, $"내 스킬 ({ClassName(ShownClass)})",
-            "편집할 직업각인의 스킬 칸입니다. 반짝임, 경과 초 같은 효과는 내 오버레이에서 칸을 눌러 바꿉니다.");
+            "편집할 직업각인의 스킬 칸입니다. 반짝임, 경과 초 같은 효과는 전투 캔버스에서 칸을 눌러 바꿉니다.");
         MainShowSwitch(_secSkillList, OverlayPart.Skills);   // in the section's header; the rows grey while it is off
         if (!_s.Overlay.SkillRead) p.Children.Add(Note("칸 모양의 스킬창 읽기가 꺼져 있어 스킬 칸이 보이지 않습니다."));
 
         MineProfile Fx() => ClassProfiles.EditShown(_s, cls).Mine;
-        void Again() { Changed(); Dispatcher.BeginInvoke(() => { FillClassSections(); FillBox(); }); }   // 내 오버레이's rows show the same values
+        void Again() { Changed(); Dispatcher.BeginInvoke(() => { FillClassSections(); FillBox(); }); }   // 전투 캔버스's rows show the same values
         var read = ClassProfiles.Of(_s, ShownClass).Mine;   // as saved; reading doesn't make the pick 개별
         var look = ClassProfiles.Mine(_s, cls);             // the colours as drawn
         var aden = BoxAdenSlots;

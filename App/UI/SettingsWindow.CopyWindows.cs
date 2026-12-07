@@ -78,10 +78,10 @@ public partial class SettingsWindow
     void CopyWhat(Panel p, WindowCopyRequest r)
     {
         bool members = r.FromMembers || r.ToMembers;
-        var usable = Enum.GetValues<CopyWindow>().Where(w => !members || WindowCopy.HasMembers(w)).ToList();
+        var usable = Enum.GetValues<CopyWindow>().Where(w => WindowCopy.Usable(w) && (!members || WindowCopy.HasMembers(w))).ToList();
         var all = Check("모두", usable.All(_copyPicked.Contains), v => { if (v) _copyPicked.UnionWith(usable); else _copyPicked.ExceptWith(usable); }, RefillCopy);
         var boxes = new List<UIElement> { all };
-        foreach (var window in Enum.GetValues<CopyWindow>())
+        foreach (var window in Enum.GetValues<CopyWindow>().Where(WindowCopy.Usable))
         {
             bool on = usable.Contains(window);
             var box = CopyMark(Check(WindowCopy.Name(window), on && _copyPicked.Contains(window),
@@ -136,7 +136,7 @@ public partial class SettingsWindow
     {
         (_copyWhole, _copyToMembers) = (demo == "whole", demo == "members");
         if (demo == "all") (_copyToClass, _copyPlaces) = (AllClasses, true);
-        if (demo is "all" or "members" or "run") _copyPicked.UnionWith(Enum.GetValues<CopyWindow>());
+        if (demo is "all" or "members" or "run") _copyPicked.UnionWith(Enum.GetValues<CopyWindow>().Where(WindowCopy.Usable));
         if (demo == "run") _copyResult = RunCopy();
         FillCopyPage();
     }

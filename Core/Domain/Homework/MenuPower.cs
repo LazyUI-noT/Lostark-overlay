@@ -9,7 +9,7 @@ namespace GaugeOverlay.Core.Domain;
 public sealed record PowerTag(PixelRect Line, string Text, Role Role);
 
 /// <summary>전투력 on the 게임 메뉴 (lostark-api.plan.md phase 4): each grid card's owner and the played character (beside the
-/// portrait) show their best 직업각인 value (<see cref="CombatPowerBook.Shown"/>), right of the item level on the same line.
+/// portrait, and on its own 접속 중 card when the caller passes it among the owners: both, so it never jumps between them) show their best 직업각인 value (<see cref="CombatPowerBook.Shown"/>), right of the item level on the same line.
 /// Measured on reference/homework_project/tags/goal-tags.png at 1080p; the menu follows the game area's height and centre only
 /// (<see cref="Geometry.MenuArea"/>), not HUD 크기 or the other in-game sizes. Pure.</summary>
 public static class MenuPower
@@ -19,7 +19,7 @@ public static class MenuPower
     const int Gap = 7;
 
     /// <summary>The tags for an open menu: one per card whose owner has a value, and the portrait's for <paramref name="current"/>.
-    /// <paramref name="owners"/> is <see cref="CardOrder.Owners"/>; <paramref name="roleOf"/> takes a 직업각인 without spaces.</summary>
+    /// <paramref name="owners"/> is <see cref="CardOrder.OwnersWithPlayed"/>; <paramref name="roleOf"/> takes a 직업각인 without spaces.</summary>
     public static IReadOnlyList<PowerTag> Tags(MenuRead read, string? current, IReadOnlyList<(MenuCard Card, string? Owner)> owners,
         Dictionary<string, Dictionary<string, double>> book, Func<string, Role> roleOf)
     {
@@ -28,17 +28,21 @@ public static class MenuPower
         foreach (var (card, owner) in owners)
         {
             if (owner is null || CombatPowerBook.Shown(book, owner, roleOf) is not { } shown) continue;
-            var line = new PixelRect((int)Math.Round(card.X + CardLevelEnd) + Gap, (int)Math.Round(card.Y), 0,
-                (int)Math.Round(card.Bottom - GameMenu.CardBelow - card.Y));
-            tags.Add(new(line, Text(shown.Value), shown.Role));
+            tags.Add(new(CardLine(card), Text(shown.Value), shown.Role));
         }
         if (current is not null && CombatPowerBook.Shown(book, current, roleOf) is { } mine)
         {
+            // Always beside the portrait, also when its 접속 중 card is found and tagged through the owners (user, 2026-12-06):
+            // one place or the other blinked between menus.
             var level = Geometry.RefMenuPortraitLevel;
-            tags.Add(new(new(level.X + level.Width + Gap, level.Y, 0, level.Height), Text(mine.Value), mine.Role));
+            tags.Add(new(new PixelRect(level.X + level.Width + Gap, level.Y, 0, level.Height), Text(mine.Value), mine.Role));
         }
         return tags;
     }
+
+    /// <summary>A card's item level line, right of its digits.</summary>
+    static PixelRect CardLine(MenuCard card) => new((int)Math.Round(card.X + CardLevelEnd) + Gap, (int)Math.Round(card.Y), 0,
+        (int)Math.Round(card.Bottom - GameMenu.CardBelow - card.Y));
 
     /// <summary>The role of the class that has 직업각인 <paramref name="key"/> (no spaces); 딜러 when none has it.</summary>
     public static Role RoleIn(IReadOnlyList<ClassInfo> classes, string key) =>

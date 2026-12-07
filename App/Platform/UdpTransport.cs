@@ -12,6 +12,13 @@ public sealed class UdpTransport : IDisposable
     /// <summary>Raised on the receive task (a background thread).</summary>
     public event Action<byte[], IPEndPoint>? Received;
 
+    /// <summary>Runs before <see cref="Received"/>; a packet it returns true for is consumed (the STUN replies,
+    /// <see cref="StunClient"/>). Background thread.</summary>
+    public Func<byte[], IPEndPoint, bool>? Intercept { get; set; }
+
+    /// <summary>The bound local port.</summary>
+    public int Port => ((IPEndPoint)_udp.Client.LocalEndPoint!).Port;
+
     /// <summary>Binds <paramref name="port"/> on all interfaces (0 = any free port). Throws SocketException if taken.</summary>
     public UdpTransport(int port)
     {
@@ -34,7 +41,7 @@ public sealed class UdpTransport : IDisposable
             try
             {
                 var r = await _udp.ReceiveAsync(_stop.Token);
-                Received?.Invoke(r.Buffer, r.RemoteEndPoint);
+                if (Intercept?.Invoke(r.Buffer, r.RemoteEndPoint) != true) Received?.Invoke(r.Buffer, r.RemoteEndPoint);
             }
             catch (SocketException) { }   // ICMP reset from one peer (SioUdpConnReset covers most): keep receiving from the rest
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { return; }

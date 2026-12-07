@@ -6,7 +6,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>내 오버레이 → 기타 → 단심 (user, 2026-10-13): on per 직업각인, how it is shown. Read from 심판's icon only.</summary>
+/// <summary>전투 캔버스 → 기타 → 단심 (user, 2026-10-13): on per 직업각인, how it is shown. Read from 심판's icon only.</summary>
 public partial class SettingsWindow
 {
     void FillJudgment()
@@ -50,6 +50,6 @@ public partial class SettingsWindow
         }
         p.Children.Add(Defaulted(SliderRow("불투명도", JudgmentSettings.MinOpacity, 1, j.Opacity, 0.05, v => $"{v * 100:0}%", v => j.Opacity = v, Changed),
             s => s.Judgment.Opacity, (s, v) => s.Judgment.Opacity = v, Target));
-        p.Children.Add(Note("크기는 내 오버레이 화면에서 단심 창을 눌러 윤곽의 흰 점을 끌어 바꿉니다. 모서리는 비율을 지키고, 막대 모양에서는 오른쪽·아래 점이 너비·높이(길이·두께)를 따로 바꿉니다. Ctrl+화살표로 1px씩 바꿀 수도 있습니다."));
+        p.Children.Add(Note("크기는 전투 캔버스에서 단심 창을 눌러 윤곽의 흰 점을 끌어 바꿉니다. 모서리는 비율을 지키고, 막대 모양에서는 오른쪽·아래 점이 너비·높이(길이·두께)를 따로 바꿉니다. Ctrl+화살표로 1px씩 바꿀 수도 있습니다."));
     }
 }

@@ -8,7 +8,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>복사 (copy-merge.plan.md): one page on 내 오버레이, opened from the 전체 view. This file is the page, its buttons and
+/// <summary>복사 (copy-merge.plan.md): one page on 전투 캔버스, opened from the 전체 view. This file is the page, its buttons and
 /// 되돌리기; what is asked is in <c>SettingsWindow.CopyWindows.cs</c>. Off in Test.</summary>
 public partial class SettingsWindow
 {
@@ -75,6 +75,7 @@ public partial class SettingsWindow
     {
         if (profile == _s.ActiveProfile) _copy = null;   // 편집 중's copy is stale: Changed must not keep it over the 복사 (Reload takes a new one)
         Changed();
+        CancelSync();   // 프로필 모두 적용 must not copy over the 복사 just made
         if (profile == _s.ActiveProfile) ProfileOverwritten?.Invoke();
     }
 
@@ -123,7 +124,7 @@ public partial class SettingsWindow
         return b;
     }
 
-    /// <summary>복사 열기… (the 전체 view): the page in the inspector, on 내 오버레이.</summary>
+    /// <summary>복사 열기… (the 전체 view): the page in the inspector, on 전투 캔버스.</summary>
     internal void ShowCopy()
     {
         if (_canvas is null) return;

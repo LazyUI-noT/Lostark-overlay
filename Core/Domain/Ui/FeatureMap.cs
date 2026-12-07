@@ -16,16 +16,17 @@ public static partial class FeatureMap
     [
         new("", "", ["즐겨찾기"]),
         new("", "", ["기능 맵"]),
+        new("전투기록", Record, ["원정대 · 타임라인"]),   // right under 기능 맵 (user, 2026-12-07); was 타임라인 and 원정대 under 레이드 (roster-timeline.plan.md)
         new("게임 설정", Game, ["인게임 설정", "화면 인식 설정"]),   // 화면·인식's two sections are tabs (rail-split.plan.md, user 2026-11-17)
-        new("전투 오버레이", Skill, ["직업 인식", "내 오버레이", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터"]),   // 내 오버레이 is the canvas of these five windows (preview-images.plan.md 1, user 2026-11-20)
+        new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터"]),   // 전투 캔버스 is the canvas of these five windows (preview-images.plan.md 1, user 2026-11-20)
         new("레이드", Raid, ["레이드", "DPS 미터기"]),   // DPS 미터기 beside 레이드 (user, 2026-11-10)
-        new("전투기록", Record, ["타임라인", "원정대"]),
+        new("정보 오버레이", Homework, ["정보 캔버스", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이"]),   // user, 2026-12-06: was 비전투 오버레이; 정보 캔버스 is the canvas of its windows, as 전투 캔버스 is of the fight's. 캐릭 정보 오버레이 (was 비전투 오버레이, then 세팅 오버레이), 앱 설정 오버레이 (was 세팅 정보, then 앱 세팅)
         new("파티", Party, ["파티 공유"]),
         new("앱", "", ["키·단축키", "시스템 성능", "로아 API", "경고", "테마·업데이트"]),   // 시스템 성능: user, 2026-11-11
     ];
 
-    /// <summary>Rail areas drawn indented: the windows 내 오버레이 shows on its canvas.</summary>
-    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터" };
+    /// <summary>Rail areas drawn indented: the windows a canvas page (전투 캔버스, 정보 캔버스) above them shows.</summary>
+    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이" };
 
     /// <summary>A rail tab's second line, smaller and dimmer under its name.</summary>
     public static IReadOnlyDictionary<string, string> RailSubtitles { get; } = new Dictionary<string, string>
@@ -33,15 +34,14 @@ public static partial class FeatureMap
         ["레이드"] = "(HP 간소화, 줄수, 대난투 체력)",
     };
 
-    /// <summary>Setting ids (<see cref="SettingEntry.Id"/>: area/section/label) saved under an area's old name (0.25 renames; older ones expired).</summary>
+    /// <summary>Setting ids (<see cref="SettingEntry.Id"/>: area/section/label) saved under an area's old name (0.30 renames; the
+    /// 0.25 ones expired at 0.30, decisions/process.md "Code audit").</summary>
     static readonly (string Old, string New)[] RenamedPrefixes =
     [
-        ("화면·인식/감지/", "화면·인식/읽는 자리/"),   // 2026-11-16: the 감지 page is 읽는 자리 (word list)
-        // reading-place.plan.md A: the fit section is 인게임 설정, and 표시할 화면's rows moved into it.
-        ("화면·인식/스킬창 맞추기/", "화면·인식/인게임 설정/"), ("표시할 화면/표시할 화면/", "화면·인식/인게임 설정/"),
-        // rail-split.plan.md: 레이드 숙제 is 원정대, and 화면·인식's sections are tabs of their own. The catch-alls last.
-        ("레이드 숙제/레이드 숙제/", "원정대/원정대/"), ("레이드 숙제/", "원정대/"),
-        ("화면·인식/인게임 설정/", "인게임 설정/인게임 설정/"), ("화면·인식/읽는 자리/", "화면 인식 설정/화면 인식 설정/"), ("화면·인식/", "인게임 설정/"),
+        ("비전투 오버레이/비전투 오버레이/", "캐릭 정보 오버레이/캐릭 정보 오버레이/"),   // renamed 2026-12-06 (user)
+        ("세팅 오버레이/세팅 오버레이/", "캐릭 정보 오버레이/캐릭 정보 오버레이/"), ("앱 세팅/앱 세팅/", "앱 설정 오버레이/앱 설정 오버레이/"),   // and again the same day
+        ("내 오버레이/", "전투 캔버스/"),   // renamed 2026-12-06 (user)
+        ("타임라인/타임라인/", "원정대 · 타임라인/원정대 · 타임라인/"), ("원정대/원정대/", "원정대 · 타임라인/원정대 · 타임라인/"),   // one page (user, 2026-12-07, roster-timeline.plan.md)
     ];
 
     /// <summary>Rows that moved whole. Exact ids: a prefix would also catch the section's other rows.</summary>
@@ -49,15 +49,30 @@ public static partial class FeatureMap
     static readonly Dictionary<string, string> MovedIds = new()
     {
         ["화면·인식/감지/감지"] = "화면·인식/읽는 자리/읽는 자리",
+        ["원정대/원정대/아이템 레벨이 바뀌면 레이드 자동으로 다시 고르기 (모든 캐릭터)"] = "원정대 · 타임라인/원정대 · 타임라인/레이드 자동 적용 (모든 캐릭터)",   // renamed on the merged page (user, 2026-12-07)
         ["화면·인식/읽는 자리/읽는 자리"] = "화면 인식 설정/화면 인식 설정/화면 인식 설정",
         ["키·단축키/앱 단축키/스킬창 다시 맞추기 (직업 확인 포함)"] = "키·단축키/앱 단축키/자동 맞추기 (직업 확인 포함)",
         // 끄기 / 표시 안 함 / 켜기 became 미터기 읽기 and 미터기 창 표시 (2026-12-02); a ★ goes to the reading switch it mostly was
         ["DPS 미터기/미터기 읽기/미터기"] = "DPS 미터기/미터기 읽기/미터기 읽기",
+        ["비전투 오버레이/비전투 오버레이/비전투 오버레이 표시"] = "캐릭 정보 오버레이/캐릭 정보 오버레이/캐릭 정보 오버레이 표시",
+        // 자동 표시 and 보이는 시간 (user, 2026-12-06)
+        ["캐릭 정보 오버레이/캐릭 정보 오버레이/캐릭 정보 오버레이 표시"] = "캐릭 정보 오버레이/캐릭 정보 오버레이/캐릭 정보 오버레이 자동 표시",
+        ["캐릭 정보 오버레이/캐릭 정보 오버레이/로딩 후 시간"] = "캐릭 정보 오버레이/캐릭 정보 오버레이/보이는 시간",
+        ["키·단축키/앱 단축키/세팅 정보 보기"] = "키·단축키/앱 단축키/앱 설정 오버레이 보기",
+        ["키·단축키/앱 단축키/앱 세팅 보기"] = "키·단축키/앱 단축키/앱 설정 오버레이 보기",
+        ["세팅 오버레이/세팅 오버레이/세팅 오버레이 표시"] = "캐릭 정보 오버레이/캐릭 정보 오버레이/캐릭 정보 오버레이 표시",
+        ["앱 세팅/앱 세팅/앱 세팅 자동 표시"] = "앱 설정 오버레이/앱 설정 오버레이/앱 설정 오버레이 자동 표시",
+        // 시스템 성능 names (user, 2026-12-06)
+        ["시스템 성능/시스템 성능/초당 그리기 횟수"] = "시스템 성능/시스템 성능/오버레이 FPS",
+        ["시스템 성능/시스템 성능/초당 읽기 횟수"] = "시스템 성능/시스템 성능/인식 속도 상한",
+        ["시스템 성능/시스템 성능/서포터 체력 읽기"] = "시스템 성능/시스템 성능/파티창 체력 인식",
+        ["시스템 성능/시스템 성능/보스 체력 읽기 주기"] = "시스템 성능/시스템 성능/보스 체력 인식",
+        ["DPS 미터기/미터기 읽기/보스 체력 읽기 주기"] = "DPS 미터기/미터기 읽기/보스 체력 인식",
     };
 
     /// <summary>The id under today's names (favourites and the rail's seen rows saved before the renames); other ids unchanged.
     /// Runs until nothing changes, so an id renamed twice (the detect page's rows, two steps) lands on today's.</summary>
-    [SettingsMigration("0.25", "setting ids renamed since 0.25 (oldest remaining row)")]
+    [SettingsMigration("0.29", "setting ids renamed since 0.29 (oldest remaining row)")]
     public static string MigrateSettingId(string id)
     {
         for (int step = 0; step < MaxRenames; step++)
@@ -68,14 +83,6 @@ public static partial class FeatureMap
         }
         return id;
     }
-
-    static readonly HashSet<string> RailAreas = [.. Rail.SelectMany(g => g.Areas)];
-
-    /// <summary>The <see cref="Settings.RailSeen"/> key a seen row belongs under: its id's area when that is a rail tab, else the
-    /// old key under today's name (rail-split.plan.md: 화면·인식's rows split between 인게임 설정 and 화면 인식 설정).</summary>
-    public static string SeenKey(string key, string id) =>
-        id.Split('/')[0] is var head && id.Contains('/') && RailAreas.Contains(head) ? head
-        : key switch { "화면·인식" => "인게임 설정", "레이드 숙제" => "원정대", _ => key };
 
     const int MaxRenames = 8;   // a guard against a cycle in the tables; today's longest chain is 2
 

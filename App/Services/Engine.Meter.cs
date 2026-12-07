@@ -25,6 +25,10 @@ public sealed partial class Engine
     int _searches;
     double? _measuredScale;   // 테스트 모드: the panel's size last found, tried first next time
 
+    /// <summary>서포터 확인 (support-proof.plan.md): read the support columns on each 전분 read, set by the app while my 직업각인 is a
+    /// support; never in 테스트 모드.</summary>
+    public bool ReadsProof { get; set; }
+
     /// <summary>A 전분 spot found for a game-area size (the key of MeterPanels); on the engine thread.</summary>
     public event Action<string, PixelRect>? MeterPanelFound;
 
@@ -49,7 +53,7 @@ public sealed partial class Engine
             if (_meterFull && StepPaused(now)) Publish(now);
             return (null, null, dungeon, null);
         }
-        var hp = MeterAreas.Hp(v, _meterFull, _lastBossHp, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery)));
+        var hp = MeterAreas.Hp(v, _meterFull, _lastBossHp, TimeSpan.FromSeconds(config.BossHpEvery));
         if (!_meterFull) return (hp, null, dungeon, null);
         var panel = PanelSpot(config);
         return (hp, panel, dungeon, MeterAreas.Search(v, panel is not null, _panelMisses, _dungeon is not null, _lastSearch));
@@ -146,6 +150,9 @@ public sealed partial class Engine
         // at their rate too (App StepMeter runs on every new status).
         if (!_meterFull && _shadow is not null) return !Equals(gimmickWas, _shadow);
         var next = MeterTracker.Step(_meter, hpRead, reading, reading is not null, t, read?.Shield ?? 0) with { TintAt = _tintAt, TintLast = _tintLast };
+        if (_meterFull && reading is not null && ReadsProof && !_testMode && panel is var (proofImg, proofScale)
+            && JeonbunReader.ReadSupport(proofImg, proofScale) is { } cells)   // Desktop Duplication sees what is on top: any window over the game, no proof
+            next = next with { Support = cells, SupportClear = _sourceSeesBehind || GameWindow.ViewOf(_hwnd).View == GameView.Clear };
         if (FightClock.Restarted(_meter.Clock, next.Clock)) NewGate();
         _meterChanged |= next != _meter;
         _meter = next;

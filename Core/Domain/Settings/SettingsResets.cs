@@ -4,25 +4,25 @@ namespace GaugeOverlay.Core.Domain;
 /// plates' colours (the 레이아웃 편집기's), characters, overlay profiles and learned gains are never touched.</summary>
 public static class SettingsResets
 {
-    /// <summary>내 오버레이 → 전체: visibility, opacity, timer, cooldown look, 금색 테두리, 초각기 표시.</summary>
+    /// <summary>전투 캔버스 → 전체: visibility, opacity, timer, cooldown look, 금색 테두리, 초각기 표시.</summary>
     public static void Display(Settings s)
     {
         var o = s.Overlay;
         s.Overlay = new()
         {
             Left = o.Left, Top = o.Top, Width = o.Width, Height = o.Height, PlateColor = o.PlateColor,
-            LayoutSnap = o.LayoutSnap, LayoutLinkSizes = o.LayoutLinkSizes,
+            LayoutSnap = o.LayoutSnap, LayoutLinkSizes = o.LayoutLinkSizes, LayoutResize = o.LayoutResize,
         };
     }
 
-    /// <summary>내 오버레이 → 버프/디버프 → 버프: the buff bars; the buff window's place and size stay.</summary>
+    /// <summary>전투 캔버스 → 버프/디버프 → 버프: the buff bars; the buff window's place and size stay.</summary>
     static void Buffs(Settings s)
     {
         var b = s.Buffs;
         s.Buffs = new() { Left = b.Left, Top = b.Top, Width = b.Width, Height = b.Height };
     }
 
-    /// <summary>내 오버레이 → 기타 → 단심: how it is read and shown; the 직업각인 it is on for (and hidden for) and
+    /// <summary>전투 캔버스 → 기타 → 단심: how it is read and shown; the 직업각인 it is on for (and hidden for) and
     /// the window's place and size stay.</summary>
     static void Judgment(Settings s)
     {
@@ -30,10 +30,10 @@ public static class SettingsResets
         s.Judgment = new() { Characters = j.Characters, Hidden = j.Hidden, Left = j.Left, Top = j.Top, Width = j.Width, Height = j.Height };
     }
 
-    /// <summary>내 오버레이 → 버프/디버프 → 디버프: the 디버프 칸 크기; the raid chosen and the window's place and size stay.</summary>
+    /// <summary>전투 캔버스 → 버프/디버프 → 디버프: the 디버프 칸 크기; the raid chosen and the window's place and size stay.</summary>
     static void Debuffs(Settings s) => s.Debuffs.Boxes.Clear();
 
-    /// <summary>내 오버레이 → 아덴 게이지: the gauge style and every 클래스·직업각인's bar.</summary>
+    /// <summary>전투 캔버스 → 아덴 게이지: the gauge style and every 클래스·직업각인's bar.</summary>
     public static void Gauge(Settings s)
     {
         var g = s.Gauge;   // the window's place and direction are layout, not look

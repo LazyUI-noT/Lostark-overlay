@@ -10,12 +10,10 @@ namespace GaugeOverlay.App;
 
 public partial class App
 {
-    /// <summary>스킬창 맞추기, 직업각인 읽기, 화면 캡처 and 스킬 등록: what the user asks the engine to read once.</summary>
+    /// <summary>스킬창 맞추기, 직업각인 읽기 and 화면 캡처: what the user asks the engine to read once.</summary>
     sealed partial class AppSession
     {
         int _capturing;   // one at a time: the engine holds a single screenshot request, shared with 화면 캡처
-        DispatcherTimer? _skillsWait;
-        (ClassInfo Class, string Sub)? _skillsInto;   // whose pool the capture goes to: 설정's 편집할 직업각인, else the played one
 
         void WireScreenshot()
         {
@@ -86,10 +84,10 @@ public partial class App
         // 직업각인 다시 읽기 (tray, 설정, hotkey): the 초각스 is read again past the history (CharacterService.RedetectSubclass).
         void RedetectSubclass()
         {
-            if (_characters.RedetectSubclass() is { } why) { _app._tray.Notify(why, kind: NoticeKind.Problem); return; }
+            if (_characters.RedetectSubclass() is { } why) { _app.Tell(NoticeTopic.Reread, why, kind: NoticeKind.Problem); return; }
             FrontForRead(_engine);
             _engine.RequestSubclass();
-            _app._tray.Notify("직업각인을 다시 읽습니다. 게임에서 초각스가 준비되면 읽습니다.");
+            _app.Tell(NoticeTopic.Reread, "직업각인을 다시 읽습니다. 게임에서 초각스가 준비되면 읽습니다.");
         }
 
         void WireSubclass()
@@ -99,10 +97,10 @@ public partial class App
             // 직업각인 등록 (설정 → 직업 인식): the next ready 초각스 is saved as the 직업각인's icon (CharacterService.RegisterSubclass).
             _app._settingsWindow.SubclassRegisterRequested += () =>
             {
-                if (_characters.RegisterSubclass() is { } why) { _app._tray.Notify(why, kind: NoticeKind.Problem); return; }
+                if (_characters.RegisterSubclass() is { } why) { _app.Tell(NoticeTopic.Reread, why, kind: NoticeKind.Problem); return; }
                 FrontForRead(_engine);
                 _engine.RequestSubclass();
-                _app._tray.Notify("초각스가 준비되면 그 아이콘을 지금 직업각인으로 등록합니다.");
+                _app.Tell(NoticeTopic.Reread, "초각스가 준비되면 그 아이콘을 지금 직업각인으로 등록합니다.");
             };
         }
 
@@ -119,41 +117,19 @@ public partial class App
         async void CaptureNow()
         {
             if (_app._settingsWindow.IsTaking || Interlocked.CompareExchange(ref _capturing, 1, 0) != 0) return;
-            if (GameWindow.Find() == 0) { _app._tray.Notify("즉시 화면 캡처 못 함: 로스트아크 실행 중에만 찍을 수 있습니다.", kind: NoticeKind.Problem); return; }
+            if (GameWindow.Find() == 0) { _app.Tell(NoticeTopic.Capture, "즉시 화면 캡처 못 함: 로스트아크 실행 중에만 찍을 수 있습니다.", kind: NoticeKind.Problem); return; }
             try
             {
                 var answer = new TaskCompletionSource<(Image?, PixelRect)>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _engine.RequestScreenshot(answer);
                 var (picture, area) = await answer.Task.WaitAsync(ShotTimeout);
-                if (picture is null) { _app._tray.Notify("즉시 화면 캡처 못 함: 게임 창이 보이는 상태에서 다시 누르세요.", kind: NoticeKind.Problem); return; }
+                if (picture is null) { _app.Tell(NoticeTopic.Capture, "즉시 화면 캡처 못 함: 게임 창이 보이는 상태에서 다시 누르세요.", kind: NoticeKind.Problem); return; }
                 await Task.Run(() => _app._newShots.Add(Png.Encode(picture), area));
-                _app._tray.Notify("즉시 화면 캡처: 새 캡처에 담았습니다.");
+                _app.Tell(NoticeTopic.Capture, "즉시 화면 캡처: 새 캡처에 담았습니다.");
             }
-            catch (TimeoutException) { _app._tray.Notify("즉시 화면 캡처 못 함: 게임 창이 보이는 상태에서 다시 누르세요.", kind: NoticeKind.Problem); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _app._tray.Notify("즉시 화면 캡처 못 함: 저장할 수 없습니다.", kind: NoticeKind.Problem); }
+            catch (TimeoutException) { _app.Tell(NoticeTopic.Capture, "즉시 화면 캡처 못 함: 게임 창이 보이는 상태에서 다시 누르세요.", kind: NoticeKind.Problem); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _app.Tell(NoticeTopic.Capture, "즉시 화면 캡처 못 함: 저장할 수 없습니다.", kind: NoticeKind.Problem); }
             finally { Volatile.Write(ref _capturing, 0); }
-        }
-
-        // 스킬 등록 (설정 and the tray): the ready 일반 slots of the next frame the bar is on screen; nothing within 3 s is no bar.
-        void SkillsResult(string text) { _engine.CancelSkills(); _skillsWait?.Stop(); _skillsWait = null; _app._settingsWindow.SetSkillsResult(text); _app._tray.Notify(text); }
-
-        void SubmitSkills((ClassInfo Class, string Sub)? into)
-        {
-            if (CharacterService.SkillsBlockedFor(into) is { } why) { SkillsResult(why); return; }
-            _skillsInto = into;
-            _skillsWait?.Stop();
-            _skillsWait = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Normal,
-                (_, _) => SkillsResult("스킬창이 보이지 않습니다. 게임 화면에 스킬창이 보일 때 다시 누르세요."), _app.Dispatcher);
-            FrontForRead(_engine);
-            _engine.RequestSkills();
-        }
-
-        void WireSkillCapture()
-        {
-            _engine.SkillsCaptured += ready => _app.Dispatcher.BeginInvoke(() => { if (_skillsWait is not null) SkillsResult(_characters.SubmitSkills(ready, _skillsInto)); });
-            _app._settingsWindow.SkillsSubmitRequested += into => SubmitSkills(into ?? _characters.ActiveSkillTarget);
-            _app._tray.SubmitSkills += () => SubmitSkills(_characters.ActiveSkillTarget);
-            _app._settingsWindow.SkillsClearRequested += into => SkillsResult(_characters.ClearSkills(into));
         }
     }
 }

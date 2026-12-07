@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using GaugeOverlay.App.Platform;
 using GaugeOverlay.App.Services;
 using GaugeOverlay.App.UI;
 using GaugeOverlay.Core.Domain;
@@ -45,7 +46,7 @@ public partial class App
         engine.PanelAsk += () => Dispatcher.BeginInvoke(() =>
         {
             if (settings.Party.FollowGameOrder)   // the notice is about 게임 순서: the read runs for everyone, the notice only for it
-                _tray.Notify("파티 창 못 찾음: 내 파티 창을 가리지 못해 게임 순서를 읽지 않습니다. 내 파티 창에 ⚙ 버튼이 보이게 두세요.", kind: NoticeKind.Party);
+                Tell(NoticeTopic.PartyPanel, "파티 창 못 찾음: 게임 속 파티 순서를 읽지 않습니다. 내 파티 창에 ⚙ 버튼이 보이게 두세요.", kind: NoticeKind.Party);
         });
     }
 
@@ -66,8 +67,9 @@ public partial class App
         if (readHp != engine.ReadSupportHp)
             System.Diagnostics.Trace.WriteLine($"[support] read {(readHp ? "on" : "off")}: {_settings.ActiveCharacter ?? "no character"}, {_settings.SupportHp.ModeOf(_settings.ActiveCharacter, support)}");
         engine.ReadSupportHp = readHp;
-        engine.SupportHpRate = _settings.SupportHp.SafeRate;
-        engine.WatchSupport = _inDungeon;   // the 각성기 lock (Engine.Support.cs): read in a dungeon, reset when it ends
+        engine.SupportHpRate = FeatureRates.Capped(_settings.SupportHp.SafeRate, _settings.ReadsPerSecond);   // 인식 속도 상한
+        engine.WatchSupport = SupportBuffLock.Watched(_inDungeon, support);   // the 각성기 lock (Engine.Support.cs): read in a dungeon as a dealer, reset when it ends
+        engine.ReadsProof = support && !GameWindow.TestMode;   // 서포터 확인 (support-proof.plan.md): the 전분's support columns
 
         var panel = follow ? mine?.PartyPanel : null;
         settings.GameNumber = panel?.MySlot;

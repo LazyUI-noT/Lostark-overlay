@@ -148,6 +148,7 @@ public sealed partial class Engine
             var lines = (await RecognizeWords(panel)).Select(l => (IReadOnlyList<MenuWord>)[.. l.Select(w => w with
             {
                 X = Geometry.RefMenuPanel.X + w.X / s, Y = Geometry.RefMenuPanel.Y + w.Y / s, W = w.W / s, H = w.H / s,
+                Gold = MenuInk.Gold(panel, w.X, w.Y, w.W, w.H),   // the portrait's level gold, its name white
             })]).ToList();
             var waits = (await RecognizeWords(waiting)).Select(l => string.Join(' ', l.Select(w => w.Text))).ToList();
             var read = GameMenu.Parse(lines, waits);
@@ -195,14 +196,16 @@ public sealed partial class Engine
     {
         var vp = new Viewport(0, 0, screen.Width, screen.Height);
         double s = vp.Height / Geometry.ReferenceHeight;
-        var words = await RecognizeWords(ImageOps.Crop(screen, Geometry.MenuArea(vp, Geometry.RefMenuPanel)));
+        var panel = ImageOps.Crop(screen, Geometry.MenuArea(vp, Geometry.RefMenuPanel));
+        var words = await RecognizeWords(panel);
         var lines = words.Select(l => (IReadOnlyList<MenuWord>)[.. l.Select(w => w with
         {
             X = Geometry.RefMenuPanel.X + w.X / s, Y = Geometry.RefMenuPanel.Y + w.Y / s, W = w.W / s, H = w.H / s,
+            Gold = MenuInk.Gold(panel, w.X, w.Y, w.W, w.H),
         })]).ToList();
         var waits = (await RecognizeWords(ImageOps.Crop(screen, Geometry.MenuWaiting(vp)))).Select(l => string.Join(' ', l.Select(w => w.Text))).ToList();
         var title = (await RecognizeWords(ImageOps.Crop(screen, Geometry.MenuArea(vp, Geometry.RefMenuTitle)))).Select(l => string.Join(' ', l.Select(w => w.Text)));
-        var shown = lines.Select(l => string.Join(' ', l.Select(w => $"{w.Text}@{w.X:0},{w.Y:0}"))).Append($"waiting: {string.Join(" | ", waits)}")
+        var shown = lines.Select(l => string.Join(' ', l.Select(w => $"{w.Text}{(w.Gold ? "(gold)" : "")}@{w.X:0},{w.Y:0}"))).Append($"waiting: {string.Join(" | ", waits)}")
             .Append($"title strip: {string.Join(" | ", title)} → {(GameMenu.IsTitle(title) ? "open" : "closed")}");
         return (GameMenu.Parse(lines, waits), [.. shown]);
     }

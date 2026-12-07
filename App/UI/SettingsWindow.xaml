@@ -4,7 +4,7 @@
         Title="GaugeOverlay 설정" Width="1360" Height="820" MinWidth="1000" MinHeight="560"
         WindowStartupLocation="CenterScreen" ThemeMode="System">
     <!-- Shell (SettingsWindow.Shell.cs, .TopBar.cs, .Inspector.cs): the top bar (wordmark, 프로필, 편집 중) across, the rail
-         on the left, and either 내 오버레이's canvas page (the game screen with the overlay, the inspector of what was
+         on the left, and either 전투 캔버스's canvas page (the game screen with the overlay, the inspector of what was
          clicked on the right) or another area's page (its section buttons, then the section's form). -->
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
@@ -33,16 +33,19 @@
             </Border>
             <Grid x:Name="CanvasPage" Grid.Column="1" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
-                    <!-- The inspector gives up to 100 px at narrow widths (min 1000: canvas 388 → about 470), 400 from about 1250. -->
-                    <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="2*" MinWidth="300" MaxWidth="400" />
+                    <!-- The inspector's width is the user's (splitter, Settings.InspectorWidth; SettingsWindow.CanvasPanels.cs). -->
+                    <ColumnDefinition Width="*" MinWidth="360" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="InspectorColumn" Width="400" MinWidth="300" MaxWidth="900" />
                 </Grid.ColumnDefinitions>
                 <DockPanel>
                     <StackPanel x:Name="CanvasBadgeHost" DockPanel.Dock="Top" Margin="12,12,12,0" Orientation="Horizontal" />
                     <WrapPanel x:Name="CanvasTools" DockPanel.Dock="Top" Margin="12,8,12,8" />
                     <Border x:Name="CanvasHost" />
                 </DockPanel>
-                <Border x:Name="InspectorHost" Grid.Column="1" BorderThickness="1,0,0,0">
+                <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Stretch" ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndNext" Background="Transparent" Focusable="False" />
+                <Border x:Name="InspectorHost" Grid.Column="2" BorderThickness="1,0,0,0">
                     <DockPanel>
                         <StackPanel x:Name="InspectorHead" DockPanel.Dock="Top" Margin="24,12,24,8" />
                         <Border x:Name="InspectorFoot" DockPanel.Dock="Bottom" Padding="24,12,24,12" BorderThickness="0,1,0,0" />

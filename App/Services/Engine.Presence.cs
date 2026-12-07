@@ -50,7 +50,11 @@ public sealed partial class Engine
         if (was || !_loading.Loading) return;
         Interlocked.Increment(ref _dungeonGen);   // maybe another gate: its name gets fresh votes
         Trace.WriteLine($"[presence] loading screen{(_presence.InDungeon(t) ? " (in a dungeon)" : "")}");
+        LoadingStarted?.Invoke();
     }
+
+    /// <summary>A loading screen began (세팅 정보 shows over it).</summary>
+    public event Action? LoadingStarted;
 
     // The channel box's gold arrow (channel-cue.plan.md): read once a second in a dungeon, and on while it keeps showing (no
     // stale read starts a stay meanwhile; ChannelBox.Area); two in a row, a second apart (ChannelBox.Hits), end the stay at once.
@@ -133,10 +137,10 @@ public sealed partial class Engine
     }
 
     /// <summary>The boss text row, when a raid read is on and a probe is due (twice a second; it is how a boss bar is seen
-    /// when the overlay's meter is off; faster during 대난투).</summary>
+    /// when the overlay's meter is off; 대난투 too).</summary>
     PixelRect? BossProbeRect(Config config, in StepView v) =>
         RaidPresence.BossProbeArea(v, !v.RaidReadsOn && !v.MeterOn && BossHpPlan.Wanted(config.Raids, config.RaidGates ?? [], config.HomeworkRead),
-            _lastBossProbe, BossReadEvery(TimeSpan.FromSeconds(config.BossHpEvery)));
+            _lastBossProbe, TimeSpan.FromSeconds(config.BossHpEvery));
 
     /// <summary>With the meter off this is the boss HP's read, the 그림자 number's too; with it on, the meter's step does both.</summary>
     /// <returns>Publish: the gimmick changed, which nothing else would tell with the meter off.</returns>

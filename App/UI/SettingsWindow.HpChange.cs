@@ -43,7 +43,7 @@ public partial class SettingsWindow
         var found = HpChange.Found(RaidGates, r);
         var unconfirmed = _fightHp.Where(f => f.Trust == HpTrust.Unconfirmed).ToList();
         p.Children.Add(SubHeading("HP 변경 감지",
-            "게임 업데이트로 보스 체력이 바뀌어도 보스와 난이도를 계속 인식하도록, 콘텐츠 난이도와 맞는 값을 이 PC에 저장합니다. " +
+            "콘텐츠 난이도와 맞는 값을 이 PC에 저장합니다. 그래서 게임 업데이트로 보스 체력이 바뀌어도 보스와 난이도를 계속 인식합니다. " +
             "처음 보는 난이도의 값은 다음 레이드에서 같은 값이 다시 보이면 씁니다. 확정하면 앱 업데이트의 값보다 이 값을 계속 씁니다. " +
             "어디에도 보내지 않습니다. 복사한 줄을 알려 주시면 다음 버전에 넣습니다."));
         var effective = HpChange.Effective(RaidGates, r, _fightHp);

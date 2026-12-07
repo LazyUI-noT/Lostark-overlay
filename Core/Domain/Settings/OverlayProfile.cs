@@ -107,6 +107,9 @@ public sealed class OverlayProfile : ProfileEntry
     /// <summary>The 표시 options kept per profile (<see cref="ProfileShows"/>); null in an older file: today's.</summary>
     public ProfileShows? Shows { get; set; }
 
+    /// <summary>프로필 모두 적용 (<see cref="ProfileSync"/>); null: off (an older file too).</summary>
+    public ProfileSync? Sync { get; set; }
+
     /// <summary><paramref name="key"/>'s entry, the shared one where it has none (or <paramref name="key"/> is null).</summary>
     public ProfileEntry EntryOf(string? key) => key is not null && Classes?.TryGetValue(key, out var e) == true ? e : this;
 

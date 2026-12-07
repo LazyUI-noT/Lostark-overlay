@@ -25,7 +25,7 @@ public partial class App
         {
             bool warn = _settings.Gauge.ReadMode == GaugeReadMode.Predicted && _characters.ClassMismatch;
             if (warn && !_app._overlay.Renderer.ClassWarning)
-                _app._tray.Notify(_characters.ShownClass is { } shown
+                _app.Tell(NoticeTopic.ClassReset, _characters.ShownClass is { } shown
                     ? $"게이지 예측 멈춤: 스킬창 가운데 아이콘은 {shown}인데 고른 클래스는 {_characters.ActiveClass?.Name}입니다. 클래스를 확인하세요."
                     : $"게이지 예측 멈춤: 초각스 아이콘이 고른 클래스({_characters.ActiveClass?.Name})와 다릅니다. 클래스를 확인하세요.", kind: NoticeKind.Problem);
             _app._overlay.Renderer.ClassWarning = _app._gauge.Renderer.ClassWarning = warn;
@@ -41,7 +41,7 @@ public partial class App
             if (!_app._overlay.Renderer.ClassWarning) return;
             _characters.PickDefault();
             _app._settingsWindow.Reload();
-            _app._tray.Notify($"클래스가 맞지 않아 기본으로 돌아갔습니다. 자동 맞추기({SettingsWindow.KeyOrNone(_settings.Hotkeys.DetectCharacter)})를 누르거나 트레이에서 클래스를 고르세요.", kind: NoticeKind.Problem);
+            _app.Tell(NoticeTopic.ClassReset, $"클래스가 맞지 않아 기본으로 돌아갔습니다. 자동 맞추기({SettingsWindow.KeyOrNone(_settings.Hotkeys.DetectCharacter)})를 누르거나 트레이에서 클래스를 고르세요.", kind: NoticeKind.Problem);
             OnSettingsChanged();
         }
 
@@ -77,7 +77,7 @@ public partial class App
         void UpdateIconCopy()
         {
             bool complete = SkillIcon.Complete(_haveIcons, NeededIcons());
-            if (complete && _rereadingIcons) { _rereadingIcons = false; _app._tray.Notify("아이콘을 모두 다시 읽었습니다."); }
+            if (complete && _rereadingIcons) { _rereadingIcons = false; _app.Tell(NoticeTopic.Reread, "아이콘을 모두 다시 읽었습니다."); }
             // Another class on screen (ClassWarning): its icons aren't this character's. A fresh run starts once it's put right.
             bool copy = !complete && !_app._overlay.Renderer.ClassWarning;
             if (copy == _copyingIcons) return;
@@ -96,7 +96,7 @@ public partial class App
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     Trace.WriteLine($"[icons] save failed: {ex.Message}");
-                    if (!_iconSaveFailed) { _iconSaveFailed = true; _app._tray.Notify("아이콘을 저장하지 못했습니다: " + ex.Message, kind: NoticeKind.Problem); }
+                    if (!_iconSaveFailed) { _iconSaveFailed = true; _app.Tell(NoticeTopic.App, "아이콘을 저장하지 못했습니다: " + ex.Message, kind: NoticeKind.Problem); }
                 }
             }
             UpdateIconCopy();
@@ -105,7 +105,7 @@ public partial class App
         // 아이콘 다시 읽기 (tray, 설정, hotkey): the 직업각인's saved icons are dropped and every slot is copied at its next ready read.
         void RereadIcons()
         {
-            if (NeededIcons().Count == 0) { _app._tray.Notify("'아이콘으로 표시'를 켠 칸이 없습니다. 설정 → 내 오버레이 → 스킬 칸에서 켜세요.", () => _app._settingsWindow.OpenAt(SettingsWindow.AreaOverlay), NoticeKind.Problem); return; }
+            if (NeededIcons().Count == 0) { _app.Tell(NoticeTopic.App, "'아이콘으로 표시'를 켠 칸이 없습니다. 설정 → 전투 캔버스 → 스킬 칸에서 켜세요.", NoticeKind.Problem); return; }
             if (IconKey() is { } k)
             {
                 try { _iconStore.Clear(k.Cls, k.Sub); }
@@ -117,7 +117,7 @@ public partial class App
             _copyingIcons = false;   // a new run, even if one was on
             _engine.CopyIcons(false);
             UpdateIconCopy();
-            _app._tray.Notify("아이콘을 다시 읽습니다. 칸마다 스킬이 준비되면 읽습니다.");
+            _app.Tell(NoticeTopic.Reread, "아이콘을 다시 읽습니다. 칸마다 스킬이 준비되면 읽습니다.");
         }
     }
 }

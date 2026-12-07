@@ -11,7 +11,7 @@ namespace GaugeOverlay.App.Services;
 /// under a lock, and raises its changes as events.
 /// <para>Events are raised on background threads and may arrive out of order across threads: when handling one,
 /// read <see cref="Status"/> / <see cref="Peers"/> (always the latest) rather than trusting the argument.</para></summary>
-public sealed class PartyService : IDisposable
+public sealed partial class PartyService : IDisposable
 {
     static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(50);
 
@@ -21,6 +21,7 @@ public sealed class PartyService : IDisposable
     readonly DeviceIdentity _device;   // signs this PC's Hellos (참가 요청 승인 recognises it); owned by the caller
 
     UdpTransport? _udp;
+    StunClient? _stun;   // on _udp: its STUN replies (rendezvous host and joiner)
     PartySession? _session;
     bool _starting;
     // 참가 요청 승인 and 신뢰한 기기, for a session hosted from here (SetAdmission).
@@ -75,25 +76,33 @@ public sealed class PartyService : IDisposable
     public async Task<bool> Host(int port, string name, string? publicIp = null)
     {
         if (!BeginStart()) return false;
-        try
-        {
-            var ip = string.IsNullOrWhiteSpace(publicIp) ? await FetchPublicIp()
-                : IPAddress.TryParse(publicIp.Trim(), out var typed) && typed.AddressFamily == AddressFamily.InterNetwork ? typed : null;
-            if (ip is null) return Fail("공인 IP(IPv4)를 확인하지 못했습니다. 인터넷 연결을 확인하세요.");
-            UdpTransport udp;
-            try { udp = new UdpTransport(port); }
-            catch (SocketException) { return Fail($"UDP 포트 {Josa.Object(port.ToString(System.Globalization.CultureInfo.InvariantCulture))} 열 수 없습니다. 다른 프로그램이 쓰고 있는지 확인하세요."); }
-
-            Listen(udp);
-            Locked(() =>
-            {
-                _rejoinToken = null;
-                Start(udp, PartySession.Host(new IPEndPoint(ip, port), name, Now, udp.Send, Updater.Current, _approveJoins, _trusted));
-            });
-            return true;
-        }
+        try { return string.IsNullOrWhiteSpace(publicIp) ? await HostViaWorker(port, name) : HostDirect(port, name, publicIp); }
         finally { lock (_lock) _starting = false; }
     }
+
+    /// <summary>A typed public IP: today's port-forward session, no STUN or Worker (the --party-test self-test).</summary>
+    bool HostDirect(int port, string name, string publicIp)
+    {
+        if (!IPAddress.TryParse(publicIp.Trim(), out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
+            return Fail("공인 IP(IPv4)를 확인하지 못했습니다. 인터넷 연결을 확인하세요.");
+        if (Bind(port) is not { } udp) return Fail(PortBusy(port));
+        Listen(udp);
+        Locked(() =>
+        {
+            ForgetRejoin();
+            Start(udp, PartySession.Host(new IPEndPoint(ip, port), name, Now, udp.Send, Updater.Current, _approveJoins, _trusted), null);
+        });
+        return true;
+    }
+
+    static UdpTransport? Bind(int port)
+    {
+        try { return new UdpTransport(port); }
+        catch (SocketException) { return null; }
+    }
+
+    static string PortBusy(int port) =>
+        $"UDP 포트 {Josa.Object(port.ToString(System.Globalization.CultureInfo.InvariantCulture))} 열 수 없습니다. 다른 프로그램이 쓰고 있는지 확인하세요.";
 
     /// <summary>Joins the session in <paramref name="token"/>. Completes true on Welcome; false when refused,
     /// the token is invalid, another Host/Join is starting, or the host doesn't answer within 3 s, or 30 s once it said
@@ -101,6 +110,16 @@ public sealed class PartyService : IDisposable
     public Task<bool> Join(string token, string name)
     {
         if (!BeginStart()) return Task.FromResult(false);
+        byte[]? sessionId = null;
+        if (JoinCode.TryParse(token, out var code))
+            using (code) sessionId = code.IsRendezvous ? code.SessionId : null;
+        if (sessionId is not null) return JoinViaWorker(token, sessionId, name);
+        return JoinDirect(token, name);
+    }
+
+    /// <summary>A port-forward code (or an invalid one): Hello straight to the host's endpoint.</summary>
+    Task<bool> JoinDirect(string token, string name)
+    {
         try
         {
             UdpTransport udp;
@@ -113,8 +132,8 @@ public sealed class PartyService : IDisposable
             {
                 if (PartySession.Join(token, name, Now, udp.Send, Updater.Current, _device) is not { } session) return;
                 valid = true;
-                (_rejoinToken, _rejoinName) = (token, name);
-                Start(udp, session);
+                (_rejoinToken, _rejoinName, _rejoinSession) = (token, name, null);
+                Start(udp, session, null);
                 _joining = done;
             });
             if (valid) return done.Task;
@@ -127,7 +146,8 @@ public sealed class PartyService : IDisposable
     /// <summary>Ends the session (a host's session ends for everyone), with no rejoin. Safe to call when not in one.</summary>
     public void Leave() => Locked(() =>
     {
-        _rejoinToken = null;
+        ForgetRejoin();
+        if (_reconnecting) EndReconnect(null);
         _session?.Leave();
     });
 
@@ -251,11 +271,12 @@ public sealed class PartyService : IDisposable
         return true;
     }
 
-    void Start(UdpTransport udp, PartySession session)
+    void Start(UdpTransport udp, PartySession session, StunClient? stun)
     {
         _session?.Leave();   // never drop a live session without ending it
         Sync();
-        (_udp, _session) = (udp, session);
+        (_udp, _session, _stun) = (udp, session, stun);
+        (_generation, _directOffered) = (_generation + 1, false);
         if (_published is { } p) session.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
         if (_look is { } look) session.PublishLook(look, Now);
         _timer.Change(Tick, Tick);
@@ -275,20 +296,24 @@ public sealed class PartyService : IDisposable
         if (changes.Admission.Any) _admission.Add(changes.Admission);
         if (s.Welcomed) { _joining?.TrySetResult(true); _joining = null; }
         _token = s.Token;
-        if (s.Ended && s.CanRejoin && Rejoin()) return;   // the "host lost" notice waits: shown only if the rejoin fails
-        _notice = changes.Notice ?? _notice;
+        _tokenIsDirect = s.IsHost && _link is null;
+        if (s.Ended && s.CanRejoin && Rejoin(changes.Notice)) return;   // the "host lost" notice waits: shown only if the rejoin fails
+        _notice = HostNotice(s, changes.Notice) ?? _notice;
         if (!s.Ended) return;
-        _rejoinToken = null;
+        ForgetRejoin();
+        CloseLink();
         _timer.Change(Timeout.Infinite, Timeout.Infinite);
         _udp?.Dispose();
-        (_udp, _session) = (null, null);
+        (_udp, _session, _stun, _generation) = (null, null, null, _generation + 1);
         _joining?.TrySetResult(false);
         _joining = null;
     }
 
     /// <summary>The host went silent: joins again with the same token on the same socket ("다시 연결 중…").</summary>
-    bool Rejoin()
+    bool Rejoin(string? lostNotice)
     {
+        if (_rejoinSession is { } id && _rejoinToken is { } code && _udp is { } link && _stun is { } stun)
+            return BeginReconnect(id, code, link, stun, lostNotice);
         if (_rejoinToken is not { } token || _udp is not { } udp
             || PartySession.Join(token, _rejoinName, Now, udp.Send, Updater.Current, _device, rejoin: true) is not { } again) return false;
         _session = again;
@@ -323,18 +348,21 @@ public sealed class PartyService : IDisposable
         bool peersDirty, statusDirty;
         string? notice;
         AdmissionChanges[] admission;
+        string? direct;
         lock (_lock)
         {
             (peersDirty, statusDirty) = (_peersDirty, _statusDirty);
             if (peersDirty) _peers = _peerOrder is { } order ? _session?.PeersIn(order, Now) ?? [] : _session?.Peers(Now) ?? [];
-            if (statusDirty) _status = _session?.Status;
+            if (statusDirty) _status = _session?.Status ?? (_reconnecting ? Reconnecting : null);
             (notice, _notice, _peersDirty, _statusDirty) = (_notice, null, false, false);
+            (direct, _directCode) = (_directCode, null);
             admission = [.. _admission];
             _admission.Clear();
         }
         if (peersDirty) PeersChanged?.Invoke(_peers);
         if (statusDirty) StatusChanged?.Invoke(_status);
         if (notice is not null) Notice?.Invoke(notice);
+        if (direct is not null) DirectCodeNeeded?.Invoke(direct);
         foreach (var a in admission) Admission?.Invoke(a);
     }
 }

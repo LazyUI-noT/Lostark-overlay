@@ -66,12 +66,12 @@ public partial class SettingsWindow
         }
         if (cls == ClassProfiles.Template)
         {
-            _contextNotes.Children.Add(Note("기본: 클래스 정보가 없는 캐릭터와, 설정을 바꾸지 않은 클래스의 파티원에게 쓰입니다. 새 직업각인은 처음에 클래스의 설정을, 없으면 기본을 복사합니다. 버프·초각스·각성기·일반스킬만 있고, 아덴 게이지와 아덴스킬은 없습니다."
+            _contextNotes.Children.Add(Note("기본: 클래스 정보가 없는 캐릭터와, 설정을 바꾸지 않은 클래스의 파티원에게 쓰입니다. 새 직업각인은 처음에 클래스의 설정을, 없으면 기본을 복사합니다. 기본에는 버프·초각스·각성기·일반스킬만 있고 아덴 게이지와 아덴스킬은 없습니다."
                 + (ClassProfiles.ActiveKey(_s) is null ? "" : " 직업각인마다 자기 설정이 있어, 기본을 바꿔도 지금 오버레이는 그대로입니다.")));
             return;
         }
         _contextNotes.Children.Add(Note("내 칸과 내 창의 위치·크기는 이 직업각인에 따로 저장됩니다. 파티원 설정은 클래스 안의 모든 직업각인이 같이 씁니다."
-            + (PreviewTarget is null ? "" : " 내 오버레이 화면의 내 칸은 이 직업각인의 예시로 보입니다.")));
+            + (PreviewTarget is null ? "" : " 전투 캔버스의 내 칸은 이 직업각인의 예시로 보입니다.")));
         if (PreviewTarget is not null && PreviewTarget.IconsMissing(ClassProfiles.Of(_s, cls).Mine, PreviewIcons))
             _contextNotes.Children.Add(Note(NoSavedIconsNote));
     }

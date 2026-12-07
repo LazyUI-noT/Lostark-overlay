@@ -4,11 +4,13 @@ using GaugeOverlay.Core.Data;
 
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>One skill as last seen: what the user changes (tripods, rune, cooldown gem) and the numbers that follow.</summary>
-public sealed record SkillSnap(string Name, int?[] Tripods, string? Rune, double Gem, double? Cooldown, int? Mana, int? Stagger);
+/// <summary>One skill as last seen: what the user changes (tripods, rune, gems) and the numbers that follow.
+/// <paramref name="Gem"/> is the 작 gem (cooldown %), <paramref name="Damage"/> the 겁 gem (damage %, 0 in a history saved before 2026-12-06).</summary>
+public sealed record SkillSnap(string Name, int?[] Tripods, string? Rune, double Gem, double? Cooldown, int? Mana, int? Stagger, double Damage = 0);
 
-/// <summary>A character's build as one armory answer gave it (skill-info.plan.md, user 2026-11-24: show what changed).</summary>
-public sealed record SkillInfoSnapshot(DateTime At, double? CombatPower, double Swift, SkillSnap[] Skills);
+/// <summary>A character's build as one armory answer gave it (skill-info.plan.md, user 2026-11-24: show what changed).
+/// <paramref name="Cores"/>: the 아크 그리드 cores, null in a history saved before they were read (2026-12-06).</summary>
+public sealed record SkillInfoSnapshot(DateTime At, double? CombatPower, double Swift, SkillSnap[] Skills, ArkCore[]? Cores = null);
 
 /// <summary>The last two different builds of a character: <paramref name="Previous"/> is null until a change was seen.</summary>
 public sealed record SkillInfoHistory(SkillInfoSnapshot Current, SkillInfoSnapshot? Previous);
@@ -22,8 +24,13 @@ public sealed record SkillInfoMove(int Sign, string Text)
 
 /// <summary>A change line: <paramref name="Sign"/> +1 better (red, the game's colour for a gain), −1 worse (blue), 0 neither;
 /// <paramref name="Tripod"/> a tripod change, drawn gold without a sign (user, 2026-11-24); <paramref name="Up"/> which way a
-/// number moved (▲ ▼), null for a line without one.</summary>
-public sealed record SkillInfoChangeLine(string Text, int Sign, bool Tripod = false, bool? Up = null);
+/// number moved (▲ ▼), null for a line without one; <paramref name="Parts"/> the line in pieces with their own colours (an 아크
+/// 그리드 core line), null for a line in one colour.</summary>
+public sealed record SkillInfoChangeLine(string Text, int Sign, bool Tripod = false, bool? Up = null, IReadOnlyList<SkillInfoPart>? Parts = null);
+
+/// <summary>A piece of a change line: <paramref name="Sign"/> +1 red (rose), −1 blue (fell), 0 plain; <paramref name="Off"/>
+/// grey, an effect the character's role doesn't use (user, 2026-12-06).</summary>
+public sealed record SkillInfoPart(string Text, int Sign, bool Off = false);
 
 /// <summary>What changed between two armory answers of a character, and which way each listed value moved. Pure.
 /// Better: 전투력, 신속 or a gem up; a cooldown or mana cost down; 무력화 up.</summary>
@@ -36,38 +43,50 @@ public static class SkillInfoChange
 
     public static SkillInfoSnapshot Snap(ApiBuild build, IEnumerable<SkillInfo> infos, DateTime at) =>
         new(at, build.CombatPower, build.SwiftCooldown, [.. infos.Select(i => new SkillSnap(i.Name, [.. i.Tripods],
-            build.Skills.FirstOrDefault(s => s.Name == i.Name)?.Rune?.Name, build.GemCooldown.GetValueOrDefault(i.Name), i.Cooldown, i.Mana, i.Stagger))]);
+            build.Skills.FirstOrDefault(s => s.Name == i.Name)?.Rune?.Name, build.GemCooldown.GetValueOrDefault(i.Name), i.Cooldown, i.Mana, i.Stagger, build.GemDamage?.GetValueOrDefault(i.Name) ?? 0))], build.Cores is { } cores ? [.. cores] : null);
 
     /// <summary>The history after a new answer: unchanged builds keep the old pair (the change stays shown); a different one
     /// pushes the current one back.</summary>
     public static SkillInfoHistory Advance(SkillInfoHistory? history, SkillInfoSnapshot now) =>
         history is null ? new(now, null)
-        : Same(history.Current, now) ? history with { Current = history.Current with { At = now.At } }
+        : Same(history.Current, now) ? history with { Current = history.Current with { At = now.At, Cores = history.Current.Cores ?? now.Cores } }   // an older history takes them in
         : new(now, history.Current);
+
+    /// <summary>A build different from the one seen before came in (캐릭 정보 오버레이's 변경점이 있을 때만): the previous build of
+    /// <paramref name="now"/> isn't the one <paramref name="seen"/> had. <see cref="Advance"/> keeps it while answers stay the same.</summary>
+    public static bool Found(SkillInfoHistory? seen, SkillInfoHistory? now) =>
+        now?.Previous is { } p && (seen?.Previous is not { } q || q.At != p.At);
 
     public static bool Same(SkillInfoSnapshot a, SkillInfoSnapshot b) =>
         a.CombatPower == b.CombatPower && Near(a.Swift, b.Swift) && a.Skills.Length == b.Skills.Length
         && a.Skills.Zip(b.Skills).All(p => Key(p.First) == Key(p.Second));
+    // Cores alone are no new build: their lines need 전투력 to move (user, 2026-12-06), so the kept cores are what the next
+    // 전투력 change is compared with.
 
     static string Key(SkillSnap s) => string.Join('|', s.Name, string.Join('-', s.Tripods.Select(SkillInfoText.Tripod)), s.Rune,
-        F(s.Gem), s.Cooldown is { } c ? F(c) : "", s.Mana, s.Stagger);
+        F(s.Gem), s.Cooldown is { } c ? F(c) : "", s.Mana, s.Stagger, F(s.Damage));
 
     /// <summary>The change lines from <paramref name="before"/> to <paramref name="now"/>: 전투력, 신속, then per skill a gem,
     /// tripods (gold, no sign), rune, a skill taken up or dropped. A rune line takes the sign of what it did to the skill's
-    /// numbers (mixed: 0).</summary>
-    public static IReadOnlyList<SkillInfoChangeLine> Lines(SkillInfoSnapshot before, SkillInfoSnapshot now)
+    /// numbers (mixed: 0). The 아크 그리드 core lines come after 신속, only when 전투력 moved; <paramref name="role"/> greys the
+    /// effects the other role uses (ArkGridChange).</summary>
+    public static IReadOnlyList<SkillInfoChangeLine> Lines(SkillInfoSnapshot before, SkillInfoSnapshot now, Role role = Role.딜러)
     {
         var lines = new List<SkillInfoChangeLine>();
         if (before.CombatPower is { } p0 && now.CombatPower is { } p1 && !Near(p0, p1))
             lines.Add(new($"전투력 {p0.ToString("N2", CultureInfo.InvariantCulture)} → {p1.ToString("N2", CultureInfo.InvariantCulture)}", Math.Sign(p1 - p0), Up: p1 > p0));
         if (!Near(before.Swift, now.Swift))
             lines.Add(new($"신속 재사용 감소 {F(before.Swift)}% → {F(now.Swift)}%", Math.Sign(now.Swift - before.Swift), Up: now.Swift > before.Swift));
+        if (before is { CombatPower: { } c0, Cores: { } k0 } && now is { CombatPower: { } c1, Cores: { } k1 } && !Near(c0, c1))
+            lines.AddRange(ArkGridChange.Lines(k0, k1, Math.Sign(c1 - c0), role));
         var old = before.Skills.GroupBy(s => s.Name).ToDictionary(g => g.Key, g => g.First());
         foreach (var s in now.Skills)
         {
-            if (!old.TryGetValue(s.Name, out var o)) { lines.Add(new($"{s.Name}: 새로 씀", 0)); continue; }
+            if (!old.TryGetValue(s.Name, out var o)) { lines.Add(new($"{s.Name}: 신규", 0)); continue; }
             if (!Near(o.Gem, s.Gem))
-                lines.Add(new($"{s.Name} 보석 {Pct(o.Gem)} → {Pct(s.Gem)}", Math.Sign(s.Gem - o.Gem), Up: s.Gem > o.Gem));
+                lines.Add(new($"{s.Name} 작 {Pct(o.Gem)} → {Pct(s.Gem)}", Math.Sign(s.Gem - o.Gem), Up: s.Gem > o.Gem));   // 작: cooldown, 겁: damage (user, 2026-12-06)
+            if (!Near(o.Damage, s.Damage))
+                lines.Add(new($"{s.Name} 겁 {Pct(o.Damage)} → {Pct(s.Damage)}", Math.Sign(s.Damage - o.Damage), Up: s.Damage > o.Damage));
             int effect = Effect(o, s);
             string t0 = Tripods(o), t1 = Tripods(s);
             if (t0 != t1) lines.Add(new($"{s.Name} 트라이포드 {t0} → {t1}", 0, Tripod: true));
@@ -107,7 +126,8 @@ public static class SkillInfoChange
         catch (JsonException) { return []; }
     }
 
-    static bool Whole(SkillInfoSnapshot? s) => s?.Skills is { } skills && skills.All(x => x is { Name: not null, Tripods.Length: 3 });
+    static bool Whole(SkillInfoSnapshot? s) => s?.Skills is { } skills && skills.All(x => x is { Name: not null, Tripods.Length: 3 })
+        && (s.Cores is null || s.Cores.All(c => c is { Name: not null, Gems: { } gems } && gems.All(g => g is { Kind: not null, Effects: { } e } && e.All(x => x is { Name: not null }))));
 
     static int Effect(SkillSnap o, SkillSnap s)
     {

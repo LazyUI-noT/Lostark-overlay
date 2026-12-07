@@ -11,8 +11,8 @@ public enum MateSource : byte { 파티창, 각성기, 직접 }
 public sealed record RecordMate(int ClassId, string? Subclass, MateSource Source);
 
 /// <summary>A fight's 파티 자리 (user, 2026-11-22; party-mates.plan.md): my party's other 3, dealer · dealer · support. A
-/// dealer slot takes any class's dealer 직업각인, the support slot only a support's. The 각성기 lock beats the panel on the
-/// support; a hand pick is never replaced by a read.</summary>
+/// dealer slot takes any class's dealer 직업각인, the support slot only a support's. The panel decides the support, the 각성기
+/// lock only fills in when the panel shows none (user, 2026-12-06, decision audit C1); a hand pick is never replaced by a read.</summary>
 public static class PartyMates
 {
     public const int Count = 3;
@@ -25,26 +25,27 @@ public static class PartyMates
         [.. Enumerable.Range(0, Count).Select(i => saved is not null && i < saved.Count ? saved[i] : null)];
 
     /// <summary>The slots as read now: my panel's others (me first, skipped) with a class read, the dealers in panel order
-    /// (two at most, class only) and the support last; <paramref name="lockedSupport"/> (the 각성기 lock's class) beats the
-    /// panel's support. A support's 직업각인 is its class's support one.</summary>
+    /// (two at most, class only) and the support last; <paramref name="lockedSupport"/> (the 각성기 lock's class) is taken only
+    /// when the panel shows no support (panel first, as for 게임 순서). A support's 직업각인 is its class's support one.</summary>
     public static IReadOnlyList<RecordMate?> Read(PartyPanel? panel, int? lockedSupport, IReadOnlyList<ClassInfo> classes)
     {
         var others = panel?.Mine.Skip(1).Where(s => s.ClassId is not null).ToList() ?? [];
         var dealers = others.Where(s => !s.Support).Take(SupportSlot).Select(s => (RecordMate?)new RecordMate(s.ClassId!.Value, null, MateSource.파티창));
-        RecordMate? support = lockedSupport is { } locked ? Support(locked, MateSource.각성기, classes)
-            : others.FirstOrDefault(s => s.Support) is { ClassId: { } seen } ? Support(seen, MateSource.파티창, classes) : null;
+        RecordMate? support = others.FirstOrDefault(s => s.Support) is { ClassId: { } seen } ? Support(seen, MateSource.파티창, classes)
+            : lockedSupport is { } locked ? Support(locked, MateSource.각성기, classes) : null;
         return [.. dealers.Concat(Enumerable.Repeat<RecordMate?>(null, Count)).Take(SupportSlot), support];
     }
 
     static RecordMate Support(int classId, MateSource source, IReadOnlyList<ClassInfo> classes) =>
         new(classId, classes.FirstOrDefault(c => c.Id == classId) is { } c ? c.Subclasses.Keys.FirstOrDefault(s => c.RoleOf(s) == Role.서포터) : null, source);
 
-    /// <summary>The saved slots updated with a new read: a hand pick stays, an empty read keeps what was there.</summary>
+    /// <summary>The saved slots updated with a new read: a hand pick stays, an empty read keeps what was there, and a panel read
+    /// stays over a later 각성기 lock read (panel first, audit C1: the lock reads on while the panel is hidden).</summary>
     public static IReadOnlyList<RecordMate?> Merge(IReadOnlyList<RecordMate?>? saved, IReadOnlyList<RecordMate?> read)
     {
         var was = Of(saved);
         var now = Of(read);
-        return [.. was.Zip(now, (w, n) => w is { Source: MateSource.직접 } ? w : n ?? w)];
+        return [.. was.Zip(now, (w, n) => w is { Source: MateSource.직접 } || (w is { Source: MateSource.파티창 } && n is { Source: MateSource.각성기 }) ? w : n ?? w)];
     }
 
     /// <summary>The slots with slot <paramref name="index"/> set to <paramref name="mate"/> (null empties it).</summary>

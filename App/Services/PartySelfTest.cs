@@ -139,7 +139,7 @@ internal static class PartySelfTest
         Result("host kicks a member", kickedOut && peers[1].Notices.Any(t => t.Contains("내보냈")), string.Join(" | ", peers[1].Notices));
         // Join completes when the session ends; its notice is raised just after, on the network thread.
         bool refusedAgain = !await peers[1].Service.Join(token, peers[1].Name)
-            && await Wait(() => peers[1].Notices.Any(t => t.Contains("내보낸")), TimeSpan.FromSeconds(1));
+            && await Wait(() => peers[1].Notices.Any(t => t.Contains(PartySession.BlockedText)), TimeSpan.FromSeconds(1));
         bool listed = host.Service.Blocked.Any(b => b.Device == peers[1].Fingerprint);
         bool told = await Wait(() => host.Admissions.Any(a => a.Refused.Any(r => r.Contains("지현"))), TimeSpan.FromSeconds(1));
         Result("a kicked device is refused with the same token; the host is told", refusedAgain && listed && told,

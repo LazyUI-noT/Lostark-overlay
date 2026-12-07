@@ -197,9 +197,11 @@ public static partial class FightRegions
             Unsure = previous.Skills is null ? next.Unsure : previous.Unsure,
             CombatPower = previous.CombatPower ?? next.CombatPower,
             ItemLevel = previous.ItemLevel ?? next.ItemLevel,
+            Core = previous.Core ?? next.Core,
             MyClassName = previous.MyClassName ?? next.MyClassName,
             MySubclass = previous.MyClassName is null ? next.MySubclass : previous.MySubclass,
             Mates = previous.Mates is null && next.Mates is null ? null : PartyMates.Merge(previous.Mates, next.Mates ?? []),
+            Proof = null,   // signed for one part only: App signs the whole when every part verifies (ProofSigner.Joined)
         };
 
     /// <summary>"EX 2-1관문", "2-2관문 (하드)", "EX 2관문", "1관문": the EX, the gate number and its part, if any.</summary>

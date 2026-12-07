@@ -34,3 +34,8 @@ __pycache__/
 
 # coverage runs (review.md)
 TestResults/
+
+# Cloudflare Worker (tools/rendezvous)
+node_modules/
+.wrangler/
+tools/rendezvous/dist/

@@ -26,6 +26,16 @@ public sealed class SettingsStore(string path, string? screensDir = null)
 
     public string Path { get; } = path;
 
+    /// <summary>The look a new install starts with as 프로필 1 (<see cref="Settings.NewInstall"/>), shipped beside the exe.</summary>
+    public static string PresetPath { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "Profiles", "preset-profile1.json");
+
+    /// <summary>The shipped 프로필 1, or null when the file is missing or unreadable (a new install then starts on the defaults).</summary>
+    public static OverlayProfile? LoadPreset(string file)
+    {
+        try { return File.Exists(file) ? JsonSerializer.Deserialize<OverlayProfile>(File.ReadAllText(file), Json) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return null; }
+    }
+
     /// <summary>A copy sharing nothing with <paramref name="s"/>.</summary>
     public static Settings Copy(Settings s) => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s, Json), Json) ?? new Settings();
 
@@ -60,7 +70,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
             catch (Exception e) when (e is JsonException or NotSupportedException) { }
             broken.Add(file);
         }
-        if (broken.Count == 0) return new Settings();
+        if (broken.Count == 0) return Settings.NewInstall(LoadPreset(PresetPath));   // a new install: 프로필 1 is the shipped look
 
         wasReset = true;
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
@@ -99,12 +109,6 @@ public sealed class SettingsStore(string path, string? screensDir = null)
     static ManualScreen? Screenable(ManualScreen? s) =>
         s is { Width: >= 640 and <= 16384, Height: >= 480 and <= 16384 } ? s : null;
 
-    [SettingsMigration("0.25", "boss debuff count 14 to the per-size maximum")]
-    static void MigrateShown(Settings s)
-    {
-        if (!s.ShownMigrated) (s.Debuffs.BossCount, s.ShownMigrated) = (s.Debuffs.BossCount == 14 ? Vision.Geometry.MaxIconsAny : s.Debuffs.BossCount, true);
-    }
-
     /// <summary>스킬창 읽기 and 암흑수류탄 읽기 were kept per 직업각인 in each profile, 줄 수 읽기 per profile; now each is one for all:
     /// on unless every entry (and the live value) had it off, so a read nobody turned off keeps working.</summary>
     [SettingsMigration("0.29", "per-profile 스킬창 읽기, 암흑수류탄 읽기 and 줄 수 읽기 into one value for all")]
@@ -118,23 +122,10 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.ReadsShared = true;
     }
 
-    /// <summary>Seen rows under today's ids and tabs (a hand edit: a null list); a renamed tab's rows move to their new key,
-    /// 화면·인식's split by id (<see cref="FeatureMap.SeenKey"/>).</summary>
-    [SettingsMigration("0.25", "seen rows under renamed ids and tabs")]
-    static Dictionary<string, List<string>> MigrateSeen(Dictionary<string, List<string>> seen)
-    {
-        var moved = new Dictionary<string, List<string>>();
-        foreach (var (key, ids) in seen)
-        {
-            moved.TryAdd(FeatureMap.SeenKey(key, ""), []);
-            foreach (var id in (ids ?? []).Select(FeatureMap.MigrateSettingId))
-            {
-                var rows = moved.TryGetValue(FeatureMap.SeenKey(key, id), out var r) ? r : moved[FeatureMap.SeenKey(key, id)] = [];
-                if (!rows.Contains(id)) rows.Add(id);
-            }
-        }
-        return moved;
-    }
+    /// <summary>Seen rows under today's ids (renamed rows follow <see cref="FeatureMap.MigrateSettingId"/>); a hand edit's null
+    /// list reads as empty.</summary>
+    static Dictionary<string, List<string>> SeenRows(Dictionary<string, List<string>> seen) =>
+        seen.ToDictionary(kv => kv.Key, kv => Distinct([.. (kv.Value ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? ""))]));
 
     /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), pure. Files from
     /// before the beta (settings version below 4) are no longer migrated: every beta release saved version 4.</summary>
@@ -156,9 +147,19 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.Amsu.Clamp();
         s.ReadsPerSecond = ReadSteps.Clamp(s.ReadsPerSecond);
         s.DrawsPerSecond = DrawSteps.Clamp(s.DrawsPerSecond);
+        (s.SkillReadsPerSecond, s.BuffReadsPerSecond, s.DebuffReadsPerSecond) =
+            (FeatureRates.ClampSkill(s.SkillReadsPerSecond), FeatureRates.ClampBuff(s.BuffReadsPerSecond), FeatureRates.ClampDebuff(s.DebuffReadsPerSecond));
         s.Judgment ??= new();
         s.Judgment.Clamp();
+        (s.CardLeft, s.CardTop) = (SettingsCard.Share(s.CardLeft), SettingsCard.Share(s.CardTop));
+        s.CardSeconds = s.CardSeconds;   // the setter clamps
+        s.CardScale = double.IsFinite(s.CardScale) ? Math.Clamp(s.CardScale, Settings.CardMinScale, Settings.CardMaxScale) : 1;
+        s.NonCombat ??= new();
+        s.NonCombat.Clamp();
+        s.Notices ??= new();
+        s.Notices.Clamp();
         s.SeenReads = (s.SeenReads ?? []).Where(kv => kv.Value is not null).ToDictionary();   // a hand edit: null
+        s.CardSeen = (s.CardSeen ?? []).Where(kv => kv.Value is { Ids: not null, Stamp: not null }).ToDictionary();
         s.GuideDone ??= [];
         s.SizeRefused ??= [];
         s.StackSkills ??= [];
@@ -166,7 +167,6 @@ public sealed class SettingsStore(string path, string? screensDir = null)
             if (slots is null) s.StackSkills.Remove(key);
             else s.StackSkills[key] = [.. s.StackSkillsOf(key).Select(x => x.ToString())];
         (s.ManualScreen, s.DetectedScreen) = (Screenable(s.ManualScreen), Screenable(s.DetectedScreen));
-        MigrateShown(s);
         s.Debuffs.BossCount = Math.Clamp(s.Debuffs.BossCount, 1, Vision.Geometry.MaxIconsAny);
         s.Debuffs.BossShown = ShownOrNull(s.Debuffs.BossShown);
         s.Buffs.Shown = ShownOrNull(s.Buffs.Shown);
@@ -185,7 +185,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.MoveMeterHiding();   // after the fill: every entry holds today's 표시
         s.BossBook ??= [];
         s.MutedNotices ??= [];   // a hand edit: null
-        if (s.RailSeen is not null) s.RailSeen = MigrateSeen(s.RailSeen);
+        if (s.RailSeen is not null) s.RailSeen = SeenRows(s.RailSeen);
         s.Homework ??= new();
         s.RaidCapsules ??= new();
         s.RaidCapsules.Colors ??= [];

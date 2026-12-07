@@ -54,6 +54,11 @@ public static class Homework
         return null;
     }
 
+    /// <summary>A fight saved as 클리어 was settled 실패 later (the next record's boss was the same): the clear it had made, to take
+    /// back; null when it made none (a cut part that is no last gate, an unknown character).</summary>
+    public static HomeworkClear? ClearTakenBack(FightRecord settled, IReadOnlyList<RaidGate> gates, IReadOnlyList<HomeworkRaid> raids) =>
+        ClearOf(settled with { Cleared = true }, gates, raids);
+
     static bool Finishes(FightRecord r, HomeworkLevel level, RaidGate? gate, IReadOnlyList<RaidGate> gates)
     {
         if (level.EndsHidden && !FightRegions.EndedHidden(r.Boss)) return false;
@@ -69,6 +74,10 @@ public static class Homework
 
     /// <summary>The part of the button that is lit for a tag.</summary>
     public static HomeworkPart PartOf(HomeworkTag? tag) => tag is not { Done: true } ? HomeworkPart.미완 : tag.Unsure ? HomeworkPart.확인필요 : HomeworkPart.클리어;
+
+    /// <summary>A capsule click (user, 2026-12-07): 미완 ↔ 클리어, and 확인필요 (the app couldn't tell) → 클리어. The user never
+    /// sets 확인필요.</summary>
+    public static HomeworkPart Clicked(HomeworkPart was) => was == HomeworkPart.클리어 ? HomeworkPart.미완 : HomeworkPart.클리어;
 
     /// <summary>The key of a renamed tag in <see cref="HomeworkSettings.Tags"/>.</summary>
     public static string TagKey(string raid, string difficulty) => $"{raid}|{difficulty}";
@@ -116,8 +125,16 @@ public static class Homework
     {
         var added = picks.Where(IsAdded).ToList();
         bool allocate = was is null ? picks.Count == added.Count : was != now && follow;
-        return allocate && Allocate(now, raids) is { Count: > 0 } picked ? [.. picked.Concat(added).Take(HomeworkCharacter.MaxPicks)] : picks;
+        return allocate ? PicksBackToAuto(picks, now, raids) : picks;
     }
+
+    /// <summary>The automatic picks for <paramref name="level"/> with the added raids after them (자동으로 되돌리기, and a new level);
+    /// <paramref name="picks"/> as they are when no raid is open at that level.</summary>
+    public static IReadOnlyList<HomeworkPick> PicksBackToAuto(IReadOnlyList<HomeworkPick> picks, int level, IReadOnlyList<HomeworkRaid> raids) =>
+        Allocate(level, raids) is { Count: > 0 } picked ? [.. picked.Concat(picks.Where(IsAdded)).Take(HomeworkCharacter.MaxPicks)] : picks;
+
+    /// <summary>Whether a new level redoes <paramref name="c"/>'s picks: 레이드 자동 적용 on and the character not 직접 고름.</summary>
+    public static bool Follows(HomeworkSettings s, HomeworkCharacter c) => s.FollowLevel && !c.Manual;
 
     /// <summary>A pick of a raid the user added: it stays through a new level, on top of the automatic ones.</summary>
     public static bool IsAdded(HomeworkPick pick) => pick.Raid.StartsWith(CustomPrefix, StringComparison.Ordinal);
@@ -169,9 +186,7 @@ public static class Homework
         IReadOnlyList<string>? order = null)
     {
         HomeworkCharacter? Of(string? name) => characters.FirstOrDefault(c => c.Name == name);
-        var cards = CardOrder.Owners(read, current, characters, order ?? []).Select(x => (card: x.Card, c: Of(x.Owner)));
-        var playing = read.PlayingCard ?? CardOrder.PlayingCard(read, current, characters, order ?? []);   // 접속 중 not read: its place in the order
-        if (playing is not null && current is not null) cards = cards.Append((playing, Of(current)));
+        var cards = CardOrder.OwnersWithPlayed(read, current, characters, order ?? []).Select(x => (card: x.Card, c: Of(x.Owner)));
         return [.. cards.Where(x => x.c is { Hidden: false, Picks.Count: > 0 }).Select(x => (x.card, x.c!))];
     }
 
@@ -246,6 +261,7 @@ public static class Homework
         target.ClassName ??= c.ClassName;
         target.Subclass ??= c.Subclass;
         target.Hidden &= c.Hidden;   // shown when either was
+        target.Manual |= c.Manual;   // either picked by hand: 레이드 자동 적용 leaves the merged picks
         target.FromCard = false;
         hw.Characters.Remove(c);
         return true;

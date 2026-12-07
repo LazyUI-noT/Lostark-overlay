@@ -24,6 +24,8 @@ internal sealed class FoldHeader : Button
     readonly TextBlock _title, _summary;
     readonly StackPanel _marks = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) };
     // The section's main switch (copy-merge.plan.md B): beside the title, shown folded or open; its clicks don't fold.
+    // The section's ? (its lead heading's help, which the folded page hides): after the title, before the marks.
+    readonly Border _help = new() { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     readonly Border _switch = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Card, 0, 0, 0), Visibility = Visibility.Collapsed };
     readonly string _name;
     bool _open;
@@ -39,14 +41,16 @@ internal sealed class FoldHeader : Button
         });
         _chevron.SetResourceReference(Shape.StrokeProperty, UiBuild.MutedKey);
         var line = new Grid();
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         Grid.SetColumn(_title, 1);
-        Grid.SetColumn(_marks, 2);
-        Grid.SetColumn(_switch, 3);
-        Grid.SetColumn(_summary, 4);
+        Grid.SetColumn(_help, 2);
+        Grid.SetColumn(_marks, 3);
+        Grid.SetColumn(_switch, 4);
+        Grid.SetColumn(_summary, 5);
         line.Children.Add(_chevron);
         line.Children.Add(_title);
+        line.Children.Add(_help);
         line.Children.Add(_marks);
         line.Children.Add(_switch);
         line.Children.Add(_summary);
@@ -71,8 +75,19 @@ internal sealed class FoldHeader : Button
         _switch.Visibility = element is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>The ? text of what the header stands for (the section's lead), read by screen readers.</summary>
-    public string? Help { set => AutomationProperties.SetHelpText(this, value ?? ""); }
+    /// <summary>The ? text of what the header stands for (the section's lead): a ? after the title, and read by screen readers; null: none.</summary>
+    public string? Help
+    {
+        set
+        {
+            if (value == _helpText) return;
+            _helpText = value;
+            AutomationProperties.SetHelpText(this, value ?? "");
+            _help.Child = value is null ? null : UiBuild.HelpMark(value);
+            _help.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+    string? _helpText;
 
     /// <summary>Open: the chevron points down and the title reads in full colour; folded: dimmed, the summary shows.</summary>
     public bool Open

@@ -42,16 +42,14 @@ public partial class SettingsWindow
         FillSupportBands(q, h);
         FillSupportColors(q, h, Again);
 
-        p.Children.Add(Defaulted(SliderRow("읽기 빈도", SupportHpSettings.MinRate, SupportHpSettings.MaxRate, h.SafeRate, 1, v => $"초당 {v:0}번",
-            v => h.Rate = (int)Math.Round(v), Changed, "높을수록 체력이 빨리 바뀌지만 CPU를 더 씁니다. 프레임이 떨어지면 낮추세요."),
-            s => s.SupportHp.Rate, (s, v) => s.SupportHp.Rate = v));
+        p.Children.Add(SupportRateRow("읽기 빈도", v => $"초당 {v:0}번", "높을수록 체력이 빨리 바뀌지만 CPU를 더 씁니다. 프레임이 떨어지면 낮추세요. 흰 선이 기본값입니다. 설정 → 시스템 성능에도 있습니다.", Changed));
         // 길이 · 두께 (user, 2026-11-26): sliders beside the corner drag, the same 10–200% range.
         p.Children.Add(Defaulted(SliderRow("길이", SupportHpSettings.MinScale, ClassProfiles.MaxScale, h.Width, 0.05, Percent100,
             v => h.Width = Math.Round(v, 2), Changed, "모서리를 끌어도 바뀝니다. 아주 작게 줄이면 번호와 체력 숫자를 숨기고 색만 보여 줍니다."),
             s => s.SupportHp.Width, (s, v) => s.SupportHp.Width = v));
         p.Children.Add(Defaulted(SliderRow("두께", SupportHpSettings.MinScale, ClassProfiles.MaxScale, h.Height, 0.05, Percent100,
             v => h.Height = Math.Round(v, 2), Changed), s => s.SupportHp.Height, (s, v) => s.SupportHp.Height = v));
-        p.Children.Add(Note("위치는 편집 모드나 내 오버레이에서 서포터 창을 끌어 바꿉니다. 편집 중에는 예시 파티원이 보입니다."));
+        p.Children.Add(Note("위치는 편집 모드나 전투 캔버스에서 서포터 창을 끌어 바꿉니다. 편집 중에는 예시 파티원이 보입니다."));
     }
 
     /// <summary>표시 방식, 막대 방향, 배치, 직업 아이콘, 파티 번호 and its place, 체력 숫자.</summary>

@@ -41,6 +41,9 @@ public sealed record Snapshot(
     /// <summary>보스 체력 쉽게 보기: the boss's HP beside its name while its bar is read (BossHpLabel); null otherwise.</summary>
     public BossHpView? BossHp { get; init; }
 
+    /// <summary>The 비전투 오버레이 panel (noncombat-overlay.plan.md; yours only); null while it is off.</summary>
+    public NonCombatView? NonCombat { get; init; }
+
     /// <summary>The 줄 수 창 (설정 → 레이드, yours only); null while it isn't shown.</summary>
     public RaidStatus? Raid { get; init; }
 

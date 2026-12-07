@@ -92,6 +92,15 @@ public static class CardOrder
         return [.. byRead.Concat(filled)];
     }
 
+    /// <summary>Every card with whose it is: <see cref="Owners"/>, and the played card (<see cref="MenuRead.PlayingCard"/>, else its
+    /// place in the order) to <paramref name="current"/>.</summary>
+    public static IReadOnlyList<(MenuCard Card, string? Owner)> OwnersWithPlayed(MenuRead read, string? current, IReadOnlyList<HomeworkCharacter> characters, IReadOnlyList<string> order)
+    {
+        var owners = Owners(read, current, characters, order);
+        var playing = read.PlayingCard ?? PlayingCard(read, current, characters, order);   // 접속 중 not read: its place in the order
+        return playing is not null && current is not null ? [.. owners, (playing, current)] : owners;
+    }
+
     /// <summary>The played character's card when the read didn't find it ("접속 중" unreadable, no single gap): at
     /// <paramref name="current"/>'s place in the order (the portrait says who is played), when the window is known and that slot holds
     /// no other card; else null.</summary>

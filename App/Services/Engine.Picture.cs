@@ -83,6 +83,21 @@ public sealed partial class Engine
         TestBuffSizeFound?.Invoke(found.Size);
     }
 
+    /// <summary>In test mode no buff timer was read for <see cref="BuffTimerWatch.After"/> of buffs on screen: why, the picture's
+    /// height and the height that would read (small-buff-timer.plan.md). Once per pick.</summary>
+    public event Action<BuffTimerTrouble, int, int>? BuffTimersUnread;
+
+    BuffTimerWatch _buffTimerWatch = BuffTimerWatch.Start;   // engine thread only; started again with each pick
+
+    void WatchBuffTimers(List<BuffReading> readings, TimeSpan now, double buffScale, int buffSize)
+    {
+        var (on, read) = BuffTimerWatch.Of(readings);
+        (_buffTimerWatch, var tell) = _buffTimerWatch.Step(now, on, read, buffScale);
+        if (tell is not { } trouble) return;
+        Trace.WriteLine($"[engine] test mode: no buff timer read in {BuffTimerWatch.After.TotalSeconds:0} s of buffs, {trouble} (buff scale {buffScale:0.00}, picture {_vp.Height} px high)");
+        BuffTimersUnread?.Invoke(trouble, _vp.Height, BuffTimerWatch.HeightToRead(buffSize));
+    }
+
     void LogPicture(string line)
     {
         if (line == _pictureLog) return;

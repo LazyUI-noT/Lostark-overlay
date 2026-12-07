@@ -20,22 +20,23 @@ namespace GaugeOverlay.App.UI;
 /// (SettingsWindow.RecordView.cs).</summary>
 public partial class SettingsWindow
 {
-    const string AreaRecords = "타임라인";
+    const string AreaRecords = "원정대 · 타임라인";   // was 타임라인 and 원정대, two pages (roster-timeline.plan.md, user 2026-12-07)
     const string TestChip = RecordCharacter.TestClass;   // the 테스트 모드 fights' chip, "[Test]" (user, 2026-11-05): no character is named that
     const string TestKey = "test/";   // a test record's key in the list (_opened, _compare): its own file names may repeat the game's
-    const string RecordsLead = "DPS 미터기가 따라간 전투를 저장합니다. 캐릭터마다 최근 기록을 정한 개수까지 남기고 오래된 것부터 지웁니다. 보관한 기록도 최근 개수에 들고, 밀려나도 보관 탭에 남습니다. 밀려난 기록과 삭제한 기록은 휴지통으로 가고, 휴지통은 매주 정한 시각에 비워집니다. " +
-        "캐릭터마다 따로 저장합니다(ESC 게임 메뉴에서 이름을 읽기 전에는 '캐릭터 불명'). 기록을 열면 파티원 모두의 DPS · 누적 피해, 내 스킬 사용, 내 공증 · 아덴 피증 · 초각스 피증 구간, 페이즈 경계를 시간 순으로 볼 수 있습니다. 휠이나 +/−로 확대하고, 끌거나 ←/→로 옮깁니다." +
+    const string RecordsLead = "DPS 미터기가 따라간 전투를 저장합니다. 캐릭터마다 최근 기록을 정한 개수까지 남기고 오래된 것부터 지웁니다. 보관한 기록도 최근 개수에 들지만 밀려나도 보관 탭에 남습니다. 밀려난 기록과 삭제한 기록은 휴지통으로 갑니다. 휴지통은 매주 정한 시각에 비웁니다. " +
+        "캐릭터마다 따로 저장합니다. ESC 게임 메뉴에서 이름을 읽기 전에는 '캐릭터 불명'에 저장합니다. 기록을 열면 파티원 모두의 DPS · 누적 피해, 내 스킬 사용, 내 공증 · 아덴피증 · 초각스 피증 구간, 페이즈 경계를 시간 순으로 보여 줍니다. 휠이나 +/−로 확대하고 끌거나 ←/→로 옮깁니다." +
         "\n\n레이드·던전에서 기록합니다(가디언 토벌 제외). 콘텐츠 이름을 못 읽으면 '알 수 없음'으로 저장되고, 줄의 편집에서 콘텐츠 · 난이도 · 결과 · 클래스를 고칠 수 있습니다." +
         "\n\n전분이 새로 시작되면 앞 전투를 저장합니다. 새 보스가 같으면(재도전) 실패, 다르면(다음 관문) 클리어입니다." +
         "\n\n다음 기록이 없으면, 보스의 마지막 HP가 500억(작은 보스는 최대 HP의 5%) 아래이거나 보스 체력바가 3초 넘게 사라졌을 때 클리어입니다.";
     readonly CardStack _secRecords = new();
     readonly TimelineView _timeline = new() { Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Tight) };
     readonly List<string> _compare = [];
-    string? _opened, _timelineShows, _recordChar, _registerNote;
+    string? _opened, _timelineShows, _recordChar;
     int _comparePhase;
     bool _keptTab, _hasIcons, _recordsHooked;
     bool? _useIcons;   // 아이콘 / 키 as picked on this fight; null: icons when the fight has any
     double _listScroll;
+    const double RecordTextWidth = 640;   // the fight's two lines; was 520 before the share moved beside the clear time
     FightRecord? _firstPick;   // the list's first 비교 pick: only its raid's rows offer 비교
 
     /// <summary>Where the fights are saved; null: none (the area says so).</summary>
@@ -56,7 +57,7 @@ public partial class SettingsWindow
 
     static bool IsImported(string key) => key.StartsWith(ImportKey);
 
-    /// <summary>What my lane draws per slot (skill-icons.plan.md, Core SkillFaces): this PC's saved icon (스킬 등록, by the record's
+    /// <summary>What my lane draws per slot (skill-icons.plan.md, Core SkillFaces): this PC's saved icon (아이콘 다시 읽기, by the record's
     /// class and 직업각인) when it shows the fight's skill, else that skill's icon fetched from Smilegate's CDN (requested here when
     /// missing; the face swaps when it lands), else a name chip; slots the fight doesn't know keep the saved icon, else the key.</summary>
     Dictionary<SlotId, TimelineView.SlotFace> RecordIcons(FightRecord r)
@@ -133,14 +134,12 @@ public partial class SettingsWindow
     /// <summary>A fight was saved: the list again (from any thread).</summary>
     public void RefreshRecords() => Dispatcher.BeginInvoke(FillRecords);
 
-    /// <summary>The label of the character being played now (the active class and 직업각인).</summary>
-    string ActiveLabel() => RecordCharacter.Label(_chars.Active?.Class, _chars.Active?.Subclass);
-
     /// <summary>The page was entered from the menu: the list, with the current character's chip picked.</summary>
     void EnterRecords()
     {
-        (_recordChar, _opened, _registerNote, _editing) = (null, null, null, null);   // back from another page: an unapplied edit is 취소
+        (_recordChar, _opened, _editing) = (null, null, null);   // back from another page: an unapplied edit is 취소
         _compare.Clear();
+        ResetListPicks();
         FillRecords();
     }
 
@@ -164,66 +163,105 @@ public partial class SettingsWindow
         else FillTimeline(all);
     }
 
-    /// <summary>The list: the settings above it, then the picked character's fights (chips, tabs, rows).</summary>
+    /// <summary>원정대 · 타임라인 (roster-timeline.plan.md): the 원정대 cards, the picked character's fights (or, in ✎ 원정대 편집, its
+    /// editor), then 설정 folded at the bottom.</summary>
     void FillList(IReadOnlyList<(string File, FightRecord Record)> all)
     {
-        var p = Refill(_secRecords, AreaRecords, RecordsLead);
-        p.Children.Add(SliderRow("글자 크기", Settings.MinRecordFont, Settings.MaxRecordFont,
-            Math.Clamp(_s.RecordFontPercent, Settings.MinRecordFont, Settings.MaxRecordFont), 10, v => $"{v:0}%", v => _s.RecordFontPercent = (int)v, Changed));
-        p.Children.Add(SliderRow("멈춤 허용", Settings.MinRecordPause, Settings.MaxRecordPause, Math.Clamp(_s.RecordPauseSeconds, Settings.MinRecordPause, Settings.MaxRecordPause), 10,
-            v => $"{v:0}초", v => _s.RecordPauseSeconds = (int)v, Changed,
-            "전멸 등으로 타이머가 멈추거나 컷신 · 인벤토리에 가려지면 이 시간만큼 기다렸다가 전투를 끝냅니다."));
-        p.Children.Add(KeepSlider());
+        var p = Refill(_secRecords, AreaRecords, RosterLead);
         var chips = ChipsOf(all);
         var bin = BinRecords();
-        var names = chips.Select(c => c.Character).Concat(bin.Count > 0 ? [BinChip] : []).ToList();
-        if (names.Count == 0) { p.Children.Add(ShareRow([])); p.Children.Add(Note("저장된 기록이 없습니다.")); return; }
-        string picked = _recordChar is { } was && names.Contains(was) ? was : names[0];
+        string? picked = PickedOf(chips, bin.Count);
         _recordChar = picked;
-        p.Children.Add(ChipRow(chips, picked, bin.Count));
-        if (picked == BinChip) { FillBin(p, bin); return; }
-        var fights = all.Where(x => ChipOf(x) == picked).ToList();
-        bool imported = picked == ImportChip;   // all kept until deleted: no 자동 / 보관 tabs
-        if (!imported) p.Children.Add(TabRow(fights));
-        var listed = imported ? fights : _keptTab ? KeptTabOf(fights) : RecentOf(fights);
-        bool prunes = !imported && picked != TestChip;   // 테스트 mixes characters
-        _goesNext = prunes ? [.. RecordStore.GoesNext(fights, Held, x => x.Record.Kept, _s.RecordKeep).Select(x => x.File)] : [];
-        var raids = Homework?.Raids ?? [];
-        var groups = _s.RecordSortByRaid
-            ? RaidOrder.Group(listed, x => x.Record.Gate, x => x.Record.Difficulty, RaidGates, raids, _s.RecordRaidOrder)
-            : [(null, listed)];
-        var shown = groups.SelectMany(g => g.Fights).ToList();
-        p.Children.Add(ShareRow(shown));
-        if (shown.Count == 0) p.Children.Add(Note(_keptTab ? "보관한 기록이 없습니다." : "최근 기록이 없습니다."));
-        _firstPick = _compare.Count > 0 ? all.FirstOrDefault(x => x.File == _compare[0]).Record : null;   // read once, for every row's 비교
-        foreach (var (raid, inRaid) in groups)
-        {
-            if (_s.RecordSortByRaid) p.Children.Add(RaidHeader(raid, raids));
-            foreach (var (file, r) in inRaid)
-            {
-                (UIElement Panel, UIElement[] Buttons)? editor = file == _editing ? RecordEditor(file, r, all) : null;
-                p.Children.Add(RecordRow(file, r, editor?.Buttons));
-                if (editor is { } e) p.Children.Add(e.Panel);
-            }
-        }
+        p.Children.Add(RosterArea(all, picked));
+        if (OtherChips(chips, picked, bin.Count) is { } others) p.Children.Add(others);
+        if (_rosterEdit) RosterEditor(p, picked);
+        else if (picked == BinChip) FillBin(p, bin);
+        else FightsArea(p, all, picked);
+        var settings = RosterSettings(p);
+        settings.Children.Add(SliderRow("글자 크기", Settings.MinRecordFont, Settings.MaxRecordFont,
+            Math.Clamp(_s.RecordFontPercent, Settings.MinRecordFont, Settings.MaxRecordFont), 10, v => $"{v:0}%", v => _s.RecordFontPercent = (int)v, Changed));
+        settings.Children.Add(SliderRow("멈춤 허용", Settings.MinRecordPause, Settings.MaxRecordPause, Math.Clamp(_s.RecordPauseSeconds, Settings.MinRecordPause, Settings.MaxRecordPause), 10,
+            v => $"{v:0}초", v => _s.RecordPauseSeconds = (int)v, Changed,
+            "전멸 등으로 타이머가 멈추거나 컷신 · 인벤토리에 가려지면 이 시간만큼 기다렸다가 전투를 끝냅니다."));
+        settings.Children.Add(KeepSlider());
+        settings.Children.Add(Check("실시간 비교", _s.MeterCompareOn, v => _s.MeterCompareOn = v, Changed, MeterCompareHelp));
+        settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
+            "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
+        settings.Children.Add(Note(RecordsLead));
+        settings.Children.Add(Note(HomeworkLead));
+        settings.Children.Add(CapsulePalette());
     }
 
-    /// <summary>레이드순's heading over a raid's fights: its name, and ▲ ▼ moving the raid, its gates and difficulties with it
-    /// (user, 2026-11-11). Null raid: the fights of no known raid, last, not movable.</summary>
-    UIElement RaidHeader(HomeworkRaid? raid, IReadOnlyList<HomeworkRaid> raids)
+    /// <summary>The character shown: the one picked before while it still has a card or fights, else the one being played, else the
+    /// first card, else the first with fights. A hidden character without its card (숨긴 캐릭터 보기 off) is never kept picked: its
+    /// fights would show under no highlighted card.</summary>
+    string? PickedOf(IReadOnlyList<RecordChip> chips, int binCount)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, Tokens.Space.Block, 0, Tokens.Space.Hair) };
-        row.Children.Add(new TextBlock { Text = raid?.Name ?? "그 밖의 콘텐츠", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        if (raid is null) return row;
-        foreach (var (glyph, step, tip) in new[] { ("▲", -1, "이 레이드를 위로"), ("▼", 1, "이 레이드를 아래로") })
-        {
-            var move = new Button { Content = glyph, Margin = new(Tokens.Space.Gap, 0, 0, 0), Padding = new(Tokens.Space.Gap, 0, Tokens.Space.Gap, 0), ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
-            System.Windows.Automation.AutomationProperties.SetName(move, $"{raid.Name} {tip}");
-            move.Click += (_, _) => { _s.RecordRaidOrder = [.. RaidOrder.Move(raids, _s.RecordRaidOrder, raid.Id, step)]; Changed(); FillRecords(); };
-            row.Children.Add(move);
-        }
-        return row;
+        var listed = CardOrder.TabOrder(_s.Homework.Characters, _s.Homework.Order, _s.Homework.FollowGameOrder).Where(c => !c.Hidden || _rosterShowHidden).Select(c => c.Name).ToList();
+        var hidden = _rosterShowHidden ? [] : _s.Homework.Characters.Where(c => c.Hidden).Select(c => c.Name).ToHashSet();
+        bool Known(string? name) => name is not null && !hidden.Contains(name) && (listed.Contains(name) || chips.Any(c => c.Character == name) || (name == BinChip && binCount > 0));
+        if (Known(_recordChar)) return _recordChar;
+        if (Known(Homework?.Current)) return Homework!.Current;
+        var pinned = _s.RecordPins.FirstOrDefault(listed.Contains);
+        return pinned ?? listed.FirstOrDefault() ?? chips.FirstOrDefault()?.Character;
     }
+
+    /// <summary>The picked character's fights: 정렬, the raid filter, 모든 캐릭터, then 최근 and 보관 each in its own scrolling box.</summary>
+    void FightsArea(StackPanel p, IReadOnlyList<(string File, FightRecord Record)> all, string? picked)
+    {
+        if (picked is null) { p.Children.Add(SortRow([], [])); p.Children.Add(Note("저장된 기록이 없습니다.")); return; }
+        bool imported = picked == ImportChip, test = picked == TestChip;
+        bool everyone = _allChars && !imported && !test;
+        var fights = all.Where(x => everyone ? !x.File.StartsWith(TestKey) && !IsImported(x.File) : ChipOf(x) == picked).ToList();
+        var byCharacter = fights.GroupBy(ChipOf).Select(g => g.ToList()).ToList();
+        var recent = imported ? fights : [.. byCharacter.SelectMany(RecentOf)];
+        int recentCount = recent.Count(x => !Held(x));   // the held fight is not one of the N
+        var kept = imported ? [] : KeptTabOf(fights);
+        var pool = recent.Concat(kept).DistinctBy(x => x.File).ToList();
+        var raids = Homework?.Raids ?? [];
+        var raidChips = RecordFilter.Raids(pool, x => x.Record, RaidGates, raids, _s.RecordRaidOrder);
+        if (_raidFilter is not null && raidChips.All(c => c.Key != _raidFilter)) _raidFilter = null;
+        p.Children.Add(SortRow(raidChips, pool));
+        recent = Sorted(RecordFilter.ByRaid(recent, x => x.Record, RaidGates, raids, _raidFilter));
+        kept = Sorted(RecordFilter.ByRaid(kept, x => x.Record, RaidGates, raids, _raidFilter));
+        bool prunes = !imported && !test;   // 테스트 mixes characters
+        _goesNext = prunes ? [.. byCharacter.SelectMany(f => RecordStore.GoesNext(f, Held, x => x.Record.Kept, _s.RecordKeep)).Select(x => x.File)] : [];
+        _allRows = all;
+        _selected.IntersectWith(recent.Concat(kept).Select(x => x.File));
+        _firstPick = _compare.Count > 0 ? all.FirstOrDefault(x => x.File == _compare[0]).Record : null;   // read once, for every row's 비교
+        _editorPlaced = false;
+        int keep = Math.Clamp(_s.RecordKeep, RecordStore.MinKeep, RecordStore.MaxKeep);
+        if (imported) { p.Children.Add(Scrolling(Column(RecordColumn.Imported, $"가져온 기록 ({recent.Count})", recent, all))); return; }
+        p.Children.Add(TwoColumns(
+            Scrolling(Column(RecordColumn.Recent, everyone ? $"최근 ({recentCount})" : $"최근 ({recentCount}/{keep})", recent, all)),
+            Scrolling(Column(RecordColumn.Kept, $"보관 ({kept.Count})", kept, all)), Body.ActualWidth));
+    }
+
+    List<(string File, FightRecord Record)> Sorted(IEnumerable<(string File, FightRecord Record)> rows) =>
+        [.. RecordSort.Sort(rows, x => x.Record, _order, _supportFirst, IsSupport)];
+
+    bool IsSupport(FightRecord r) => MenuPower.RoleIn(_chars.Classes, CombatPowerBook.KeyOf(r.MySubclass)) == Role.서포터;
+
+    /// <summary>A column in its own box that scrolls (user, 2026-12-07: 최근 and 보관 scroll apart, not with the page).</summary>
+    static ScrollViewer Scrolling(FrameworkElement column)
+    {
+        var view = new ScrollViewer
+        {
+            Content = column, MaxHeight = FightsBoxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly, Padding = new(0, 0, Tokens.Space.Tight, 0),
+        };
+        // At an end, the wheel goes on to the page.
+        view.PreviewMouseWheel += (_, e) =>
+        {
+            bool atEnd = e.Delta > 0 ? view.VerticalOffset <= 0 : view.VerticalOffset >= view.ScrollableHeight;
+            if (!atEnd) return;
+            e.Handled = true;
+            view.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = view });
+        };
+        return view;
+    }
+
+    const double FightsBoxHeight = 560;
 
     /// <summary>The chip a fight is listed under: its character, 테스트 for a 테스트 모드 fight, [가져옴] for an imported one.</summary>
     static string ChipOf((string File, FightRecord Record) x) =>
@@ -240,22 +278,19 @@ public partial class SettingsWindow
         return chips;
     }
 
-    UIElement ChipRow(IReadOnlyList<RecordChip> chips, string picked, int binCount)
+    /// <summary>[Test], [가져옴] and 휴지통 under the cards: kept apart from the characters.</summary>
+    UIElement? OtherChips(IReadOnlyList<RecordChip> chips, string? picked, int binCount)
     {
-        var row = new WrapPanel { Margin = new(0, Tokens.Space.Tight, 0, Tokens.Space.Gap) };
+        var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Gap) };
         void Add(string key, string text)
         {
             var chip = Toggle(text, "recordChip", key == picked);
-            chip.Checked += (_, _) => { (_recordChar, _editing) = (key, null); _compare.Clear(); FillRecords(); };
+            chip.Checked += (_, _) => PickCharacter(key);
             row.Children.Add(chip);
         }
-        foreach (var c in chips) Add(c.Character, $"{c.Character} {c.Auto + c.Kept}");
-        if (binCount > 0)
-        {
-            Add(BinChip, $"휴지통 {binCount}");
-            ((FrameworkElement)row.Children[^1]).Margin = new(Tokens.Space.Block, 0, Tokens.Space.Gap, Tokens.Space.Gap);   // set apart: not a character
-        }
-        return row;
+        foreach (var c in chips.Where(c => c.Character is TestChip or ImportChip)) Add(c.Character, $"{c.Character} {c.Auto + c.Kept}");
+        if (binCount > 0) Add(BinChip, $"휴지통 {binCount}");
+        return row.Children.Count == 0 ? null : row;
     }
 
     /// <summary>최근 기록 남기기. Lowered (on release: a drag passes many numbers), every character's unkept fights past the new
@@ -286,28 +321,6 @@ public partial class SettingsWindow
         return row;
     }
 
-    UIElement TabRow(IReadOnlyList<(string File, FightRecord Record)> fights)
-    {
-        int recent = RecentOf(fights).Count(x => !Held(x));   // the held fight is not one of the N
-        int kept = KeptTabOf(fights).Count;
-        var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Gap) };
-        var autoTab = Toggle($"최근 ({recent}/{Math.Clamp(_s.RecordKeep, RecordStore.MinKeep, RecordStore.MaxKeep)})", "recordTab", !_keptTab);
-        autoTab.Checked += (_, _) => SetKeptTab(false);
-        var keptTab = Toggle($"보관 ({kept})", "recordTab", _keptTab);
-        keptTab.Checked += (_, _) => SetKeptTab(true);
-        row.Children.Add(autoTab);
-        row.Children.Add(keptTab);
-        row.Children.Add(Muted(new TextBlock { Text = "정렬", Margin = new(Tokens.Space.Card, 0, Tokens.Space.Gap, Tokens.Space.Gap), VerticalAlignment = VerticalAlignment.Center }));
-        foreach (var (byRaid, text) in new[] { (false, "날짜순"), (true, "레이드순") })
-        {
-            var sort = Toggle(text, "recordSort", _s.RecordSortByRaid == byRaid);
-            sort.ToolTip = byRaid ? "레이드별로 모읍니다. 레이드 안은 1관문부터, 관문 안은 높은 난이도부터, 최근 것부터. ▲ ▼로 레이드 순서를 바꿉니다." : "최근 것부터 보여 줍니다.";
-            sort.Checked += (_, _) => { _s.RecordSortByRaid = byRaid; Changed(); FillRecords(); };
-            row.Children.Add(sort);
-        }
-        return row;
-    }
-
     bool Held((string File, FightRecord Record) x) => RecordStore.IsHeld(StoreOf(x.File).File);
 
     /// <summary>The 최근 tab: the held fight, then the newest N saved ones, 보관 or not (RecordStore.Recent).</summary>
@@ -331,43 +344,6 @@ public partial class SettingsWindow
         FillRecords();
     }
 
-    /// <summary>One fight in the list; <paramref name="editing"/>: its editor is open, so 적용 · 취소 stand where 편집 was.</summary>
-    UIElement RecordRow(string file, FightRecord r, UIElement[]? editing)
-    {
-        var text = RecordText(file, r);
-        text.Cursor = Cursors.Hand;
-        text.Focusable = true;
-        text.MouseLeftButtonUp += (_, _) => OpenRecord(file);
-        text.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) OpenRecord(file); };
-        var (store, name) = StoreOf(file);
-        bool imported = IsImported(file);
-
-        Thickness gap = new(12, 0, 0, 0);
-        var keep = KeepButton(file, r.Kept, gap);
-        // 비교 only within one raid · gate · difficulty: once a fight is picked, only its raid's rows offer it.
-        bool comparable = _compare.Count == 0 || _compare.Contains(file) || _firstPick is { } first && Timeline.SameRaid(first, r);
-        var compare = new CheckBox
-        {
-            Content = "비교", IsChecked = _compare.Contains(file), Margin = gap, VerticalAlignment = VerticalAlignment.Center,
-            IsEnabled = comparable, Opacity = comparable ? 1 : 0.4,
-        };
-        compare.Click += (_, _) =>
-        {
-            if (!_compare.Remove(file)) _compare.Add(file);   // the second pick opens the first with it compared
-            FillRecords();
-        };
-        var edit = new Button { Content = "편집", Margin = gap, VerticalAlignment = VerticalAlignment.Center };
-        edit.Click += (_, _) => { _editing = file; FillRecords(); };   // another row's open editor closes unapplied: 취소
-        var delete = DeleteButton(gap, "휴지통으로 옮깁니다. 휴지통에서 복원을 누르면 돌아옵니다.");
-        delete.Click += (_, _) => RecordAction(() => store?.Delete(name));   // to the 휴지통: no question (user, 2026-11-10)
-        var row = new WrapPanel { Margin = new(0, Tokens.Space.Tight, 0, Tokens.Space.Tight) };
-        // An imported fight is kept until deleted and isn't mine to edit: 비교 and 삭제 only.
-        UIElement[] editButtons = editing ?? [edit];
-        foreach (var c in imported ? new UIElement[] { text, compare, delete } : [text, keep, compare, .. editButtons, delete]) row.Children.Add(c);
-        if (!imported && MeterCompareButton(file, r, gap) is { } meter) row.Children.Insert(row.Children.IndexOf(editButtons[0]), meter);
-        return NameButtons(row, r);
-    }
-
     static Button DeleteButton(Thickness margin, string tip, string label = "삭제")
     {
         var delete = new Button { Content = label, Margin = margin, VerticalAlignment = VerticalAlignment.Center, ToolTip = tip };
@@ -380,19 +356,23 @@ public partial class SettingsWindow
     static WrapPanel NameButtons(WrapPanel row, FightRecord r)
     {
         foreach (var c in row.Children.OfType<System.Windows.Controls.Primitives.ButtonBase>())
-            if (c.Content is string label)
+            if ((c.Content as string ?? System.Windows.Automation.AutomationProperties.GetName(c)) is { Length: > 0 } label)   // 보관: a grid, named
                 System.Windows.Automation.AutomationProperties.SetName(c, $"{r.StartedAt:MM-dd HH:mm} {r.Gate ?? "알 수 없음"} {label}");
         return row;
     }
 
+    /// <summary>My share, DPS and the timeline's pick after the 투사 tag: "25.5% · DPS 14.9억 · E 2.5회/분".</summary>
+    string ShareText(FightRecord r) =>
+        (r.MyShare is { } s ? $"{s * 100:0.0}%" : "–") + (Timeline.MyDps(r) is { } dps ? $" · DPS {AmountText.Dps(dps)}" : "")
+            + (ClassProfiles.WindowsOf(_s, RecordCharacter.ClassOf(r)).TimelineSkill is { } pick ? $" · {SlotKeyName(pick)} {RateOf(r, pick)}" : ""); // the timeline's pick (user, 2026-11-09)
+
     /// <summary>A fight's two lines (when, raid, length; whose and my numbers), the same in the list and the 휴지통.</summary>
     StackPanel RecordText(string file, FightRecord r, bool inBin = false)
     {
-        string share = (r.MyShare is { } s ? $"{s * 100:0.0}%" : "–") + (Timeline.MyDps(r) is { } dps ? $" · DPS {AmountText.Dps(dps)}" : "")
-            + (ClassProfiles.WindowsOf(_s, RecordCharacter.ClassOf(r)).TimelineSkill is { } pick ? $" · {SlotKeyName(pick)} {RateOf(r, pick)}" : "");   // the timeline's pick (user, 2026-11-09)
+        string share = ShareText(r);
         var text = new StackPanel
         {
-            VerticalAlignment = VerticalAlignment.Center, Width = 520,   // one width: every row's 보관 · 비교 · buttons line up (user, 2026-11-10)
+            VerticalAlignment = VerticalAlignment.Center, Width = RecordTextWidth,   // one width: every row's 보관 · 비교 · buttons line up (user, 2026-11-10)
             Background = Brushes.Transparent,
         };
         var (store, name) = StoreOf(file);
@@ -414,6 +394,7 @@ public partial class SettingsWindow
                 new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center },
                 difficulty,
                 new TextBlock { Text = $"{(int)r.Duration / 60}:{(int)r.Duration % 60:00}", VerticalAlignment = VerticalAlignment.Center },
+                ShareLine(r, share),   // beside the clear time (user, 2026-12-06)
             },
         };
         if (!inBin && _goesNext.Contains(file))   // warn before the next save deletes it, so none goes by accident
@@ -433,7 +414,7 @@ public partial class SettingsWindow
             who.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 16, Height = 16, Margin = new(0, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = RecordCharacter.ClassOf(r) });
         who.Children.Add(UiBuild.Muted(new TextBlock
         {
-            Text = $"{RecordCharacter.Of(r)}   내 몫 {share}", FontSize = Tokens.Font.Hint,
+            Text = $"{RecordCharacter.Of(r)}   {RecordCore.Line(r)}", FontSize = Tokens.Font.Hint,   // 직업각인 · 코어 · 전투력 (user, 2026-12-06)
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         }));
         // Not in the 휴지통, and not while the row's 편집 is open: a pick redraws the list, which would drop the unapplied edit.
@@ -456,35 +437,6 @@ public partial class SettingsWindow
         });
     }
 
-    /// <summary>「실시간 비교」 (user, 2026-11-11; was 미터기 비교, apart from the timeline's 비교): ticked on the one fight per
-    /// character × raid · gate · difficulty the DPS 미터기 draws as its dashed line (picked, else the newest). Ticking another picks
-    /// it; unticking the picked one goes back to the newest (lostark-api.plan.md phase 6). None for a fight without character
-    /// or gate, an imported one, or the unsaved last fight (its file is the next fight's too).</summary>
-    CheckBox? MeterCompareButton(string file, FightRecord r, Thickness margin)
-    {
-        var (store, name) = StoreOf(file);
-        if (store is null || !MeterCompare.CanChoose(r) || IsImported(file) || RecordStore.IsHeld(name)) return null;
-        var box = new CheckBox { Content = "실시간 비교", Margin = margin, VerticalAlignment = VerticalAlignment.Center };
-        bool Chosen() => MeterCompare.IsChosen(_s.MeterCompare, r, name);
-        void Show()   // read at each click too: the timeline bar's box isn't rebuilt with the list
-        {
-            bool chosen = Chosen(), inUse = MeterCompare.InUse(store.List(), _s.MeterCompare, r) == name;
-            box.IsChecked = inUse;
-            box.ToolTip = chosen ? "DPS 미터기가 이 전투와 비교합니다(고름). 끄면 이 레이드 · 관문 · 난이도의 가장 최근 전투로 돌아갑니다."
-                : inUse ? "DPS 미터기가 이 전투와 비교합니다(자동: 가장 최근). 다른 전투를 켜면 그 전투로 바뀝니다."
-                : "DPS 미터기 선그래프에 이 전투의 내 DPS를 점선으로 겹칩니다. 레이드 · 관문 · 난이도마다 하나입니다.";
-        }
-        Show();
-        box.Click += (_, _) =>
-        {
-            _s.MeterCompare = Chosen() ? MeterCompare.Auto(_s.MeterCompare, r) : MeterCompare.Choose(_s.MeterCompare, r, name);
-            Changed();
-            FillRecords();
-            Show();
-        };
-        return box;
-    }
-
     /// <summary>Demo (--record-view): opens a fight (one with 암수 when there is), or compares the two newest.</summary>
     public void DemoOpenRecord(bool compare, bool run = false)
     {
@@ -501,7 +453,7 @@ public partial class SettingsWindow
     void OpenRecord(string file)
     {
         if (_opened is null) _listScroll = Body.VerticalOffset;   // from the list, not from the timeline's side list
-        (_opened, _registerNote, _useIcons, _editing) = (file, null, null, null);
+        (_opened, _useIcons, _editing) = (file, null, null);
         _compare.Clear();
         FillRecords();
         Body.ScrollToTop();
@@ -510,7 +462,7 @@ public partial class SettingsWindow
     /// <summary>← 목록: the list again, as it was (same chip, tab and scroll).</summary>
     void CloseRecord()
     {
-        (_opened, _registerNote) = (null, null);
+        _opened = null;
         _compare.Clear();
         FillRecords();
         Dispatcher.BeginInvoke(() => Body.ScrollToVerticalOffset(_listScroll), DispatcherPriority.Loaded);
@@ -522,7 +474,11 @@ public partial class SettingsWindow
         if (Records?.List().MaxBy(x => x.Record.StartedAt) is { } newest) OpenRecord(newest.File);
     }, DispatcherPriority.ApplicationIdle);
 
+    /// <summary>Demo `--timeline-span=from,to`: a dragged range on the opened fight, for shot.ps1.</summary>
+    internal void SetTimelineSpan(double from, double to) => _timeline.DemoSpan(from, to);
+
     /// <summary>Demo `--timeline-fold=`: the timeline's folds for shot.ps1 (the names folded: skills, buffs; none for neither).</summary>
+
     internal void SetTimelineFolds(string folded) => (_timeline.SkillsFolded, _timeline.BuffsFolded) = (folded.Contains("skills"), folded.Contains("buffs"));
 
     void RecordAction(Action act)

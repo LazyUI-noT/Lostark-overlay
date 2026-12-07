@@ -173,16 +173,9 @@ public sealed partial class OverlayRenderer : FrameworkElement
     /// set the moving flags. 미터기 창: App builds MeterView once per meter status (1-2/s), each row's class included.
     /// Windows without a check (yours, 버프, 게이지, party) draw every new snapshot. status/decisions.md, "Overlay redraws".</summary>
     bool SameDrawn(Snapshot a, Snapshot b) =>
-        MeterOnly ? ReferenceEquals(a.MeterView, b.MeterView)
-        : SupportOnly ? ReferenceEquals(a.SupportBars, b.SupportBars)
-        : DebuffsOnly ? Equals(a.Debuffs, b.Debuffs)
-        : JudgmentOnly ? Equals(a.Judgment, b.Judgment) && (!Settings.Judgment.RaidOnly || SameAutoShown(a, b))
-        : AmsuOnly ? Equals(a.Amsu, b.Amsu) && a.AmsuTimed == b.AmsuTimed
-        : RingOnly ? Equals(a.Ring, b.Ring) && Equals(a.RingCue, b.RingCue) && (!Settings.Ring.RaidOnly || SameAutoShown(a, b))
-        : RaidOnly && Equals(a.Raid, b.Raid);
-
-    /// <summary>A window on 자동 redraws when where the player is changes, or the tray's 자동 → 항상 test.</summary>
-    static bool SameAutoShown(Snapshot a, Snapshot b) => Equals(a.Presence, b.Presence) && a.AutoAsAlways == b.AutoAsAlways;
+        DrawnCheck.Same(MeterOnly ? DrawnWindow.Meter : SupportOnly ? DrawnWindow.Support : DebuffsOnly ? DrawnWindow.Debuffs
+            : JudgmentOnly ? DrawnWindow.Judgment : AmsuOnly ? DrawnWindow.Amsu : RingOnly ? DrawnWindow.Ring
+            : RaidOnly ? DrawnWindow.Raid : NonCombatOnly ? DrawnWindow.NonCombat : DrawnWindow.Always, a, b, Settings.Judgment.RaidOnly, Settings.Ring.RaidOnly);
 
     /// <summary>Call after <see cref="Settings"/> changed.</summary>
     public void Refresh()
@@ -326,11 +319,12 @@ public sealed partial class OverlayRenderer : FrameworkElement
         else if (MeterOnly) DrawMeterFrame(dc, ms);
         else if (RingOnly) DrawRing(dc, now, ms, reduced);
         else if (SupportOnly) DrawSupportHp(dc, now, reduced);
+        else if (NonCombatOnly) DrawNonCombat(dc);
         else if (_layout is { } l) DrawPlayer(dc, l, now, ms, reduced);
         // 초당 그리기 횟수: one rate for every moving part; a slow fade alone at most 15 (DrawSteps).
         _frameMs = Math.Max(MinFrameMs, DrawSteps.FrameMs(Settings.DrawsPerSecond, fadeOnly: !_animating && !_moving));
         SetLoop(_moving || _animating || _blinking);
-        string part = SupportOnly ? "그리기: 서포터 창" : RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창"
+        string part = SupportOnly ? "그리기: 서포터 창" : RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창" : NonCombatOnly ? "그리기: 비전투 창"
             : BuffsOnly ? "그리기: 버프 창" : GaugeOnly ? "그리기: 게이지 창" : Peer >= 0 ? "그리기: 파티 창" : "그리기: 스킬 창";
         Services.Perf.AddCpu(part, Stopwatch.GetTimestamp() - (long)(ms * Stopwatch.Frequency / 1000.0), Services.Perf.ThreadCpu() - cpu0);
         Services.Perf.Count(part);   // draws a second, per window (perf-trace)

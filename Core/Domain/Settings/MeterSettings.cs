@@ -96,9 +96,17 @@ public sealed class MeterSettings : IWindowPlace
     /// notices a hidden bar or a kill sooner and costs a little more; 전분 itself stays once a second.</summary>
     public double HpEvery { get; set; } = DefaultHpEvery;
 
-    /// <summary>A usable interval from whatever the file or a caller holds: in range, a tenth of a second apart.</summary>
+    /// <summary>A usable interval from whatever the file or a caller holds: in range, to the millisecond (1/N s: 보스 체력 인식
+    /// is set in reads a second since 2026-12-06; an older file's 0.3 s stays 0.3 s until the slider moves).</summary>
     public static double ClampHpEvery(double seconds) =>
-        double.IsFinite(seconds) ? Math.Clamp(Math.Round(seconds, 1), MinHpEvery, MaxHpEvery) : DefaultHpEvery;
+        double.IsFinite(seconds) ? Math.Clamp(Math.Round(seconds, 3), MinHpEvery, MaxHpEvery) : DefaultHpEvery;
+
+    /// <summary>보스 체력 인식 as shown (user, 2026-12-06): reads a second, 1–10, the nearest to the interval.</summary>
+    public static int HpReads(double seconds) =>
+        Math.Clamp((int)Math.Round(1 / ClampHpEvery(seconds), MidpointRounding.AwayFromZero), 1, 10);
+
+    /// <summary>The interval for <paramref name="perSecond"/> reads a second.</summary>
+    public static double HpEveryOf(int perSecond) => ClampHpEvery(1.0 / Math.Clamp(perSecond, 1, 10));
 
     /// <summary>버프 적용률 끄기: not on the meter nor on the timeline. Apart from <see cref="BuffBars"/>, which older versions read.</summary>
     public bool BuffShareOff { get; set; }

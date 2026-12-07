@@ -72,7 +72,7 @@ public partial class App
                 else
                 {
                     _sizeYes = offer;
-                    _app._tray.Notify("전투 중: 전투가 끝나면 바꿉니다.", null, NoticeKind.Guide);
+                    _app.Tell(NoticeTopic.Sizes, "전투 중: 전투가 끝나면 바꿉니다.", NoticeKind.Guide);
                 }
             }
             finally { _offerOpen = false; }
@@ -113,8 +113,8 @@ public partial class App
             Save(now: true);
             _app._settingsWindow.Reload();
             if (asked) return;
-            if (CardOn && _guide is null) { _cardState = StatusCard.Switched(_cardState, offer); StepStatus(); }
-            else _app._tray.Notify(StatusCard.Title(new CardState(Now: CardCause.Switched, Change: offer)), null, NoticeKind.Guide);
+            if (CardOn && _settings.CardOnWrong && _guide is null) { _cardState = StatusCard.Switched(_cardState, offer); StepStatus(); }
+            else _app.Tell(NoticeTopic.Sizes, StatusCard.Title(new CardState(Now: CardCause.Switched, Change: offer)), NoticeKind.Guide);
         }
     }
 }

@@ -22,7 +22,7 @@ public partial class SettingsWindow
     void FillConnect()
     {
         var party = _s.Party;
-        var p = Refill(_secConnect, "세션", "호스트를 포함해 8명까지 참가할 수 있고, 참가 코드로 연결합니다. 호스트는 공유기에서 이 UDP 포트를 열어 두어야 합니다.");
+        var p = Refill(_secConnect, "세션", "호스트를 포함해 8명까지 참가할 수 있고, 참가 코드로 연결합니다. 자동 연결이 안 되면 호스트가 공유기에서 호스트 포트(UDP)를 열어야 합니다. 참가하면 호스트와 파티원이 서로의 IP 주소를 알게 됩니다.");
         bool inSession = _partyStatus is not null;
         bool connecting = _partyStatus is "연결 중…" or "승인 기다리는 중…" or "다시 연결 중…";
         p.Children.Add(Row("상태", Value(_partyStatus ?? "연결 안 됨")));
@@ -81,7 +81,7 @@ public partial class SettingsWindow
     {
         var party = _s.Party;
         p.Children.Add(Heading("참가 요청"));
-        p.Children.Add(Check("참가 승인제", party.ApproveJoins, v => party.ApproveJoins = v, Changed, "켜면, 내가 호스트일 때 처음 보는 기기가 참가하려 하면 화면 오른쪽 아래에 허용·거절 창이 뜹니다. 허용한 기기는 아래 신뢰한 기기에 남아 다음부터 묻지 않습니다. 끄면 참가 코드가 있는 사람은 누구나 참가합니다."));
+        p.Children.Add(Check("참가 승인제", party.ApproveJoins, v => party.ApproveJoins = v, Changed, "켜면 처음 보는 기기가 참가하려 할 때 화면 오른쪽 아래에 허용·거절 창을 띄웁니다. 내가 호스트일 때만 뜹니다. 허용한 기기는 아래 신뢰한 기기에 남아 다음부터 묻지 않습니다. 끄면 참가 코드가 있는 사람은 누구나 참가합니다."));
         if (party.TrustedDevices.Count == 0) p.Children.Add(Row("신뢰 기기", Value("없음")));
         foreach (var trusted in party.TrustedDevices.ToList())
         {
@@ -109,7 +109,7 @@ public partial class SettingsWindow
         var party = _s.Party;
         // party members are per class: a 직업각인 picked shows its class's
         string cls = ClassProfiles.Parent(ShownClass) is { } parent && parent != ClassProfiles.Template ? parent : ShownClass;
-        var p = Refill(_secMembers, $"파티원 ({ClassName(cls)})", "이 클래스 파티원의 칸입니다. '내 설정 적용'에서 켠 색·표시·크기는 내 오버레이 → 스킬 칸의 '나' 설정을 그대로 씁니다. 지금 캐릭터가 같은 클래스면 그 직업각인의 것, 아니면 마지막으로 플레이한 직업각인의 것입니다. 아래 파티원 설정은 지워지지 않습니다.");
+        var p = Refill(_secMembers, $"파티원 ({ClassName(cls)})", "이 클래스 파티원의 칸입니다. '내 설정 적용'에서 켠 색·표시·크기는 전투 캔버스 → 스킬 칸의 '나' 설정을 그대로 씁니다. 지금 캐릭터가 같은 클래스면 그 직업각인의 것, 아니면 마지막으로 플레이한 직업각인의 것입니다. 아래 파티원 설정은 지워지지 않습니다.");
         if (cls != ShownClass && ClassPicker.SharedPartyNote(_chars.Classes.FirstOrDefault(c => c.Name == cls)) is { } shared) p.Children.Add(Note(shared));
         MembersPart(p, ClassProfiles.Of(_s, cls), () => ClassProfiles.Edit(_s, cls), ClassProfiles.Of(_s, ShownClass).Mine);
 

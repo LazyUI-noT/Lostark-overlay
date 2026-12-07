@@ -35,6 +35,32 @@ public sealed class DemoSnapshots
     public static AmsuState DemoAmsu(TimeSpan at, double left, bool seen) =>
         AmsuState.None with { Up = AmsuState.None.Up.Add(Core.Vision.Bomb.암수, new BombTimer(at + Sec(left), seen ? at : at - Sec(5))) };
 
+    /// <summary>The 캐릭 정보 오버레이 sample (--noncombat, edit mode): a 브레이커 with its 전투력 and 변경점 (a gem, a tripod and an
+    /// 아크 그리드 core), its skills with one 트라이포드 changed and one number moved since the last build, costs in mana, 기력 and
+    /// 충격 as the API names them.</summary>
+    public static readonly NonCombatView DemoNonCombat = new(
+    [
+        Row("권왕의 진격", [1, 2, 1], "8.6초", "중", "기력 10"),
+        Row("연쇄 돌풍", [2, 1, null], "12.0초", "상", "충격 20") with { TripodsChanged = [false, true, false] },
+        Row("비뢰격", [1, 1, 2], "15.2초", "중상", "91") with { CooldownMove = new SkillInfoMove(1, "▼1.8") },
+        Row("휩쓸기", [3, 2, 1], "6.0초", "하", "기력 10"),
+        Row("비상격", [2, 2, 1], "20.0초", "최상", "충격 20"),
+        Row("청월난무", [1, 3, 2], "24.0초", "중", "112"),
+        Row("섬광 열파", [null, null, null], "300s", "--", "--"),
+    ], null, new("캐릭터 (브레이커 · 권왕파천무)", 4031.2, Role.딜러,
+    [
+        new("전투력 4,012.55 → 4,031.20", 1, Up: true),
+        new("질서의 해 17p → 19p · 3번 의4질3공5 → 의4질5공5", 1, Parts: [new("질서의 해", 1), new(" 17p → 19p · 3번 의4질3공5 → 의4", 0), new("질5", 1), new("공5", 0)]),
+        new("비뢰격 작 20% → 24%", 1, Up: true),
+        new("연쇄 돌풍 트라이포드 2-1-0 → 2-2-0", 0, Tripod: true),
+    ], new DateTime(2026, 12, 5, 21, 30, 0)));
+
+    /// <summary>--noncombat=note: the panel with no rows, as without an API key.</summary>
+    public static readonly NonCombatView DemoNonCombatNote = new([], "로아 API 키 없음: 설정 → 로아 API에서 키를 넣으세요.");
+
+    static NonCombatRow Row(string name, int?[] tripods, string cd, string stagger, string cost) =>
+        new(name, tripods, [false, false, false], cd, SkillInfoMove.None, stagger, SkillInfoMove.None, cost, SkillInfoMove.None);
+
     /// <summary>True when the script changed since the last call; then returns the new state.</summary>
     public bool TryNext(out Player self, out IReadOnlyList<Player> peers)
     {
@@ -292,7 +318,8 @@ public sealed class DemoSnapshots
         var snap = new Snapshot(at, [.. SlotInfo.All.Select(State)], true, 0.6, All, [.. adenSlots ?? Aden])
         {
             Buffs = Buffs(at - Sec(4), 4), Debuffs = Debuffs(at - Sec(7), 7) with { Swap = new(at, at + Sec(3)) },
-            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars
+            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars,
+            NonCombat = DemoNonCombat,
         };   // 심판 on, half its 6 s left; 줄 수 창 glowing
         var peer = snap with { AwakeningChanged = false, Gauge = 0.35 };
         return (new Player("", snap),

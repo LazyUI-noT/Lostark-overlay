@@ -70,7 +70,7 @@ public sealed partial class OverlayCanvas
     /// <summary>The window's part; the 기력·충격 창 counts as the gauge (the 아덴 게이지 page sets it).</summary>
     OverlayPart WindowPart(OverlayRenderer r) =>
         r == _buffs ? OverlayPart.Buffs : r == _gauge || r == _ring ? OverlayPart.Gauge : r == _debuffs ? OverlayPart.Debuffs : r == _judgment ? OverlayPart.Judgment : r == _amsu ? OverlayPart.Amsu
-        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r == _support ? OverlayPart.Support : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
+        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r == _support ? OverlayPart.Support : r == _noncombat ? OverlayPart.NonCombat : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
 
     /// <summary>My window draws three parts: the gauge, the buff bars (not detached) and the skill boxes.</summary>
     OverlayPart ScenePart(OverlayRenderer r, Point at) => r != _mine ? WindowPart(r) : r.PartAt(at)?.Part switch
@@ -187,6 +187,11 @@ public sealed partial class OverlayCanvas
         _faint.Children.Clear();
         _world.Children.Remove(_faint);
         _world.Children.Add(_faint);   // last: over the windows
+        foreach (var g in new[] { _grip, _gripRight, _gripBottom })   // the white squares over the names, so a name never takes their click
+        {
+            _world.Children.Remove(g);
+            _world.Children.Add(g);
+        }
         foreach (var r in all)
         {
             var part = WindowPart(r);
@@ -197,10 +202,11 @@ public sealed partial class OverlayCanvas
             double perView = 1 / (_v?.Scale ?? 1);   // view px to screen px at this zoom
             if (on)
             {
-                // The skill window is named while on too: users couldn't find 스킬창 in the picture (user, 2026-11-13).
-                if (r == _mine) AddName(" 스킬창 ", l, t, perView);
-                // So is the meter: over a busy picture it reads as the game's own UI (user, 2026-12-03). Off, it isn't drawn here.
-                else if (r == _meter) AddName($" {Tray.PartNames.First(n => n.Part == OverlayPart.Meter).Name} ", l, t, perView);
+                // The skill window is named while on too: users couldn't find 스킬창 in the picture (user, 2026-11-13). So is the
+                // meter: over a busy picture it reads as the game's own UI (user, 2026-12-03). On the editor every window is named,
+                // and the name is its handle: a drag on it moves the whole window (user, 2026-12-06).
+                if (!_scene && Named(r)) AddName($" {NameOf(r)} ", l, t, perView, r);
+                else if (r == _mine || r == _meter) AddName($" {NameOf(r)} ", l, t, perView, null);
                 continue;
             }
             var outline = new Rectangle
@@ -209,19 +215,42 @@ public sealed partial class OverlayCanvas
                 StrokeThickness = FaintStroke * perView, StrokeDashArray = [2, 1.5], IsHitTestVisible = false,
             };
             Add(outline, l, t);
-            if (r.Peer > 0) continue;
-            string name = r == _support ? "서포터 창" : Tray.PartNames.First(n => n.Part == part).Name;
-            AddName($" {name} · {(r != _support && Reads?.Invoke(part) == true ? "표시 안 함" : "꺼짐")} ", l, t, perView);
+            if (!Named(r)) continue;
+            AddName($" {NameOf(r)} · {(r != _support && Reads?.Invoke(part) == true ? "표시 안 함" : "꺼짐")} ", l, t, perView, _scene ? null : r);
         }
     }
 
+    /// <summary>Bound party windows carry one name, on the first (they move as one).</summary>
+    bool Named(OverlayRenderer r) => r.Peer <= 0 || !_s.Party.Together;
+
+    string NameOf(OverlayRenderer r) =>
+        r == _mine ? "스킬창" : r == _support ? "서포터 창"
+        : Tray.PartNames.First(n => n.Part == WindowPart(r)).Name + (r.Peer >= 0 && !_s.Party.Together ? $" {r.Peer + 1}" : "");
+
+    /// <summary>A name's place (its window's top) and, on the editor, the window a drag on it moves (null: not a handle).</summary>
+    sealed record NameTag(double Top, OverlayRenderer? R);
+
     /// <summary>A window's name just above its top-left corner (<see cref="ZoomFaint"/> keeps it there).</summary>
-    void AddName(string text, double l, double t, double perView) =>
-        Add(new TextBlock
+    void AddName(string text, double l, double t, double perView, OverlayRenderer? handle)
+    {
+        var name = new TextBlock
         {
-            Text = text, Foreground = Brushes.White, FontSize = FaintFont * perView, FontWeight = FontWeights.SemiBold, IsHitTestVisible = false,
-            Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), Tag = t,
-        }, l, t - FaintFont * perView * 1.4);
+            Foreground = Brushes.White, FontSize = FaintFont * perView, FontWeight = FontWeights.SemiBold,
+            IsHitTestVisible = handle is { IsHitTestVisible: true }, ToolTip = handle is null ? null : "끌어서 창 전체를 옮깁니다.",
+            Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), Tag = new NameTag(t, handle),
+        };
+        // A handle starts with the four-way arrow (user, 2026-12-07): it reads as "grab here"; over it the window lights up and comes forward.
+        if (handle is not null) name.Inlines.Add(new System.Windows.Documents.Run(" " + MoveGlyph) { FontFamily = IconFont, BaselineAlignment = BaselineAlignment.Center });
+        name.Inlines.Add(new System.Windows.Documents.Run(text));
+        Add(name, l, t - FaintFont * perView * 1.4);
+    }
+
+    const string MoveGlyph = "\uE7C2";   // Segoe Fluent Icons / MDL2 "Move": the four-way arrow
+    static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    /// <summary>The name tag under the pointer: its text is runs (the arrow, the name), so a click can come from a run.</summary>
+    static NameTag? TagAt(object source) =>
+        (source as TextBlock ?? (source as System.Windows.Documents.Run)?.Parent as TextBlock)?.Tag as NameTag;
 
     /// <summary>The faint outlines and names at a new zoom: only their stroke, font and the name's lift change, so a wheel
     /// tick doesn't rebuild them (<see cref="ShowFaint"/>).</summary>
@@ -231,7 +260,7 @@ public sealed partial class OverlayCanvas
         foreach (var e in _faint.Children)
         {
             if (e is Rectangle outline) outline.StrokeThickness = FaintStroke * perView;
-            else if (e is TextBlock { Tag: double t } name)
+            else if (e is TextBlock { Tag: NameTag { Top: var t } } name)
             {
                 name.FontSize = FaintFont * perView;
                 Canvas.SetTop(name, t - FaintFont * perView * 1.4);

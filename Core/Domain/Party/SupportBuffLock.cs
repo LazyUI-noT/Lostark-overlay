@@ -19,6 +19,11 @@ public static class SupportBuffIcons
 /// Not thread-safe: one caller.</summary>
 public sealed class SupportBuffLock(IReadOnlyDictionary<int, IReadOnlySet<string>>? table = null)
 {
+    /// <summary>Whether the lock watches my buff row: in a dungeon, and only while I play a dealer. Playing a support, my own
+    /// 각성기 buff is in my row too, so the lock would name me as my party's support (all six 2026-12-05 해방자 records;
+    /// support-proof.plan.md phase 0); my party's support is me then, and the panel names the others.</summary>
+    public static bool Watched(bool inDungeon, bool iAmSupport) => inDungeon && !iAmSupport;
+
     /// <summary>The buff row's read, twice a second.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromMilliseconds(500);
 

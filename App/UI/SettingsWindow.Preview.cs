@@ -42,7 +42,7 @@ public partial class SettingsWindow
         _previewDebounce.Stop();   // a change typed just before leaving: no rebuild for the page left
         _previewParts = SettingsPreview.PartsOf(_area.Name, _area.Shown);
         _previewPlace!.Visibility = Shown(EditorPlace() is not null);
-        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party or OverlayPart.Support))
+        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party or OverlayPart.Support or OverlayPart.NonCombat))
             ? "미리보기 · 예시 전투 · 창을 누르면 (또는 Space) 다음 단계로"   // OverlayCanvas.PlaysOnClick's windows
             : "미리보기 · 예시 전투";
         PreviewGone();

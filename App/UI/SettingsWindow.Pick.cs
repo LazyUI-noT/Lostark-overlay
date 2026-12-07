@@ -5,7 +5,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>편집 중's pick as 설정 shows it: a 직업각인 other than the character's shows its sample on the 내 오버레이 canvas and in
+/// <summary>편집 중's pick as 설정 shows it: a 직업각인 other than the character's shows its sample on the 전투 캔버스 canvas and in
 /// the page previews (<see cref="PreviewTarget"/>, with its saved icons), and the 칸 옵션 follow it. The real overlay is never
 /// changed by it.</summary>
 public partial class SettingsWindow
@@ -64,16 +64,14 @@ public partial class SettingsWindow
     /// <summary>Picks <paramref name="key"/> (an entry of <see cref="ClassPicker.PickerEntries"/>) in 편집 중, as the user does.</summary>
     internal void PickEntry(string key)
     {
-        if (key != ShownClass) { RecordStep(); _box = null; }   // a slot of the 직업각인 left must not stay selected
+        if (key != ShownClass) { FlushSync(); RecordStep(); _box = null; }   // FlushSync: a change still waiting goes to the others from the 직업각인 it was made in   // a slot of the 직업각인 left must not stay selected
         _classShown = key;
-        _skillsResult = null;   // the last 스킬 등록 result was for the 직업각인 shown before
         ResetBaseline();
         RefreshPick();
         RefreshBadges();
         Dispatcher.BeginInvoke(() =>
         {
-            FillClassSections(); FillBox(); FillDisplay(); FillMeter(); FillGauge(); FillCharacter(); FillFit(); RefreshInspector();   // FillDisplay: 칸 모양, 단심, 암수; FillMeter: its look; FillCharacter: 코어 빌드; FillFit: 스킬 등록
-            _pickCombo?.Focus();   // the rebuild replaced the combo the keyboard was on
+            FillClassSections(); FillBox(); FillDisplay(); FillMeter(); FillGauge(); FillCharacter(); FillFit(); RefreshInspector();   // FillDisplay: 칸 모양, 단심, 암수; FillMeter: its look; FillCharacter: 코어 빌드            _pickCombo?.Focus();   // the rebuild replaced the combo the keyboard was on
         });
     }
 

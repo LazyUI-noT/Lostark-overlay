@@ -79,6 +79,7 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     readonly List<(TimeSpan At, RecordEvent Event)> _pending = [];
     FightClockState _clock = FightClockState.None;
     bool _started, _stopped;
+    RecordProof? _proof;   // this part's 서포터 확인 (SupportProof), saved with it unsigned
     DateTime _startedAt;
     string? _gate;
     double? _hpSeen;   // the fight second the boss bar was last read
@@ -185,7 +186,7 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
         {
             if (!_started && !InRaid) return null;
             if (_stopped && _started) _phases.Add(before);   // a stop before the fight (the preparation) is no phase
-            if (!_started) (_started, _startedAt, _gate, _startedOn, _rejoined, _diedIn) = (true, wall, gate, now, _diedIn == c.Fight, null);
+            if (!_started) (_started, _startedAt, _gate, _startedOn, _rejoined, _diedIn, Part) = (true, wall, gate, now, _diedIn == c.Fight, null, Part + 1);
             _stopped = false;
             _dead = false;
             _tintMoves = status.Tinted(now) ? _tintMoves + 1 : 0;   // the bar tinted over several timer moves: a death, not what a clear's stop brings
@@ -288,6 +289,13 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     /// yet confirmed by the timer are dropped.</summary>
     public FightRecord? Finish() => End(died: false);
 
+    /// <summary>The fight part being recorded was proven a support's (SupportProof): saved with it, unsigned (App signs). Ignored
+    /// while no fight is recorded, and for another <paramref name="part"/> than the one recorded (<see cref="Part"/>).</summary>
+    public void Prove(RecordProof proof, int part) { if (_started && part == Part) _proof ??= proof; }
+
+    /// <summary>Counts the fight parts started: a 서포터 확인 belongs to one (SupportProof starts over with each).</summary>
+    public int Part { get; private set; }
+
     /// <param name="died">A death save: 실패 unless the boss was last read under the kill line (the bar gone is no clear here:
     /// it goes with the HUD).</param>
     FightRecord? End(bool died)
@@ -315,7 +323,8 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
         if (_leftFrom is { } open && end > open) _leftOut.Add(new(open, end));   // still left out at the end
         var r = new FightRecord(_startedAt, _gate, end, _phases, Me, MyClass, MySubclass,
             [.. _members.Values], _samples, _boss, _events, Cleared: cleared, AmsuOn: AmsuOn, Assumed: _leftOut.Count > 0 ? _leftOut : null,
-            Mates: _mates.Any(m => m is not null) ? _mates : null);
+            Mates: _mates.Any(m => m is not null) ? _mates : null, Proof: _proof);
+        _proof = null;
         (_events, _samples, _boss, _phases, _members, _gate, _hpSeen, _leftOut, _leftFrom) = ([], [], [], [], [], null, null, [], null);
         _mates = PartyMates.Of(null);
         _left.Clear();

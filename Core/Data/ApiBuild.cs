@@ -4,6 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace GaugeOverlay.Core.Data;
 
+/// <summary>A non-mana cost a skill's tooltip names: "기력 10 소모" → (기력, 10). 충격 and 배터리 the same way.</summary>
+public sealed record ApiCost(string Resource, int Amount);
+
 /// <summary>A tripod of a skill: tier 0–2 (1티어 … 3티어), slot 1–3, its name and text with the tags stripped.</summary>
 public sealed record ApiTripod(int Tier, int Slot, string Name, bool Picked, string Text);
 
@@ -14,7 +17,7 @@ public sealed record ApiRune(string Name, string Grade, string Text);
 /// <see cref="Awakening"/> or <see cref="HyperAwakening"/> (the tooltips name 각성기 and 초각성기). <paramref name="Cooldown"/> is the tooltip's seconds, tripods already counted;
 /// <paramref name="Mana"/> the tooltip's cost before tripods; <paramref name="Grade"/> the 무력화 grade (하 … 최상).</summary>
 public sealed record ApiSkill(string Name, string Icon, int Level, int SkillType, double? Cooldown, int? Mana, string? Grade,
-    IReadOnlyList<ApiTripod> Tripods, ApiRune? Rune)
+    IReadOnlyList<ApiTripod> Tripods, ApiRune? Rune, IReadOnlyList<ApiCost>? Costs = null)
 {
     /// <summary>초각성 스킬 (풀배럴 캐넌, 아리아).</summary>
     public const int HyperSkill = 1;
@@ -32,11 +35,22 @@ public sealed record ApiSkill(string Name, string Icon, int Level, int SkillType
 /// <summary>An ark passive node or a 각인: its name and its whole text with the tags stripped.</summary>
 public sealed record ApiNode(string Name, string Text);
 
+/// <summary>One effect of an 아크 그리드 젬: its name as the game writes it ("공격력", "보스 피해") and its level.</summary>
+public sealed record ArkEffect(string Name, int Level);
+
+/// <summary>An 아크 그리드 젬 in a core: its slot (0-based), kind ("질서" or "혼돈"), 의지력 효율, points and effects in the
+/// tooltip's order (skill-info.plan.md, phase "아크 그리드 gem changes").</summary>
+public sealed record ArkGem(int Index, string Kind, int Efficiency, int Points, ArkEffect[] Effects);
+
+/// <summary>An 아크 그리드 core: its slot (0–5), full name ("질서의 해 코어 : 전술 제어"), the points its gems give, and the gems.</summary>
+public sealed record ArkCore(int Index, string Name, int Point, ArkGem[] Gems);
+
 /// <summary>What the 스킬 정보 view needs from one armory answer: the skills, the cooldown gems by skill name (percent), 신속's
 /// cooldown percent, the ark passive nodes and the 각인, the 전투력 (null when the server gave none) and the 직업각인 (the ark
-/// passive's title, "빛의 기사").</summary>
+/// passive's title, "빛의 기사") and the 아크 그리드 cores (empty without the arkgrid filter).</summary>
 public sealed record ApiBuild(string ClassName, IReadOnlyList<ApiSkill> Skills, IReadOnlyDictionary<string, double> GemCooldown,
-    double SwiftCooldown, IReadOnlyList<ApiNode> Nodes, IReadOnlyList<ApiNode> Engravings, double? CombatPower = null, string? Subclass = null);
+    double SwiftCooldown, IReadOnlyList<ApiNode> Nodes, IReadOnlyList<ApiNode> Engravings, double? CombatPower = null, string? Subclass = null, IReadOnlyList<ArkCore>? Cores = null,
+    IReadOnlyDictionary<string, double>? GemDamage = null);
 
 /// <summary>Reading the skill part of an armory answer (filters combat-skills, gems, profiles, engravings, arkpassive). The
 /// tooltips are JSON in a string with HTML inside: only their text is read, by the Korean phrases the game writes.</summary>
@@ -45,10 +59,16 @@ public static partial class ApiBuildParse
     [GeneratedRegex("<[^>]+>")] private static partial Regex Tag();
     [GeneratedRegex(@"재사용 대기시간 (?:(\d+)분)? ?(?:(\d+(?:\.\d+)?)초)?")] private static partial Regex Cooldown();
     [GeneratedRegex(@"마나 (\d+) 소모")] private static partial Regex Mana();
+    /// <summary>The other costs (브레이커's 기력 and 충격, armory-breaker.json; 배터리 by the same words, no sample yet).</summary>
+    [GeneratedRegex(@"(기력|충격|배터리) (\d+) 소모")] private static partial Regex OtherCost();
     [GeneratedRegex("무력화 : (최상|중상|상|중|하)")] private static partial Regex Grade();
     [GeneratedRegex(@"재사용 대기시간 (\d+(?:\.\d+)?)% 감소")] private static partial Regex GemCd();
+    [GeneratedRegex(@"^피해 (\d+(?:\.\d+)?)% 증가")] private static partial Regex GemDmg();
     [GeneratedRegex(@"스킬 재사용 대기시간이 (\d+(?:\.\d+)?)% 감소")] private static partial Regex SwiftCd();
     [GeneratedRegex(@"""NameTagBox"",""value"":""([^""]+)""")] private static partial Regex NameTag();
+    [GeneratedRegex(@"의지력 효율 (\d+)")] private static partial Regex GemEfficiency();
+    [GeneratedRegex(@"(질서|혼돈) 포인트 : (\d+)")] private static partial Regex GemPoints();
+    [GeneratedRegex(@"\[([^\]]+)\] Lv\.(\d+)")] private static partial Regex GemEffect();
 
     /// <summary>The build; null when the answer has no skills (unknown character, malformed answer).</summary>
     public static ApiBuild? Parse(string json)
@@ -65,8 +85,8 @@ public static partial class ApiBuildParse
             var cls = hasProfile ? Str(p, "CharacterClassName") ?? "" : "";
             double? power = hasProfile ? Number(p, "CombatPower") : null;
             string? subclass = root.TryGetProperty("ArkPassive", out var ark) && ark.ValueKind == JsonValueKind.Object && Str(ark, "Title") is { Length: > 0 } t ? t : null;
-            return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], Gems(root), Swift(root), Nodes(root), Engravings(root),
-                power is > 0 ? power : null, subclass);
+            return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], Gems(root, GemCd()), Swift(root), Nodes(root), Engravings(root),
+                power is > 0 ? power : null, subclass, Cores(root), Gems(root, GemDmg()));
         }
     }
 
@@ -85,7 +105,15 @@ public static partial class ApiBuildParse
         ApiRune? rune = s.TryGetProperty("Rune", out var r) && r.ValueKind == JsonValueKind.Object && Str(r, "Name") is { Length: > 0 } rn
             ? new ApiRune(rn, Str(r, "Grade") ?? "", Plain(Str(r, "Tooltip"))) : null;
         return new ApiSkill(name, Str(s, "Icon") ?? "", Int(s, "Level"), Int(s, "SkillType"), Seconds(text), Mana().Match(text) is { Success: true } m && int.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var mana) ? mana : null,
-            Grade().Match(tip) is { Success: true } g ? g.Groups[1].Value : null, tripods, rune);
+            Grade().Match(tip) is { Success: true } g ? g.Groups[1].Value : null, tripods, rune, Costs(text));
+    }
+
+    /// <summary>The tooltip's 기력 / 충격 / 배터리 costs, the first of each, in the tooltip's order; null when none.</summary>
+    static List<ApiCost>? Costs(string text)
+    {
+        var list = OtherCost().Matches(text).GroupBy(m => m.Groups[1].Value)
+            .Select(g => new ApiCost(g.Key, int.Parse(g.First().Groups[2].Value, CultureInfo.InvariantCulture))).ToList();
+        return list.Count > 0 ? list : null;
     }
 
     /// <summary>The first "재사용 대기시간 1분 12초" / "16초" / "5분" in the text, as seconds.</summary>
@@ -101,7 +129,9 @@ public static partial class ApiBuildParse
         return null;
     }
 
-    static Dictionary<string, double> Gems(JsonElement root)
+    /// <summary>Per skill, the highest percent a gem line matching <paramref name="pattern"/> gives: 작 (재사용 대기시간 % 감소) or 겁
+    /// (피해 % 증가).</summary>
+    static Dictionary<string, double> Gems(JsonElement root, Regex pattern)
     {
         var gems = new Dictionary<string, double>();
         if (!root.TryGetProperty("ArmoryGem", out var g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("Effects", out var e)
@@ -111,11 +141,30 @@ public static partial class ApiBuildParse
         {
             if (s.ValueKind != JsonValueKind.Object || Str(s, "Name") is not { Length: > 0 } name || !s.TryGetProperty("Description", out var d) || d.ValueKind != JsonValueKind.Array) continue;
             foreach (var line in d.EnumerateArray())
-                if (line.ValueKind == JsonValueKind.String && GemCd().Match(Plain(line.GetString())) is { Success: true } m
+                if (line.ValueKind == JsonValueKind.String && pattern.Match(Plain(line.GetString())) is { Success: true } m
                     && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
                     gems[name] = Math.Max(gems.GetValueOrDefault(name), pct);
         }
         return gems;
+    }
+
+    /// <summary>The 아크 그리드 cores by slot; a gem whose tooltip doesn't name its 효율 and points is left out.</summary>
+    static List<ArkCore> Cores(JsonElement root)
+    {
+        if (!root.TryGetProperty("ArkGrid", out var g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("Slots", out var slots) || slots.ValueKind != JsonValueKind.Array)
+            return [];
+        return [.. slots.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object && Str(s, "Name") is { Length: > 0 })
+            .Select(s => new ArkCore(Int(s, "Index"), Str(s, "Name")!, Int(s, "Point"),
+                s.TryGetProperty("Gems", out var gems) && gems.ValueKind == JsonValueKind.Array ? [.. gems.EnumerateArray().Select(Gem).OfType<ArkGem>()] : []))];
+    }
+
+    static ArkGem? Gem(JsonElement g)
+    {
+        if (g.ValueKind != JsonValueKind.Object) return null;
+        var text = Plain(Str(g, "Tooltip"));
+        if (GemEfficiency().Match(text) is not { Success: true } e || GemPoints().Match(text) is not { Success: true } p) return null;
+        return new ArkGem(Int(g, "Index"), p.Groups[1].Value, int.Parse(e.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(p.Groups[2].Value, CultureInfo.InvariantCulture),
+            [.. GemEffect().Matches(text).Select(m => new ArkEffect(m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)))]);
     }
 
     static double Swift(JsonElement root)

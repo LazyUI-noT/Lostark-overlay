@@ -52,6 +52,8 @@ public static partial class FeatureMap
         [("party", "peers", true)] = "파티원의 스킬 쿨타임과 아덴",
         [("party", "meter", true)] = "파티원의 피해량",
         [("skill", "meter", false)] = "스킬마다 쓴 횟수",
+        [("api", "noncombat", false)] = "스킬마다 쿨타임 · 무력화 · 소모 값",
+        [("skill", "noncombat", false)] = "스킬창의 어느 칸에 있는지",
     };
 
     static string OuterOf(string id) => Boxes.First(b => b.Id == id).Inside ?? id;

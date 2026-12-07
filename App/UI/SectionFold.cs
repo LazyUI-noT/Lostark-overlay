@@ -48,7 +48,9 @@ internal sealed class SectionFold
                 void Take() => header.SetSwitch(cards.HeaderSwitch);
                 Take();
                 cards.HeaderSwitchChanged += Take;
-                _unhook.Add(() => { cards.HeaderSwitchChanged -= Take; header.SetSwitch(null); });
+                void Help() => header.Help = cards.LeadHelp;   // a refill puts the heading back after this header was built
+                cards.ChildrenChanged += Help;
+                _unhook.Add(() => { cards.HeaderSwitchChanged -= Take; cards.ChildrenChanged -= Help; header.SetSwitch(null); });
             }
             var name = entry.Name;
             header.Click += (_, _) =>

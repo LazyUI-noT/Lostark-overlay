@@ -246,22 +246,30 @@ public sealed class CharacterService(Settings settings, string profilesDir)
     /// <summary>Handles a ready 초각스 slot crop (스킬창 다시 맞추기): sets the 직업각인 its icon shows when that differs from
     /// the active character's; an icon unlike every 직업각인 of a class the centre piece didn't confirm is another class, so
     /// 기본. Returns what changed, to tell the user, or null. Only for a class with an icon for every 직업각인 in
-    /// Profiles/subclass/&lt;클래스&gt;/&lt;직업각인&gt;.png.</summary>
+    /// Profiles/subclass/&lt;클래스&gt;/<직업각인>.png.</summary>
     /// <param name="greyedSkills">The skill bar is greyed out (a town): the icon is compared by its shapes alone, and when that
-    /// can't tell, its 일반 slots are looked for in each 직업각인's submitted skills (스킬 등록, SkillPool). Null in colour.</param>
+    /// can't tell, its 일반 slots are looked for in each 직업각인's learned skills (SkillPool). Null in colour.</param>
+    /// <param name="ready">The 일반 slots ready in this frame, in colour (null in 테스트 모드): a read that tells or registers the
+    /// 직업각인 adds them to its pool (SkillPoolLearning, user 2026-12-07), so a greyed bar can be told later.</param>
     /// <remarks>Skipped for a class with a 직업각인 in the history or whose 직업각인 have the same skills, unless asked for
     /// (<see cref="RedetectSubclass"/>); a 직업각인 read, or confirmed, goes into the history.</remarks>
-    public string? OnSubclassSlot(Image slot, IReadOnlyList<Image>? greyedSkills)
+    public string? OnSubclassSlot(Image slot, IReadOnlyList<Image>? greyedSkills, IReadOnlyList<Image>? ready = null)
     {
         bool asked = _redetect, quiet = _quiet;   // quiet: 로딩 뒤 자동 감지, told only when the 직업각인 changes
         (_redetect, _quiet) = (false, false);
         if (Active is not { } c || ActiveClass is not { } cls) return null;
-        if (_register) return Register(slot, greyedSkills is not null, cls, c.Subclass);
+        if (_register) return Register(slot, greyedSkills is not null, cls, c.Subclass, ready);
         if (settings.ClassDetect == ClassDetectMode.끄기 && !asked) return null;
-        if (!asked && (cls.SameSkills || cls.Remembered(settings.SubclassHistory) is not null)) return null;
         bool greyed = greyedSkills is not null;
         // Kept only once loaded, so icons added (or a file unlocked) while running are picked up at the next capture.
         if (_iconsFor != cls.Name || _icons is null) (_iconsFor, _icons) = (cls.Name, LoadIcons(cls));
+        if (!asked && (cls.SameSkills || cls.Remembered(settings.SubclassHistory) is not null))
+        {
+            // Not read for a change, but a colour 초각스 that shows the 직업각인 in use still fills its skill pool (a refit with
+            // the 직업각인 remembered is the usual capture).
+            if (ready is not null && !cls.SameSkills && _icons is not null && SubclassMatcher.Match(slot, _icons, false).Name == c.Subclass) Learn(cls, c.Subclass, ready);
+            return null;
+        }
         // ponytail: Pick runs here on the UI thread (about 25 ms, once per 스킬창 다시 맞추기); Task.Run if it shows.
         string? sub = null;
         if (_icons is not null)
@@ -284,10 +292,11 @@ public sealed class CharacterService(Settings settings, string profilesDir)
                 : $"직업각인을 알아보지 못해 {Josa.Object(c.Subclass)} 그대로 씁니다.";
             return OrbAsked ? $"{kept} 아덴 게이지가 {OrbHue.MinFill * 100:0}% 넘게 차면 게이지 색으로 직업각인을 정합니다." : kept;
         }
+        if (!greyed) Learn(cls, sub, ready);   // told by its 초각스 in colour (SkillPool.Pick only answers a greyed bar)
         if (sub != c.Subclass) return Detected(sub);
         settings.SubclassHistory[cls.Name] = sub;
         settings.GuessedCharacter = null;
-        return asked && !quiet ? $"직업각인이 {Josa.By(sub)} 맞습니다." : null;
+        return asked && !quiet ? $"직업각인은 {Josa.Subject(sub)} 맞습니다." : null;
     }
 
     bool _redetect, _quiet, _register;
@@ -303,7 +312,15 @@ public sealed class CharacterService(Settings settings, string profilesDir)
     }
 
     /// <summary>Drops a 직업각인 read asked for (다시 감지, 자동 감지, 등록) and not captured yet: a pick or a refit came first.</summary>
-    public void ForgetRequests() => (_redetect, _quiet, _register, _watchTries, OrbAsked) = (false, false, false, 0, false);
+    /// <summary>Leaving 테스트 모드: nothing read or picked on the video carries over to the game (a pick's emblem to learn, the
+    /// class the video showed, pending detections).</summary>
+    public void ForgetTest()
+    {
+        (_picked, _confirmed) = (false, null);
+        ForgetRequests();
+    }
+
+    public void ForgetRequests() => (_redetect, _quiet, _register, _watchTries, _subclassOnly, OrbAsked) = (false, false, false, 0, false, false);
 
     /// <summary>클래스 인식 자동: the 초각스 about to be handled is read as by 직업각인 다시 읽기, but only the 직업각인 changes and only a
     /// change is told. Only for a class with an icon for every 직업각인 (shipped or 직업각인 등록).</summary>
@@ -315,16 +332,19 @@ public sealed class CharacterService(Settings settings, string profilesDir)
     }
 
     int _watchTries;
+    bool _subclassOnly;
 
     /// <summary>클래스 인식 자동 is waiting on a ready 초각스.</summary>
     public bool Watching => _watchTries > 0;
 
-    /// <summary>The bar came back (ClassDetect.OnBarBack): the next ready 초각스 is read for the class. False while a request of the
-    /// user's waits for it. Returns true when the engine should capture it.</summary>
-    public bool WatchClass()
+    /// <summary>The bar came back (ClassDetect.OnBarBack): the next ready 초각스 is read for the class, or with
+    /// <paramref name="subclassOnly"/> (in a dungeon) for the 직업각인 only. False while a request of the user's waits for it.
+    /// Returns true when the engine should capture it.</summary>
+    public bool WatchClass(bool subclassOnly = false)
     {
+        if (subclassOnly && Watching) _subclassOnly = true;   // entering a dungeon: a running watch no longer switches the class
         if (_register || _redetect) return false;
-        _watchTries = ClassDetect.MaxTries;
+        (_watchTries, _subclassOnly) = (subclassOnly ? ClassDetect.MaxSubclassTries : ClassDetect.MaxTries, subclassOnly);
         return true;
     }
 
@@ -339,9 +359,11 @@ public sealed class CharacterService(Settings settings, string profilesDir)
     {
         bool watch = Watching;
         var active = ActiveClass?.Name;
-        var pick = ClassDetect.Switch(found, slots, active, greyed);
+        var pick = watch && _subclassOnly ? null : ClassDetect.Switch(found, slots, active, greyed);   // in a dungeon the class stands
         if (found.Class is not null && (pick is not null || found.Class == active)) _confirmed = found.Class;   // the 초각스 read won't call it another class
-        _watchTries = watch && ClassDetect.Unsure(found, pick, active) ? _watchTries - 1 : 0;
+        bool waits = watch && ClassDetect.WaitsForColour(found, pick, active, Active?.Subclass, greyed);
+        _watchTries = watch ? ClassDetect.TriesLeft(_watchTries, _subclassOnly, found, pick, active, Active?.Subclass, greyed) : 0;
+        if (waits) _subclassOnly = true;   // waiting for colour reads the 직업각인 only: it may end inside a dungeon
         string? note = null;
         if (pick is not null && _classes.FirstOrDefault(c => c.Name == pick.Class) is { } cls)
         {
@@ -374,7 +396,7 @@ public sealed class CharacterService(Settings settings, string profilesDir)
         return null;
     }
 
-    string Register(Image slot, bool greyed, ClassInfo cls, string sub)
+    string Register(Image slot, bool greyed, ClassInfo cls, string sub, IReadOnlyList<Image>? ready)
     {
         _register = false;
         if (greyed) return "스킬창이 회색입니다. 스킬을 쓸 수 있는 곳(마을 밖)에서 다시 누르세요.";
@@ -385,6 +407,7 @@ public sealed class CharacterService(Settings settings, string profilesDir)
             return "직업각인 아이콘을 저장하지 못했습니다: " + ex.Message;
         }
         _icons = null;   // loaded again at the next read
+        Learn(cls, sub, ready);
         settings.SubclassHistory[cls.Name] = sub;
         settings.GuessedCharacter = null;
         var missing = cls.Subclasses.Keys.Where(s => s != sub && !HasIcon(cls, s)).ToList();
@@ -399,7 +422,7 @@ public sealed class CharacterService(Settings settings, string profilesDir)
 
     /// <summary>Why the active class's 직업각인 is only picked by hand, or null.</summary>
     public string? SameSkillsNote => ActiveClass is { SameSkills: true } ? SameSkills : null;
-    const string SameSkills = "두 직업각인의 스킬이 같아 알아볼 수 없습니다. 마지막으로 고른 직업각인을 씁니다 (트레이나 설정 → 직업 인식에서 바꿀 수 있습니다).";
+    const string SameSkills = "두 직업각인의 스킬이 같아 알아볼 수 없습니다. 마지막으로 고른 직업각인을 씁니다. 트레이나 설정 → 직업 인식에서 바꿀 수 있습니다.";
 
     /// <summary>A 직업각인 read asked for (refit, 다시 읽기, 클래스 인식 자동) couldn't tell it, and the class's orb colour can
     /// (<see cref="OrbHue.For"/>, 브레이커's 성운멸쇄권): the engine reads the orb until <see cref="OnOrbSubclass"/> uses it up. Never on
@@ -426,43 +449,28 @@ public sealed class CharacterService(Settings settings, string profilesDir)
     }
 
     readonly SkillPoolStore _skills = new(SkillPoolStore.DefaultDir);
+    readonly object _skillsLock = new();
     const string NoSubclass = "캐릭터와 직업각인을 먼저 고르세요 (트레이나 설정 → 직업 인식).";
 
-    /// <summary>The played character's 직업각인, for 스킬 등록 from the tray and a fight record; null when none is picked.</summary>
-    public (ClassInfo Class, string Sub)? ActiveSkillTarget => Active is { Subclass.Length: > 0 } c && ActiveClass is { } cls ? (cls, c.Subclass) : null;
-
-    /// <summary>Why 스킬 등록 can't run for <paramref name="into"/> (none picked, or its 직업각인 have the same skills), or null.</summary>
-    public static string? SkillsBlockedFor((ClassInfo Class, string Sub)? into) =>
-        into is not { } t ? NoSubclass : t.Class.SameSkills ? SameSkills : null;
-
-    /// <summary>The skills saved by 스킬 등록 for each 직업각인 of <paramref name="cls"/> (empty when none).</summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<Image>> SavedSkills(ClassInfo cls) => _skills.Load(cls.Name, cls.Subclasses.Keys);
-
-    /// <summary>스킬 등록: adds <paramref name="ready"/> (the 일반 slots ready in colour, null when the bar is greyed out) to the pool
-    /// of <paramref name="into"/> (설정: 편집할 직업각인; tray: the played one). Returns what happened, to tell the user.</summary>
-    public string SubmitSkills(IReadOnlyList<Image>? ready, (ClassInfo Class, string Sub)? into)
+    /// <summary>스킬 등록, behind the scenes (user, 2026-12-07): a 초각스 read in colour told or registered <paramref name="sub"/>,
+    /// so the 일반 slots ready in that frame go into its pool (SkillPoolStore keeps only skills it hasn't got). Nothing is told;
+    /// a failure to save is only traced, and the next read tries again.</summary>
+    void Learn(ClassInfo cls, string sub, IReadOnlyList<Image>? ready)
     {
-        if (into is not { } t) return NoSubclass;
-        if (ready is null) return "스킬창이 회색입니다. 스킬을 쓸 수 있는 곳(마을 밖)에서 다시 누르세요.";
-        if (ready.Count == 0) return "준비된 일반스킬이 없습니다. 스킬이 준비되면 다시 누르세요.";
-        try
+        if (!SkillPoolLearning.Due(cls.SameSkills, ready)) return;   // ready is null from a greyed bar or 테스트 모드 (SkillPoolLearning.Offered)
+        string name = cls.Name;
+        // Off the UI thread: the pool is loaded, compared (SkillPool.Fresh) and new skills written. A read of the pool meanwhile
+        // (a greyed bar's SkillPool.Pick) skips a file still being written (SkillPoolStore.LoadOne).
+        _ = Task.Run(() =>
         {
-            var (added, total) = _skills.Add(t.Class.Name, t.Sub, ready);
-            return $"{t.Class.Name} · {t.Sub}: 스킬 {added}개를 추가했습니다 (모두 {total}개).";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            System.Diagnostics.Trace.WriteLine($"[skills] {ex.Message}");
-            return "스킬을 저장하지 못했습니다: " + ex.Message;
-        }
-    }
-
-    /// <summary>Empties the pool of <paramref name="into"/> (설정's 편집할 직업각인). Returns what happened, to tell the user.</summary>
-    public string ClearSkills((ClassInfo Class, string Sub)? into)
-    {
-        if (into is not { } t) return NoSubclass;
-        try { _skills.Clear(t.Class.Name, t.Sub); return $"{t.Class.Name} · {t.Sub}의 등록된 스킬을 지웠습니다."; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "스킬을 지우지 못했습니다: " + ex.Message; }
+            try
+            {
+                int added, total;
+                lock (_skillsLock) (added, total) = _skills.Add(name, sub, ready!);   // two reads close together don't both add a skill
+                if (added > 0) System.Diagnostics.Trace.WriteLine($"[skills] {name} · {sub}: +{added} (pool {total})");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.WriteLine($"[skills] {ex.Message}"); }
+        });
     }
 
     Dictionary<string, Image>? LoadIcons(ClassInfo cls)

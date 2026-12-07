@@ -3,7 +3,7 @@ using GaugeOverlay.Core.Data;
 namespace GaugeOverlay.Core.Domain;
 
 /// <summary>What 복사 copies, one by one (copy-merge.plan.md; user, 2026-11-25): a picked window brings its whole setting.</summary>
-public enum CopyWindow { 스킬칸, 배경판, 아덴게이지, 버프막대, 디버프창, 미터기, 암수, 단심, 줄수창 }
+public enum CopyWindow { 스킬칸, 배경판, 아덴게이지, 버프막대, 디버프창, 미터기, 암수, 단심, 줄수창, 비전투 }
 
 /// <summary>A 복사 of windows. <paramref name="FromClass"/> is a picker entry (<see cref="ClassPicker.PickerEntries"/>, "" = 기본);
 /// <paramref name="ToClass"/> too, null = 모든 직업각인. <paramref name="FromMembers"/> / <paramref name="ToMembers"/>: the party
@@ -34,6 +34,7 @@ public static class WindowCopy
         CopyWindow.암수 => LookGroup.암수,
         CopyWindow.단심 => LookGroup.단심,
         CopyWindow.줄수창 => LookGroup.줄수창,
+        CopyWindow.비전투 => throw new ArgumentOutOfRangeException(nameof(window), window, "one for all: not copied (Usable)"),
         _ => throw new ArgumentOutOfRangeException(nameof(window), window, null),
     };
 
@@ -47,6 +48,10 @@ public static class WindowCopy
     };
 
     /// <summary>The windows a party member has too (<see cref="MemberProfile"/>).</summary>
+    /// <summary>What 복사 and 프로필 모두 적용 offer: not 비전투, kept in the enum so a file saved on 2026-12-06 still opens; 캐릭 정보
+    /// 오버레이 is one for all (user, 2026-12-06), so there is nothing to copy.</summary>
+    public static bool Usable(CopyWindow window) => window != CopyWindow.비전투;
+
     public static bool HasMembers(CopyWindow window) => Parts(window, places: false) != 0;
 
     /// <summary>The windows <paramref name="r"/> copies: with 파티원 on a side, only those a party member has.</summary>
@@ -68,6 +73,7 @@ public static class WindowCopy
         CopyWindow.암수 => "암수",
         CopyWindow.단심 => "단심",
         CopyWindow.줄수창 => "줄 수 창",
+        CopyWindow.비전투 => "캐릭 정보 오버레이",
         _ => throw new ArgumentOutOfRangeException(nameof(window), window, null),
     };
 
@@ -83,6 +89,7 @@ public static class WindowCopy
         CopyWindow.암수 => "암수 창 표시, 표시 방식, 색, 경고, 불투명도입니다.",
         CopyWindow.단심 => "단심 켜기, 표시 방식, 색, 불투명도입니다.",
         CopyWindow.줄수창 => "줄 수 창 표시, 빛나기, 빛날 때만 표시, 빛나는 동안, 배경 색, 불투명도입니다. 프로필의 모든 직업각인이 같이 씁니다.",
+        CopyWindow.비전투 => "캐릭 정보 오버레이 켜기, 언제 보일지, 보여 줄 값, 표시할 스킬, 크기입니다.",
         _ => throw new ArgumentOutOfRangeException(nameof(window), window, null),
     };
 

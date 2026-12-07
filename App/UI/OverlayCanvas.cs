@@ -1,6 +1,7 @@
 using System.Windows;
 using GaugeOverlay.App.Platform;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using GaugeOverlay.App.Services;
@@ -13,9 +14,9 @@ namespace GaugeOverlay.App.UI;
 public readonly record struct CanvasBox(string Kind, Part? Part, int? Debuff);
 
 /// <summary>The game screen (a screenshot) with every overlay drawn where it stands. The wheel zooms around the cursor, a
-/// drag on the picture (or a right or middle drag anywhere) pans; a box drags (by its corner: resizes) on its own, the
-/// plate around the boxes moves its window, the plate's bottom-right corner scales it; arrow keys nudge what is picked
-/// (Shift: 10 px). Every edit goes straight into the <see cref="Settings"/> it was given.</summary>
+/// drag on the picture (or a right or middle drag anywhere) pans; a window's name above it, or the plate around the boxes,
+/// moves the window; a box swaps (칸 맞춤) or moves (자유 배치); only the white squares of what is picked resize it; arrow
+/// keys nudge what is picked (Shift: 10 px). Every edit goes straight into the <see cref="Settings"/> it was given.</summary>
 public sealed partial class OverlayCanvas : Border
 {
     const double Grip = 10, ZoomStep = 1.15;
@@ -32,15 +33,15 @@ public sealed partial class OverlayCanvas : Border
     readonly CharacterService _chars;
     readonly Canvas _world = new();
     readonly System.Windows.Controls.Image _shot = new() { Stretch = Stretch.UniformToFill, ClipToBounds = true };   // placed by ShowPicture: cropped to its rect, never stretched (base-image.plan.md)
-    readonly OverlayRenderer _mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _ring, _support;
+    readonly OverlayRenderer _mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _ring, _support, _noncombat;
     readonly OverlayRenderer _meter;   // the DPS 미터기 as the overlay draws it; picked and moved only in a page preview (창 위치 옮기기)
     readonly OverlayRenderer[] _peers;
     readonly bool _scene;
     // ponytail: the primary screen stands for the game's; take the game window's monitor when a screenshot is linked (phase D)
     readonly Rect _screen = new(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
-    readonly Rectangle _grip = new() { Fill = Brushes.White, Stroke = Brushes.Black, StrokeThickness = 1, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    readonly Rectangle _grip = Handle();   // the pick's white squares: the only things a mouse drag resizes by (ShowPick)
     readonly Rectangle _gripRight = Handle(), _gripBottom = Handle();   // a picked window's edge handles, where it has two sizes
-    static Rectangle Handle() => new() { Fill = Brushes.White, Stroke = Brushes.Black, StrokeThickness = 1, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    static Rectangle Handle() => new() { Fill = Brushes.White, Stroke = Brushes.Black, StrokeThickness = 1, Visibility = Visibility.Collapsed };
     // The picked box in the accent gold, as its chip in the inspector (user, 2026-11-12); the box under the pointer dashed white.
     readonly Rectangle _pick = new() { StrokeThickness = 3, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     readonly Rectangle _hover = new() { Stroke = Brushes.White, StrokeThickness = 1.5, StrokeDashArray = [3, 2], Opacity = 0.8, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
@@ -72,6 +73,7 @@ public sealed partial class OverlayCanvas : Border
         Focusable = true;   // arrow keys nudge the pick
         Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x1B, 0x1F));
         _world.Children.Add(_shot);
+        Panel.SetZIndex(_shot, PictureZ);
         _mine = Renderer(-1, buffs: false);
         _buffs = Renderer(-1, buffs: true);
         _gauge = Renderer(-1, buffs: false);
@@ -84,6 +86,8 @@ public sealed partial class OverlayCanvas : Border
         _amsu.AmsuOnly = true;
         _support = Renderer(-1, buffs: false);
         _support.SupportOnly = true;
+        _noncombat = Renderer(-1, buffs: false);
+        _noncombat.NonCombatOnly = true;
         _raid = Renderer(-1, buffs: false);
         _raid.RaidOnly = true;
         _ring = Renderer(-1, buffs: false);
@@ -92,6 +96,7 @@ public sealed partial class OverlayCanvas : Border
         _meter = Renderer(-1, buffs: false);   // drawn where it is saved, read-only (it moves on screen): the editor too
         _meter.MeterOnly = true;
         if (scene) _world.Children.Insert(0, _frame = ScreenFrame());   // under the screenshot and the windows
+        if (_frame is not null) Panel.SetZIndex(_frame, PictureZ);
         _pick.SetResourceReference(Shape.StrokeProperty, "AccentFillColorDefaultBrush");
         _world.Children.Add(_hover);
         _world.Children.Add(_pick);
@@ -99,7 +104,7 @@ public sealed partial class OverlayCanvas : Border
         _world.Children.Add(_grip);
         _world.Children.Add(_gripRight);
         _world.Children.Add(_gripBottom);
-        Play = new PreviewPlayer(_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _raid, _ring, _meter);
+        Play = new PreviewPlayer(_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _raid, _ring, _meter, _noncombat);
         if (scene)   // previews play at 초당 그리기 횟수, as the overlays do (user, 2026-11-10; was a fixed 15 fps)
         {
             double frameMs = DrawSteps.FrameMs(live.DrawsPerSecond, fadeOnly: false);
@@ -148,6 +153,22 @@ public sealed partial class OverlayCanvas : Border
 
     /// <summary>꺼진 창: windows that are off in 설정 are drawn faint (on), or not at all and not pickable (off). Not saved.</summary>
     public bool ShowOff { get => _showOff; set { _showOff = value; Relayout(); } }
+
+    /// <summary>정보 캔버스 (user, 2026-12-06): only the windows shown outside fights (캐릭 정보 오버레이); off, 전투 캔버스: every
+    /// fight window and not those. The 기능 맵 scene draws both. A change fits the view round what is drawn now.</summary>
+    public bool InfoOnly
+    {
+        get => _infoOnly;
+        set
+        {
+            if (_infoOnly == value) return;
+            _infoOnly = value;
+            Pick(null, null);
+            Relayout();
+            if (!_scene && ActualWidth > 0) { _v = FirstView(); ShowView(); }
+        }
+    }
+    bool _infoOnly;
     public bool Snap { get => _live.Overlay.LayoutSnap; set => _live.Overlay.LayoutSnap = value; }
 
     /// <summary>배치 = 자유 배치 (slot-layout.plan.md §5): a drag, nudge or Ctrl+arrow on a 내 스킬창 box moves or sizes that box
@@ -157,9 +178,16 @@ public sealed partial class OverlayCanvas : Border
     bool MovesBox(OverlayRenderer r) => BoxDragRule.MovesBox(r == _mine || r == _buffs, Free);
     public bool LinkSizes { get => _live.Overlay.LayoutLinkSizes; set => _live.Overlay.LayoutLinkSizes = value; }
 
+    /// <summary>크기 조절 (<see cref="OverlaySettings.LayoutResize"/>): off, no grip, handle or bar end resizes by mouse.</summary>
+    public bool Resizable { get => _live.Overlay.LayoutResize; set { _live.Overlay.LayoutResize = value; ShowPick(); } }
+
+    /// <summary>The picked box's frame and grips drawn again (크기 조절 changed by an undo or a profile switch).</summary>
+    public void RefreshPick() => ShowPick();
+
     OverlayRenderer Renderer(int peer, bool buffs)
     {
         var r = new OverlayRenderer { Settings = _s, Peer = peer, BuffsOnly = buffs, ShowHidden = true };
+        Panel.SetZIndex(r, BackZ);
         r.SizeChanged += (_, _) => { if (_picked?.R == r || _pickedDebuff is not null && r == _debuffs) ShowPick(); };   // the gold frame follows the window's size
         _world.Children.Add(r);
         return r;
@@ -246,6 +274,8 @@ public sealed partial class OverlayCanvas : Border
         if (r == _judgment) return On((def.Left + WindowDefaults.JudgmentRight, def.Top), _s.Judgment.Left, _s.Judgment.Top, _s.Judgment.At);
         if (r == _amsu) return On((def.Left + WindowDefaults.AmsuRight, def.Top), _s.Amsu.Left, _s.Amsu.Top, _s.Amsu.At);
         if (r == _support) return On((def.Left - WindowDefaults.AmsuRight, def.Top), _s.SupportHp.Left, _s.SupportHp.Top, _s.SupportHp.At);   // as OverlayWindow.Replace
+        if (r == _noncombat)   // as OverlayWindow.Replace
+            return On((area.Left + WindowDefaults.NonCombatLeft, area.Top + area.Height * WindowDefaults.NonCombatTop), _s.NonCombat.Left, _s.NonCombat.Top, _s.NonCombat.At);
         if (r == _ring) return On((def.Left + WindowDefaults.GaugeRight, def.Top + WindowDefaults.RingBelow), _s.Ring.Left, _s.Ring.Top, _s.Ring.At);   // as OverlayWindow.Replace
         if (r == _raid)   // as OverlayWindow.Replace
             return On((area.Left + (area.Width - r.DesiredSize.Width) / 2 + WindowDefaults.RaidRight, area.Top + WindowDefaults.RaidTop), _s.Raids.Left, _s.Raids.Top, _s.Raids.At);
@@ -291,6 +321,7 @@ public sealed partial class OverlayCanvas : Border
         else if (r == _raid) (_s.Raids.Left, _s.Raids.Top) = (left, top);
         else if (r == _ring) (_s.Ring.Left, _s.Ring.Top) = (left, top);
         else if (r == _support) (_s.SupportHp.Left, _s.SupportHp.Top) = (left, top);
+        else if (r == _noncombat) (_s.NonCombat.Left, _s.NonCombat.Top) = (left, top);
         else if (r == _meter) (_s.Meter.Left, _s.Meter.Top) = (left, top);   // only the preview's 창 위치 옮기기 drags it
         else if (_s.Party.Together)
         {
@@ -303,24 +334,26 @@ public sealed partial class OverlayCanvas : Border
     }
 
     /// <summary>The lower middle of the screen, widened to every window that is on (the DPS 미터기 stands at the right edge;
-    /// user, 2026-12-03: it should show on 내 오버레이). Windows drawn faint because they are off don't widen it.</summary>
+    /// user, 2026-12-03: it should show on 전투 캔버스). Windows drawn faint because they are off don't widen it.</summary>
     EditorView FirstView() => EditorView.Initial(ActualWidth, ActualHeight, _screen.Width, _screen.Height,
-        All.Where(r => r.Visibility == Visibility.Visible && WindowOn(r) && !Dimmed(r)).Select(Bounds));
+        All.Where(r => r.Visibility == Visibility.Visible && WindowOn(r) && !Dimmed(r)).Select(Bounds).Concat(CardBounds()));
 
     /// <summary>Redraws every overlay from the settings and puts it at its spot.</summary>
     public void Relayout()
     {
-        _mine.Visibility = Drawn(_mine, _showMine);
-        _buffs.Visibility = Drawn(_buffs, _showMine && _s.Buffs.Detached);
-        _gauge.Visibility = Drawn(_gauge, _showMine && _s.Apart);
-        _debuffs.Visibility = Drawn(_debuffs, _showMine);
-        _raid.Visibility = Drawn(_raid, _showMine);
-        _judgment.Visibility = Drawn(_judgment, _showMine);
-        _amsu.Visibility = Drawn(_amsu, _showMine);
-        _support.Visibility = Drawn(_support, _showMine);
-        _ring.Visibility = Drawn(_ring, _showMine && RingShown);
-        foreach (var p in _peers) p.Visibility = Drawn(p, _showParty);
-        _meter.Visibility = Shown(_s.Meter.On);   // the editor: not picked or moved here, and no faint outline while it is off
+        bool fight = _showMine && !_infoOnly;
+        _mine.Visibility = Drawn(_mine, fight);
+        _buffs.Visibility = Drawn(_buffs, fight && _s.Buffs.Detached);
+        _gauge.Visibility = Drawn(_gauge, fight && _s.Apart);
+        _debuffs.Visibility = Drawn(_debuffs, fight);
+        _raid.Visibility = Drawn(_raid, fight);
+        _judgment.Visibility = Drawn(_judgment, fight);
+        _amsu.Visibility = Drawn(_amsu, fight);
+        _support.Visibility = Drawn(_support, fight);
+        _noncombat.Visibility = Drawn(_noncombat, _infoOnly || _scene && _showMine);   // 정보 캔버스's own (and the map's scene)
+        _ring.Visibility = Drawn(_ring, fight && RingShown);
+        foreach (var p in _peers) p.Visibility = Drawn(p, _showParty && !_infoOnly);
+        _meter.Visibility = Shown(_s.Meter.On && !_infoOnly);   // the editor: not picked or moved here, and no faint outline while it is off
         _meter.IsHitTestVisible = false;
         var all = All;
         if (_scene) SceneVisibility(all);
@@ -347,11 +380,12 @@ public sealed partial class OverlayCanvas : Border
             }
         }
         ShowFaint(all);
+        PlaceCard();
         if ((_pickedDebuff is not null ? _debuffs : _picked?.R) is { Visibility: not Visibility.Visible }) Pick(null, null);   // its window turned off or hidden
         ShowPick();
     }
 
-    OverlayRenderer[] All => [_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _raid, _ring, _meter, .. _peers];
+    OverlayRenderer[] All => [_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _noncombat, _raid, _ring, _meter, .. _peers];
 
     static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
 
@@ -370,6 +404,8 @@ public sealed partial class OverlayCanvas : Border
             case { Kind: "Raid" } b: Pick(_raid, b.Part); break;
             case { Kind: "Ring" }: Pick(_ring, null); break;   // picked whole, as the gauge's own window
             case { Kind: "Support" }: Pick(_support, null); break;   // picked whole
+            case { Kind: "NonCombat" }: Pick(_noncombat, null); break;   // picked whole
+            case { Kind: "AppCard" } or { Kind: "Notices" }: (_picked, _pickedDebuff) = (null, null); ShowPick(); break;   // the card has no gold frame (OverlayCanvas.Card.cs)
             case { Kind: "Party" } b when _peers.Length > 0: Pick(_peers[0], b.Part); break;
             case { Kind: "BuffBar" } b when _s.Buffs.Detached: Pick(_buffs, b.Part); break;
             case { Kind: "Gauge" } when _s.Apart: Pick(_gauge, null); break;   // its own window, picked whole
@@ -395,6 +431,7 @@ public sealed partial class OverlayCanvas : Border
         : r == _raid ? new("Raid", part, null)
         : r == _ring ? new("Ring", null, null)
         : r == _support ? new("Support", null, null)
+        : r == _noncombat ? new("NonCombat", null, null)
         : r.Peer >= 0 ? new("Party", part, null)
         : part is null ? new("Plate", null, null)
         : part == Part.게이지 ? new("Gauge", part, null)
@@ -418,40 +455,70 @@ public sealed partial class OverlayCanvas : Border
         Selected?.Invoke(new("Debuff", null, d));
     }
 
-    /// <summary>Outlines the picked box; its corner grip, which resizes it, shows as a white square.</summary>
+    /// <summary>What the white squares of the pick resize (<see cref="StartGrip"/>): the window, the picked box, the picked
+    /// debuff box, or the fixed-grid bars' shared 길이 at the picked bar's end.</summary>
+    enum GripFor { None, Window, Box, Debuff, BarEnd }
+    GripFor _gripFor;
+
+    /// <summary>Outlines the pick and puts its white squares (user, 2026-12-06: only they resize, so a drag meant to move never
+    /// does): a window picked whole (by its name, its edge, or a one-size window) gets its corner and, with two sizes, its edges;
+    /// a box its corner; a fixed-grid bar its far end. None with 크기 조절 off.</summary>
     void ShowPick()
     {
+        _gripFor = GripFor.None;
         _grip.Visibility = _gripRight.Visibility = _gripBottom.Visibility = Visibility.Collapsed;
         (OverlayRenderer? On, Rect? Rect) shown = _pickedDebuff is { } d ? (_debuffs, _debuffs.DebuffRect(d))
-            : _picked is ({ } r, { } part) ? (r, r.PartRect(part))
-            : _picked is ({ } w, null) ? (w, Whole(w)) : ((OverlayRenderer?)null, (Rect?)null);   // a window picked as a whole: its plate
+            : _picked is ({ } r, { } part) && !OneSize(r) ? (r, r.PartRect(part))
+            : _picked is ({ } w, _) ? (w, Whole(w)) : ((OverlayRenderer?)null, (Rect?)null);   // a window picked as a whole: its plate
         var (on, rect) = shown;
-        if (!Outline(_pick, on, rect)) return;
-        if (_picked is ({ } sized, null) && Sizing(sized) is { } sizing) { ShowPlateHandles(sized, Whole(sized), WindowSizing.ModeOf(_s, sizing) == SizeMode.Two); return; }
-        if (rect is not { } b || on is null || _picked is (_, null)) return;   // a whole window has no box grip
-        if (on == _buffs && !Free || on == _gauge || on == _judgment || on == _amsu || on == _raid || on == _ring || on == _support || on.ShowsReceivedLayout || Previewing(on)) return;
-        double g = GripSize(b);
-        (_grip.Width, _grip.Height, _grip.StrokeThickness) = (g, g, 1 / (_v?.Scale ?? 1));
-        Canvas.SetLeft(_grip, Canvas.GetLeft(on) + b.Right - g);
-        Canvas.SetTop(_grip, Canvas.GetTop(on) + b.Bottom - g);
-        _grip.Visibility = Visibility.Visible;
+        if (!Outline(_pick, on, rect) || !Resizable || on is null || rect is not { } b || on.ShowsReceivedLayout || on == _meter) return;
+        if (_pickedDebuff is not null) { PutGrip(_grip, on, b.Right, b.Bottom, GripSize(b), Cursors.SizeNWSE); _gripFor = GripFor.Debuff; return; }
+        if (_picked is not (_, { } picked) || OneSize(on))
+        {
+            if (on.Peer >= 0) return;   // a member's size is its class's
+            ShowPlateHandles(on, b, Sizing(on) is { } sizing && WindowSizing.ModeOf(_s, sizing) == SizeMode.Two);
+            _gripFor = GripFor.Window;
+            return;
+        }
+        if (BarEnd(on, picked) is { } bar)
+        {
+            if (_drag != Drag.BarLength) _bar = bar;   // a 길이 drag keeps the bar as drawn when it began
+            var (x, y) = bar.Upright ? (b.X + b.Width / 2, b.Top) : (b.Right, b.Y + b.Height / 2);
+            PutGrip(_grip, on, x, y, Math.Min(Grip / (_v?.Scale ?? 1), Math.Min(b.Width, b.Height)), bar.Upright ? Cursors.SizeNS : Cursors.SizeWE);
+            _gripFor = GripFor.BarEnd;
+        }
+        else if (BoxDraggable(on) && on != _ring)
+        {
+            PutGrip(_grip, on, b.Right, b.Bottom, GripSize(b), Cursors.SizeNWSE);
+            _gripFor = GripFor.Box;
+        }
+    }
+
+    /// <summary>Windows of one size, whose boxes don't size on their own: picking anything in them picks the window.</summary>
+    bool OneSize(OverlayRenderer r) => Sizing(r) is not null || r == _support || r == _ring || r == _noncombat;
+
+    /// <summary>The picked fixed-grid buff bar (칸 맞춤, yours): its far end sets every bar's shared 길이; null otherwise.</summary>
+    (BuffKind Kind, Rect Rect, bool Upright)? BarEnd(OverlayRenderer r, Part part) =>
+        r.Peer < 0 && (r == _mine || r == _buffs) && !Free && !Previewing(r) && part >= FreeLayout.FirstBuff && r.PartRect(part) is { } rect
+            ? ((BuffKind)(part - FreeLayout.FirstBuff), rect, r.BuffsUpright) : null;
+
+    /// <summary>A white square of side <paramref name="g"/> centred on (<paramref name="cx"/>, <paramref name="cy"/>) of <paramref name="on"/>.</summary>
+    void PutGrip(Rectangle h, OverlayRenderer on, double cx, double cy, double g, Cursor cursor)
+    {
+        (h.Width, h.Height, h.StrokeThickness, h.Cursor) = (g, g, 1 / (_v?.Scale ?? 1), cursor);
+        Canvas.SetLeft(h, Canvas.GetLeft(on) + cx - g / 2);
+        Canvas.SetTop(h, Canvas.GetTop(on) + cy - g / 2);
+        h.Visibility = Visibility.Visible;
     }
 
     /// <summary>The white squares on a picked window's outline: the corner, and the middle of the right and bottom edges where it has two sizes.</summary>
     void ShowPlateHandles(OverlayRenderer on, Rect plate, bool edges)
     {
         double g = Math.Min(Grip / (_v?.Scale ?? 1), Math.Min(plate.Width, plate.Height) / 3);
-        void Put(Rectangle h, double cx, double cy)
-        {
-            (h.Width, h.Height, h.StrokeThickness) = (g, g, 1 / (_v?.Scale ?? 1));
-            Canvas.SetLeft(h, Canvas.GetLeft(on) + cx - g / 2);
-            Canvas.SetTop(h, Canvas.GetTop(on) + cy - g / 2);
-            h.Visibility = Visibility.Visible;
-        }
-        Put(_grip, plate.Right - g / 2, plate.Bottom - g / 2);
+        PutGrip(_grip, on, plate.Right, plate.Bottom, g, Cursors.SizeNWSE);
         if (!edges) return;
-        Put(_gripRight, plate.Right, plate.Y + plate.Height / 2);
-        Put(_gripBottom, plate.X + plate.Width / 2, plate.Bottom);
+        PutGrip(_gripRight, on, plate.Right, plate.Y + plate.Height / 2, g, Cursors.SizeWE);
+        PutGrip(_gripBottom, on, plate.X + plate.Width / 2, plate.Bottom, g, Cursors.SizeNS);
     }
 
     /// <summary>A window's plate, inside its bleed.</summary>
@@ -470,11 +537,43 @@ public sealed partial class OverlayCanvas : Border
         return true;
     }
 
+    // Layers: the picture, then the windows, the one in front above them; outlines, names, grips and the card stay at 0, over all.
+    const int PictureZ = -3, BackZ = -2, FrontZ = -1;
+    static readonly SolidColorBrush HoverFill = new(Color.FromArgb(0x55, 0xF2, 0xC0, 0x6B));   // a window lit from its name tag: gold, as the pick
+
+    /// <summary>The hover frame as a lit window (solid, filled) or as the plain dashed "what a click picks" frame.</summary>
+    void Light(bool on)
+    {
+        _hover.Fill = on ? HoverFill : null;
+        _hover.StrokeDashArray = on ? null : [3, 2];
+        _hover.StrokeThickness = on ? 2.5 / (_v?.Scale ?? 1) : 1.5;
+        if (on) _hover.SetResourceReference(Shape.StrokeProperty, "AccentFillColorDefaultBrush");
+        else _hover.Stroke = Brushes.White;
+    }
+
+    /// <summary>Brings <paramref name="r"/> over the other windows (user, 2026-12-07: hovering its name's arrow), with the
+    /// party windows it moves as one when 파티 묶기 binds them. It stays in front until another comes forward.</summary>
+    void Front(OverlayRenderer r)
+    {
+        bool stack = r.Peer >= 0 && _s.Party.Together;
+        foreach (var w in _world.Children.OfType<OverlayRenderer>())
+            Panel.SetZIndex(w, w == r || stack && w.Peer >= 0 ? FrontZ : BackZ);
+    }
+
     /// <summary>Outlines what a click at the pointer would pick (a box, else the window), with a hand: so the canvas reads as
     /// clickable (user, 2026-11-12). Nothing while ▶ runs.</summary>
     void ShowHover(System.Windows.Input.MouseEventArgs? e)
     {
         Rect? rect = null;
+        if (e is not null && TagAt(e.OriginalSource) is { R: { } named } && !Play.Running)   // a window's name: the whole window, lit and in front
+        {
+            Front(named);
+            Light(true);
+            Outline(_hover, named, Whole(named));
+            ShowKeyTip(null, default);
+            return;
+        }
+        Light(false);
         var r = e?.OriginalSource as OverlayRenderer;
         if (r is not null && e is not null && !Play.Running)
         {

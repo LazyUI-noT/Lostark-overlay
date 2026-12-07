@@ -95,7 +95,8 @@ public partial class SettingsWindow
                 };
             var picks = unsure.Where(u => u.Box.SelectedIndex >= 0 && u.Box.SelectedIndex < u.Options.Count)
                 .ToDictionary(u => u.Slot, u => u.Options[u.Box.SelectedIndex]);
-            return RecordPower.Edited(r, FightSkills.Confirm(r, edited, picks));
+            MeterRole? role = _chars.Classes.FirstOrDefault(c => c.Id == edited.MyClass)?.RoleOf(edited.MySubclass) is { } known ? known == Role.서포터 ? MeterRole.서포터 : MeterRole.딜러 : null;
+            return RecordPower.Edited(r, FightSkills.Confirm(r, RecordEdits.Reclassed(r, edited, role), picks));   // 서포터 확인 goes with a class change
         }
 
         // 적용 and 취소 sit in the fight's row, where 편집 was (user, 2026-11-09).
@@ -109,7 +110,7 @@ public partial class SettingsWindow
             // A footage fight given a real character and class leaves [Test] for that character's fights (user, 2026-11-05).
             bool toReal = store is { } t && t == TestRecords && Records is not null && edited.Character is not null && edited.MyClassName != RecordCharacter.TestClass;
             if ((toReal ? Records : store)?.WouldBin(toReal ? "" : name, edited, _s.RecordKeep) == true
-                && !Warn(WarningKind.PushToBin, "이렇게 고치면 그 캐릭터의 최근 기록 수를 넘어, 보관하지 않은 가장 오래된 기록(이 기록일 수도 있습니다)이 휴지통으로 갑니다."))
+                && !Warn(WarningKind.PushToBin, "이렇게 고치면 그 캐릭터의 최근 기록 수를 넘어, 보관하지 않은 가장 오래된 기록이 휴지통으로 갑니다. 이 기록일 수도 있습니다."))
                 return;
             if (store != TestRecords && BossBook.Taught(r, edited) is var (hp, entry))
             {
@@ -140,7 +141,7 @@ public partial class SettingsWindow
         foreach (var u in unsure) panel.Children.Add(Row($"스킬 {SlotKeyName(u.Slot)}", u.Box));
         if (proposal) panel.Children.Add(Note("추천은 스킬 아이콘으로 찾은 클래스입니다. 적용하면 그대로 확정되고, 다른 클래스를 고르면 찾은 스킬 이름은 지워집니다."));
         panel.Children.Add(Note("콘텐츠와 난이도는 목록에서 고르거나 직접 씁니다. 바꾸면 이 보스 HP를 기억해서 다음 전투부터 같은 이름으로 저장합니다. " +
-            "캐릭터를 바꾸면 그 캐릭터의 기록으로 옮깁니다. 그쪽이 가득 찼으면 가장 오래된 자동 기록이 지워집니다. 비우면 캐릭터 불명이 됩니다. 캐릭터를 고르면 저장된 클래스 · 직업각인으로 맞추고, 그 뒤에 바꿀 수 있습니다. 클래스는 스킬 아이콘에 씁니다."));
+            "캐릭터를 바꾸면 그 캐릭터의 기록으로 옮깁니다. 그 캐릭터의 기록이 가득 찼으면 가장 오래된 자동 기록을 지웁니다. 비우면 캐릭터 불명이 됩니다. 캐릭터를 고르면 클래스 · 직업각인을 저장된 값으로 맞춥니다. 그 뒤에 바꿀 수 있습니다. 클래스는 스킬 아이콘에 씁니다."));
         // 적용 lights up while a box differs from the fight as stored. Attached last, so the who → class handler above runs first.
         apply.Loaded += (_, _) => ShowUnapplied();   // the theme's colours resolve once it is in the page
         foreach (var box in new[] { dungeon, difficulty, result, character }.Concat(unsure.Select(u => u.Box)))

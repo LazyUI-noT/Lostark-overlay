@@ -1,7 +1,6 @@
 using System.Windows.Threading;
 using GaugeOverlay.App.Platform;
 using GaugeOverlay.App.Services;
-using GaugeOverlay.App.UI;
 using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
 
@@ -11,88 +10,120 @@ public partial class App
 {
     sealed partial class AppSession
     {
-        // 스킬 정보 (skill-info.plan.md): shown and hidden only by its hotkey or the tray; a fight starting leaves it open (user).
+        // 캐릭 정보 오버레이 (noncombat-overlay.plan.md) with the 스킬 정보 answers (skill-info.plan.md). One window (user,
+        // 2026-12-06): the tray's 스킬 정보 and its hotkey show it at its 정보 캔버스 spot for 보이는 시간 or until pressed again,
+        // wherever the game is (a fight starting leaves it open, as the old popup); else it shows on its own N s after a loading screen.
         SkillInfoService? _skillInfo;
-        SkillInfoWindow? _skillInfoWindow;
-        DispatcherTimer? _skillInfoTimer;
-        string? _skillInfoFor;   // whose build was last asked for; null: ask again (opened, a loading screen ended)
-        bool _skillInfoOpen;   // the user's toggle: a call landing after it was closed draws nothing
+        DispatcherTimer? _nonCombatTimer;
+        NonCombatView? _nonCombatView;
+        string? _nonCombatFor;   // whose build was last asked for; null: ask again (opened, turned on, a loading screen ended)
+        NonCombatVisibility _nonCombatVis = new();
+        Snapshot? _nonCombatMine;   // the last snapshot, to draw the panel on
+        readonly Dictionary<string, SkillInfoHistory?> _nonCombatSeen = [];   // per character, the history last looked at (변경점이 있을 때만)
+        TimeSpan _skillInfoShownFor;   // how long the panel opened by hand has been on screen
+        static readonly Snapshot NoSnapshot = new(TimeSpan.Zero, [], false, null, [], []);
 
         void WireSkillInfo()
         {
             _skillInfo = new SkillInfoService(_app.Dispatcher);
-            _skillInfoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };   // the bar's skills are matched over a few seconds; a refit moves the game area
-            _skillInfoTimer.Tick += (_, _) => DrawSkillInfo();
-            _engine.LoadingEnded += () => _app.Dispatcher.BeginInvoke(() => _skillInfoFor = null);   // the armory follows the game's save: ask again
-            _homework.Updated += DrawSkillInfo;   // another character: its skills at once
+            _homework.Updated += BuildNonCombat;   // another character: its skills at once
             _app._tray.SkillInfo += ToggleSkillInfo;
             _app._hotkeys.Pressed += action => { if (action == nameof(HotkeySettings.SkillInfo)) _app.Dispatcher.BeginInvoke(ToggleSkillInfo); };
+            _nonCombatTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _nonCombatTimer.Tick += (_, _) =>
+            {
+                if (_app._skillInfoOpen && _app.InfoOverlaysMayShow) _skillInfoShownFor += _nonCombatTimer.Interval;
+                if (_app._skillInfoOpen && NonCombatVisibility.HandOpenOver(_skillInfoShownFor, _settings.NonCombat)) ToggleSkillInfo();
+                else BuildNonCombat();
+            };
+            _nonCombatTimer.Start();
+            // Any loading screen starts the 로딩 후 timer (into a dungeon too: not known yet), and the armory is asked again.
+            _engine.LoadingEnded += () => _app.Dispatcher.BeginInvoke(() => { _nonCombatVis = _nonCombatVis.Loaded(Clock.Now(), _settings.NonCombat); _nonCombatFor = null; });
         }
 
+        /// <summary>The tray's 스킬 정보 or its hotkey: shows the panel (asking the API again) or hides it.</summary>
         void ToggleSkillInfo()
         {
-            if (_skillInfoOpen)
+            _app._skillInfoOpen = !_app._skillInfoOpen;
+            _app._tray.SetSkillInfo(_app._skillInfoOpen);
+            if (_app._skillInfoOpen) (_nonCombatFor, _skillInfoShownFor) = (null, TimeSpan.Zero);
+            BuildNonCombat();
+            _app.UpdateVisibility();
+        }
+
+        void BuildNonCombat()
+        {
+            if (!_settings.NonCombat.On && !_app._skillInfoOpen || _skillInfo is null)
             {
-                _skillInfoOpen = false;
-                _skillInfoTimer!.Stop();
-                _skillInfoWindow?.Hide();
-                _app._tray.SetSkillInfo(false);
+                (_nonCombatView, _nonCombatFor) = (null, null);
+                _nonCombatSeen.Clear();   // off: a change made meanwhile isn't news when it is turned on again
                 return;
             }
-            _skillInfoWindow ??= new SkillInfoWindow();
-            _skillInfoFor = null;
-            _skillInfoOpen = true;
-            DrawSkillInfo();
-            _skillInfoTimer!.Start();
-            _app._tray.SetSkillInfo(true);
+            try
+            {
+                var view = NonCombatViewNow(_skillInfo);
+                if (!NonCombatView.Same(view, _nonCombatView)) _nonCombatView = view;   // the same picture keeps its reference: no redraw
+            }
+            // An answer the sums can't handle is logged (type only), never a crash on every tick.
+            catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Trace.WriteLine($"[noncombat] build failed: {e.GetType().Name}"); }
+            if (_app._skillInfoOpen) PushNonCombat();   // shown by hand: drawn even while no snapshots come
         }
 
-        void DrawSkillInfo()
+        NonCombatView NonCombatViewNow(SkillInfoService service)
         {
-            if (!_skillInfoOpen || _skillInfoWindow is null || _skillInfo is null) return;
-            try { DrawSkillInfoNow(_skillInfoWindow, _skillInfo); }
-            // An answer the parse or the sums can't handle: logged (type only), never a crash on every tick.
-            catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Trace.WriteLine($"[skillinfo] draw failed: {e.GetType().Name}"); }
-        }
-
-        void DrawSkillInfoNow(SkillInfoWindow window, SkillInfoService service)
-        {
-            var fitted = _engine.FittedView();
-            var vp = fitted ?? PrimaryScreen();
             if (_homework.Current is not { } name)
             {
-                _skillInfoFor = null;
-                window.Show(SkillInfoWindow.Frame.Says(vp, "스킬 정보", "캐릭터 불명: 게임 메뉴(ESC)를 한 번 열면 누구인지 읽습니다."));
-                return;
+                _nonCombatFor = null;
+                return new([], "캐릭터 불명: 게임 메뉴(ESC)를 한 번 열면 누구인지 읽습니다.");
             }
-            if (name != _skillInfoFor)
+            if (name != _nonCombatFor)
             {
-                service.Refresh(name);
-                _skillInfoFor = name;
+                service.Refresh(name);   // skipped right after an answer
+                _nonCombatFor = name;
             }
-            var got = service.Get(name, DrawSkillInfo);
-            if (got.Build is not { } build)
-            {
-                window.Show(SkillInfoWindow.Frame.Says(vp, $"스킬 정보 · {name}", SkillInfoState(got) ?? ""));
-                return;
-            }
-            window.Show(SkillInfoFrame(vp, fitted is not null, name, build, got, service.HistoryOf(name)));
-        }
-
-        SkillInfoWindow.Frame SkillInfoFrame(Viewport vp, bool fitted, string name, ApiBuild build,
-            SkillInfoService.Result got, SkillInfoHistory? history)
-        {
+            var got = service.Get(name, BuildNonCombat);
+            var history = service.HistoryOf(name);
+            NoteChange(name, history);
+            if (got.Build is not { } build) return new([], SkillInfoState(got) ?? "불러오는 중: 로아 API에서 스킬을 받고 있습니다.");
             var before = history?.Previous?.Skills.GroupBy(s => s.Name).ToDictionary(g => g.Key, g => g.First());
-            var rows = SkillInfoPlace.Rows(SkillInfoCalc.Of(build, StaggerTable.Shipped), SkillInfoPlace.OnBar(build, OnBar()));
-            string? message = SkillInfoState(got) ?? (rows.Any(r => r.Slot is not null) ? null
-                : !fitted ? "스킬창 못 찾음: 스킬창 맞추기를 하면 키도 표시합니다."
-                : "스킬 확인 중: 스킬창의 아이콘을 읽으면 키를 표시합니다.");
-            var list = SkillInfoPlace.Ordered(rows.Concat(SkillInfoCalc.Aden(build, AdenCooldownTable.Shipped)))
-                .Select(r => new SkillInfoWindow.SkillRow(r.Slot is { } s ? KeyNames.OfSlot(_settings, s) : "", r.Info, before?.GetValueOrDefault(r.Info.Name))).ToList();
+            // a skill without skill points was taken off: not listed (user, 2026-12-06)
+            var infos = NonCombatCard.Learned(SkillInfoCalc.Of(build, StaggerTable.Shipped), build);
             var role = MenuPower.RoleIn(_characters.Classes, CombatPowerBook.KeyOf(build.Subclass));
             string sub = build.Subclass is { } t ? $"{build.ClassName} · {t}" : build.ClassName;
-            return new(vp, $"{name} ({sub})", build.CombatPower, role, message, list,
-                history?.Previous is { } prev ? SkillInfoChange.Lines(prev, history.Current) : [], history?.Previous?.At.ToLocalTime(), got.At.ToLocalTime());
+            var head = new NonCombatHead($"{name} ({sub})", build.CombatPower, role,
+                history?.Previous is { } prev ? SkillInfoChange.Lines(prev, history.Current, role) : [], history?.Previous?.At.ToLocalTime());
+            return new(NonCombatCard.Rows(infos, _settings.NonCombat, before), SkillInfoState(got), head);
+        }
+
+        /// <summary>변경점이 있을 때만: a build different from the one last looked at starts the panel's N s. The first look at a
+        /// character only notes its history.</summary>
+        void NoteChange(string name, SkillInfoHistory? history)
+        {
+            bool known = _nonCombatSeen.TryGetValue(name, out var seen);
+            _nonCombatSeen[name] = history;
+            if (known && SkillInfoChange.Found(seen, history)) _nonCombatVis = _nonCombatVis.Found(Clock.Now());
+        }
+
+        /// <summary>With each snapshot: steps when the panel shows on its own (out of dungeons and fights, N s after a loading screen
+        /// or a found change) and hands it the latest view.</summary>
+        void UpdateNonCombat(Snapshot? mine)
+        {
+            _nonCombatMine = mine;
+            var now = Clock.Now();
+            var (shows, next) = _nonCombatVis.Step(_settings.NonCombat, now, _app._inDungeon || _app._presence.InDungeon(now), _app._presence.BossUp(now));
+            _nonCombatVis = next;
+            if (shows != _app._noncombatShows)
+            {
+                _app._noncombatShows = shows;
+                _app.UpdateVisibility();
+            }
+            PushNonCombat();
+        }
+
+        void PushNonCombat()
+        {
+            var basis = _nonCombatMine ?? (_app._skillInfoOpen ? NoSnapshot : null);
+            _app._noncombat.Update(basis is null ? null : new Player("", basis with { NonCombat = _nonCombatView }));
         }
 
         /// <summary>Why there is no build, or no newer one; null while there is nothing to say.</summary>
@@ -103,18 +134,5 @@ public partial class App
             { Failed: { } s } => $"불러오지 못함: {LostArkApi.Message(s)} 스킬 정보를 다시 열면 다시 받습니다.",
             _ => null,
         };
-
-        /// <summary>The skill-icon map's names per slot (FightSkills, skill-icons.plan.md): which API skill sits where.</summary>
-        Dictionary<SlotId, string> OnBar()
-        {
-            var map = _app.SkillMap();
-            return SlotInfo.All.Where(s => map.Skill(s) is not null).ToDictionary(s => s, s => map.Skill(s)!.Name);
-        }
-
-        static Viewport PrimaryScreen()
-        {
-            var b = System.Windows.Forms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
-            return new Viewport(b.X, b.Y, b.Width, b.Height);
-        }
     }
 }

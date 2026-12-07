@@ -36,6 +36,14 @@ public static class BuffLock
     public static double? CapFor(IReadOnlyList<RaidGate> gates, BuffCapRules rules, long? bossMax, RaidGate? named, string? difficulty) =>
         RaidData.ByHp(gates, bossMax) is { } byHp ? CapFor(byHp.Gate, byHp.Difficulty, rules) : CapFor(named, difficulty, rules);
 
+    /// <summary>How far 공증's cap sits under the fight's cap, which is 낙인's (user, 2026-12-08: 95 / 90 from entry level 1740, 90 / 85 under it).</summary>
+    public const double AttackBelowBrand = 0.05;
+
+    /// <summary>The cap of <paramref name="kind"/>'s figure and bar in a fight capped at <paramref name="cap"/> (null: unlocked): 공증
+    /// <see cref="AttackBelowBrand"/> under it, the rest at it.</summary>
+    public static double? CapOf(BuffKind kind, double? cap) =>
+        cap is { } c && kind == BuffKind.공증 ? Math.Round(Math.Max(0, c - AttackBelowBrand), 6) : cap;
+
     /// <summary>A share as the label shows it: "95+%" once it would read the <paramref name="cap"/> (here 95%) or more; null: unlocked.</summary>
     public static string Figure(double share, double? cap)
     {

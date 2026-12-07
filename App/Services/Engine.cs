@@ -44,10 +44,12 @@ public sealed partial class Engine : IDisposable
         IReadOnlyCollection<SlotId>? StackSkills = null, JudgmentPlan? Judgment = null, int BuffCount = Geometry.BuffBoxCount, int BossSize = Geometry.RefBossSize,
         RaidSettings? Raids = null, IReadOnlyList<RaidGate>? RaidGates = null, IReadOnlyList<(string GateId, Image Template)>? BossNames = null,
         bool MeterOn = false, IReadOnlyDictionary<string, PixelRect>? MeterPanels = null, bool AmsuOn = false,
-        AmsuRate AmsuRate = AmsuRate.높음, int ReadsPerSecond = ReadSteps.Default, Raid DebuffPick = Raid.없음, bool PartsInRaidOnly = false,
+        int AmsuReads = AmsuPace.DefaultReads, int ReadsPerSecond = ReadSteps.Default, Raid DebuffPick = Raid.없음, bool PartsInRaidOnly = false,
         int BossCount = Geometry.MaxIconsAny, int? BossShown = null, int BuffShown = int.MaxValue, bool HomeworkRead = false, double BossHpEvery = MeterSettings.DefaultHpEvery,
         RingDefs? Ring = null, (string Below, string Above)? OrbPick = null, bool BrandOn = false, bool BuffsRaidOnly = false,
-        bool RingRaidOnly = false, bool JudgmentRaidOnly = false, bool AutoAsAlways = false, Func<double, (int Count, int Shown)>? BuffRowAt = null, bool AutoFit = false)
+        bool RingRaidOnly = false, bool JudgmentRaidOnly = false, bool AutoAsAlways = false, Func<double, (int Count, int Shown)>? BuffRowAt = null, bool AutoFit = false,
+        int SkillRate = FeatureRates.SkillDefault, int BuffRate = FeatureRates.BuffDefault, int DebuffRate = FeatureRates.DebuffDefault,
+        int AmsuSearches = AmsuPace.DefaultSearches)
     {
         /// <summary>직접 입력: the 해상도 and 21:9 given, or the game window's size while no 해상도 is picked; null when off.</summary>
         public (double Hud, ManualScreen Screen)? Manual(PixelRect client) =>
@@ -77,8 +79,6 @@ public sealed partial class Engine : IDisposable
     /// 직업각인 (SubclassMatcher). With it, when the whole bar is greyed out (SubclassMatcher.Greyed), the 일반 slots' last
     /// crops (SkillPool); else null.</summary>
     public event Action<Image, IReadOnlyList<Image>?, IReadOnlyList<Image>>? SubclassSlotCaptured;
-    /// <summary>Result of <see cref="RequestSkills"/>: the 일반 slots ready now, or null when the bar is greyed out.</summary>
-    public event Action<IReadOnlyList<Image>?>? SkillsCaptured;
     /// <summary>The orb's liquid told the 직업각인 (OrbHue, <see cref="Config.OrbPick"/>): five reads a second apart agreed.</summary>
     public event Action<string>? OrbSubclassSeen;
     /// <summary>A skill's icon as the skill bar shows it when ready (아이콘으로 표시): while a copy run is on
@@ -181,7 +181,7 @@ public sealed partial class Engine : IDisposable
     /// <summary>The HUD of the fit the reads use now (테스트 모드: the video's, kept in memory only); null before one; any thread.</summary>
     public double? FitHud => Volatile.Read(ref _fit)?.Hud;
     // Each 일반 slot's colour and crop at its last read (NaN, null until read): a greyed-out bar (a town) and its skills, sent with
-    // the 초각스 crop; the ready ones for 스킬 등록.
+    // the 초각스 crop; the ready ones go with it too (a colour read fills the 직업각인's skill pool).
     readonly double[] _skillColour = [.. Enumerable.Repeat(double.NaN, 8)];
     // Each 일반 slot's dead / disabled tint share as last read (SkillTint), and when the bar last carried the tint while on
     // screen: only for 버프 적용률 and the death save (MeterStatus.TintAt), never for cooldowns.
@@ -196,7 +196,6 @@ public sealed partial class Engine : IDisposable
     public TimeSpan ReadingSince => new(Volatile.Read(ref _readingSinceTicks));
     bool _tintLast;   // the bar's last sighting carried it: gone since, a death (MeterStatus.Died)
     readonly Image?[] _skillCrops = new Image?[8];
-    volatile bool _skillsRequested;
 
     public Engine() => _thread = new Thread(Loop) { IsBackground = true, Name = "GaugeOverlay engine", Priority = ThreadPriority.AboveNormal };
 
@@ -285,12 +284,6 @@ public sealed partial class Engine : IDisposable
     public void RequestTestRefind(IntPtr window) => Interlocked.Exchange(ref _testRefindFor, window);
 
     IntPtr _testRefindFor;   // the window picked, so a pick landing mid-step still clears that window and not the one before
-
-    /// <summary>스킬 등록: the 일반 slots ready on the next frame the bar is certainly on screen (<see cref="SkillsCaptured"/>).</summary>
-    public void RequestSkills() => _skillsRequested = true;
-
-    /// <summary>스킬 등록 gave up (no bar in time): a later frame mustn't answer the next request early.</summary>
-    public void CancelSkills() => _skillsRequested = false;
 
     /// <summary>After a character is picked by hand: capture the emblem (learned for it) but not the 직업각인, so the
     /// pick holds until the next 스킬창 다시 맞추기.</summary>
@@ -393,7 +386,7 @@ public sealed partial class Engine : IDisposable
         if (Interlocked.Exchange(ref _shotFor, null) is { } missed) ScreenshotCaptured?.Invoke(missed, null, default);
     }
 
-    /// <summary>A step allowed to read the screen: the requests, the 초당 읽기 횟수 gate, what is due, then the capture and its reads.</summary>
+    /// <summary>A step allowed to read the screen: the requests, the 인식 속도 상한 gate, what is due, then the capture and its reads.</summary>
     void StepReads(TimeSpan now)
     {
         Volatile.Write(ref _readingSinceTicks, FightRecorder.ReadingSince(now, ReadAt, ReadingSince).Ticks);
@@ -402,7 +395,7 @@ public sealed partial class Engine : IDisposable
         TakeDetectRequests();
 
         var config = _config;
-        // 초당 읽기 횟수: at most this many read steps a second, whatever the monitor's refresh rate (ReadSteps).
+        // 인식 속도 상한: at most this many read steps a second, whatever the monitor's refresh rate (ReadSteps).
         if (!ReadSteps.Due(_lastStep, config.ReadsPerSecond, now))
         {
             AdvanceAndPublish(now);
@@ -413,7 +406,8 @@ public sealed partial class Engine : IDisposable
         // What is due is judged half a step ahead: each cadence counts from its last frame, a little after that step's slot,
         // so a 100 ms read would otherwise often slip a whole step (ReadSteps.Slack). Presence and the clocks keep now.
         var due = now + ReadSteps.Slack(config.ReadsPerSecond);
-        // A slot or label that is neither shown nor sent isn't read (ClassProfiles.Reads).
+        // A slot or label that is neither shown nor sent isn't read (ClassProfiles.Reads). 스킬창 인식 floors each slot's reads.
+        _scheduler.Floor = FeatureRates.SkillFloor(config.SkillRate, ReadSteps.Clamp(config.ReadsPerSecond));
         var slots = _scheduler.Due(due, _states).Where(s => !config.Reads.Skip.Contains(s)).ToList();
         var gaugeDef = config.Reads.Gauge ? config.Gauge : null;
         SwitchCharacter(config, now);
@@ -425,7 +419,8 @@ public sealed partial class Engine : IDisposable
             new StepClock(due, _lastVote, _lastLabel, _lastPoll, _lastBuff, _lastBoss, _lastGauge, _lastRing, _lastPreview, _castAt, _gaugeFilter.Armed(due)),
             new StepAsks(config.Reads.VoteOnly, config.Reads.Label, gaugeDef is not null, config.Ring is not null && !_ringWaits,
                 config.Reads.BuffSize, _buffsWait, config.DebuffSize, _debuffsOn, _slots, _previewing,
-                _previewing ? _previewBuffSize : null, _testMode ? _testFits.BuffSize : null));
+                _previewing ? _previewBuffSize : null, _testMode ? _testFits.BuffSize : null,
+                FeatureRates.BuffEvery(config.BuffRate), FeatureRates.DebuffFrameEvery(config.DebuffRate)));   // 버프 / 디버프 인식
         if (step.VoteOnly) { slots = [.. SlotInfo.All.Where(s => _cal[(int)s] is not null)]; _lastVote = due; }   // 스킬창 읽기 off: the bar's HUD vote only
         if (!step.Gauge) gaugeDef = null;
         var ringDefs = step.Ring ? config.Ring : null;
@@ -512,7 +507,8 @@ public sealed partial class Engine : IDisposable
     bool ReadBuffs(Image area, int size, int count, int shown, TimeSpan t)
     {
         area = Reinforced(area);
-        var reader = new BuffReader(Geometry.BuffScale(_vp, size));
+        double scale = Geometry.BuffScale(_vp, size);
+        var reader = BuffReader.For(scale, size, _testMode);   // a video shown small: small-buff-timer.plan.md
         var origin = Geometry.BuffArea(_vp, _fit!, size, count);
         PixelRect Local(PixelRect r) => r with { X = r.X - origin.X, Y = r.Y - origin.Y };
         var readings = new List<BuffReading>();
@@ -528,6 +524,7 @@ public sealed partial class Engine : IDisposable
             BoxDebug($"버프 {i + 1}", area, Local(boxes[i].Icon), Local(boxes[i].Timer), kind?.ToString(), seconds);
         }
 
+        if (_testMode) WatchBuffTimers(readings, t, scale, size);
         var next = _buffs.Select(b => b.Kind == BuffKind.낙인 ? b : BuffTracker.Update(b, readings, t, _hud.Visible == true, rowFull)).ToArray();   // 낙인: the boss row's (StepBrand)
         bool changed = !next.SequenceEqual(_buffs);
         _buffs = next;

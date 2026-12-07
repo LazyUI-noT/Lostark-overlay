@@ -17,7 +17,7 @@ namespace GaugeOverlay.App.UI;
 // 화면 인식 설정: 스킬창 맞추기, the game sizes, 수동 조정 and the saved skills.
 public partial class SettingsWindow
 {
-    /// <summary>인게임 설정 (reading-place.plan.md A): 화면 맞추기, 게임 설정 값, 표시할 화면, 인식이 어긋날 때, 스킬 등록.</summary>
+    /// <summary>인게임 설정 (reading-place.plan.md A): 화면 맞추기, 게임 설정 값, 표시할 화면, 인식이 어긋날 때.</summary>
     void FillFit()
     {
         FillScreenBox();   // the canvas box shows the same values
@@ -26,7 +26,6 @@ public partial class SettingsWindow
         GameSizeRows(p);
         ScreenDisplayRows(p);
         AdjustRows(p);
-        SkillRows(p);
     }
 
     /// <summary>화면 맞추기: the fits there are, 스킬창 위치 and 직접 입력's values, then 자동 맞추기 (under 직접 입력 above
@@ -108,56 +107,6 @@ public partial class SettingsWindow
         var adjust = WhyTip(new Button { Content = "수동 위치 조정", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Tight, 0, Tokens.Space.Tight), IsEnabled = _gameRunning },
             "게임(테스트 모드: 고른 창)이 실행 중일 때 쓸 수 있습니다.");
         adjust.Click += (_, _) => AdjustRequested?.Invoke();
-        p.Children.Add(Wrap(adjust, HelpMark("게임 화면 위에 읽는 상자를 모두 띄웁니다. 스킬창과 버프·디버프·보스 줄을 끌거나 화살표 키로 맞춘 뒤 적용하세요. 잘 읽히면 상자가 초록색이 됩니다. 적용하기 전의 위치는 이 화면이 열려 있는 동안만 쓰입니다. 한 칸만 맞출 때는 화면 인식 설정에서 그 칸을 고르세요.")));
-    }
-
-    const double SavedSkillIcon = 28;   // the saved skills' icons beside their 직업각인
-
-    /// <summary>스킬 등록 for 편집할 직업각인 (reading-place.plan.md A): what each 직업각인 of its class has saved, 스킬 등록 and
-    /// 등록된 스킬 지우기 (Danger, asks first). Off for 기본, with why.</summary>
-    void SkillRows(StackPanel p)
-    {
-        p.Children.Add(SubHeading("스킬 등록", "편집할 직업각인으로 플레이하면서 일반 스킬이 모두 준비됐을 때 누르세요. 그 직업각인의 스킬로 저장됩니다.\n초각스 아이콘으로 직업각인을 못 읽을 때(마을처럼 스킬창이 회색일 때) 등록한 스킬로 고릅니다. 일반 스킬 8개 중 5개 이상이 맞는 직업각인을 고르고, 스킬 위치는 상관없습니다. 두 직업각인이 같이 쓰는 스킬은 빼고 비교합니다. 등록하지 않은 직업각인은 스킬로 고르지 않습니다.\n다른 스킬 구성도 더 등록할 수 있습니다."));
-        var into = ShownSubclass;
-        var saved = into is { } t ? _chars.SavedSkills(t.Class) : null;   // ponytail: read from disk at each refill; a pool is a few small files
-        if (into is { } shown && saved is not null)
-            foreach (var (sub, skills) in saved)
-                p.Children.Add(Row(SkillOwner(shown.Class.Name, sub, sub == shown.Sub), SavedSkillsView(skills)));
-        string? blocked = into is null ? "기본에는 스킬을 등록하지 않습니다. 위의 편집할 직업각인에서 직업각인을 고르세요." : CharacterService.SkillsBlockedFor(into);
-        var submit = WhyTip(new Button { Content = "스킬 등록", Margin = new(0, 0, Tokens.Space.Gap, 0), IsEnabled = blocked is null }, blocked ?? "");
-        submit.Click += (_, _) => SkillsSubmitRequested?.Invoke(into);
-        int count = into is { } c && saved!.TryGetValue(c.Sub, out var mine) ? mine.Count : 0;
-        var clear = UiBuild.Danger(WhyTip(new Button { Content = "등록된 스킬 지우기", IsEnabled = count > 0 }, "이 직업각인에 저장된 스킬이 없습니다."));
-        clear.Click += (_, _) =>
-        {
-            if (into is not { } target) return;
-            // read again: the tray may have registered skills since the page was filled
-            int now = _chars.SavedSkills(target.Class).TryGetValue(target.Sub, out var current) ? current.Count : 0;
-            if (now == 0) { FillFit(); return; }
-            if (MessageBox.Show(this, $"{target.Class.Name} · {target.Sub}에 저장된 스킬 {now}개를 지울까요? 다시 쓰려면 스킬을 새로 등록해야 합니다.", SecFit, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            SkillsClearRequested?.Invoke(target);
-        };
-        p.Children.Add(new WrapPanel { Children = { submit, clear }, Margin = new(0, Tokens.Space.Gap, 0, 0) });
-        if (into is { Class.SameSkills: true } same) p.Children.Add(Note($"{same.Class.Name}: 두 직업각인의 스킬이 같아 스킬로 구분할 수 없으므로 등록하지 않습니다."));
-        if (_skillsResult is { } result) p.Children.Add(new TextBlock { Text = result, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Gap, 0, 0) });
-    }
-
-    /// <summary>"클래스 · 직업각인", the one 스킬 등록 saves to in bold.</summary>
-    TextBlock SkillOwner(string cls, string sub, bool target)
-    {
-        var name = Label($"{cls} · {sub}" + (target ? " (편집할 직업각인)" : ""), target ? 1 : 0.6);
-        if (target) name.FontWeight = FontWeights.SemiBold;
-        return name;
-    }
-
-    /// <summary>"N개 저장됨" with the saved icons, or "저장된 스킬 없음".</summary>
-    FrameworkElement SavedSkillsView(IReadOnlyList<Core.Domain.Image> skills)
-    {
-        if (skills.Count == 0) return Value("저장된 스킬 없음");
-        var w = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        w.Children.Add(new TextBlock { Text = $"{skills.Count}개 저장됨", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
-        foreach (var icon in skills)
-            w.Children.Add(new System.Windows.Controls.Image { Source = icon.ToBitmap(), Width = SavedSkillIcon, Height = SavedSkillIcon, Margin = new(0, 0, Tokens.Space.Hair, 0) });
-        return w;
+        p.Children.Add(Wrap(adjust, HelpMark("게임 화면 위에 읽는 상자를 모두 띄웁니다. 스킬창과 버프·디버프·보스 줄을 끌거나 화살표 키로 맞춘 뒤 적용하세요. 잘 읽히면 상자가 초록색이 됩니다. 적용하기 전 위치는 이 화면이 열려 있는 동안만 쓰입니다. 한 칸만 맞출 때는 화면 인식 설정에서 그 칸을 고르세요.")));
     }
 }

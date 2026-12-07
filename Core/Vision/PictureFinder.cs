@@ -68,6 +68,9 @@ public static class PictureFinder
     /// when <paramref name="byHeight"/>, its height.</summary>
     static PixelRect Snap(PixelRect b, double a, bool byHeight, Image img)
     {
+        // No bar on either side of the cut: nothing blurred into one, so the busy area is the picture as it is (a game window or a
+        // video near a game's shape, C_80 2560×1070: cut to 43:18, it lost 2 px each side and the party panel at the edge).
+        if (b.X == 0 && b.Right == img.Width && b.Y == 0 && b.Bottom == img.Height) return b;
         int h = (int)Math.Round(b.Width / a);
         // Wider than the shape: the blur is in the side bars (a 43:18 video at the window's full height), so the height holds.
         if (h < b.Height && !byHeight) return new(b.X, b.Y + CutAbove(img, b, b.Height - h), b.Width, h);

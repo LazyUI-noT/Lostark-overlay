@@ -25,13 +25,13 @@ public sealed record ScopeRow(string Area, string Section, string Row, bool Chec
 /// <summary>Scope list A (scope-list.plan.md; user approved 2026-12-02): every 설정 row with its direction and the scope the rule
 /// gives it. &lt;c&gt;ScopeListTests&lt;/c&gt; checks it against &lt;see cref="ScopeMarks"/&gt; (what the page shows) and, with a
 /// &lt;c&gt;--demo --settings-list&lt;/c&gt; dump, against the rows the window really builds. A new 설정 row goes here with its scope.
-/// Pages with no mark (&lt;see cref="ScopeMarks.Of"/&gt; null) are one for all; the 내 오버레이 box panels (&lt;see cref="Inspector"/&gt;)
+/// Pages with no mark (&lt;see cref="ScopeMarks.Of"/&gt; null) are one for all; the 전투 캔버스 box panels (&lt;see cref="Inspector"/&gt;)
 /// show theirs on the inspector's tab chip.</summary>
 public static class ScopeList
 {
-    public const string Overlay = "내 오버레이", Top = "설정 맨 위";
+    public const string Overlay = "전투 캔버스", Top = "설정 맨 위";
 
-    /// <summary>The 내 오버레이 sections shown in the canvas inspector, not on a rail page.</summary>
+    /// <summary>The 전투 캔버스 sections shown in the canvas inspector, not on a rail page.</summary>
     public static readonly IReadOnlySet<string> Inspector = new HashSet<string>(StringComparer.Ordinal) { "배경판", "배치", "줄 수 창", "스킬 칸" };
 
     const Scope G = Domain.Scope.Global, P = Domain.Scope.Profile, C = Domain.Scope.Class, K = Domain.Scope.Character;
@@ -65,11 +65,12 @@ public static class ScopeList
         new("화면 인식 설정", "화면 인식 설정", "보이는 화면", false, D.GameToApp, G),
         new("화면 인식 설정", "화면 인식 설정", "화면 인식 설정", false, D.GameToApp, G),
         new("화면 인식 설정", "화면 인식 설정", "진단", false, D.GameToApp, G),
-        // 내 오버레이 › 배경판
-        new("내 오버레이", "배경판", "배경판", true, D.AppToUser, C),
-        new("내 오버레이", "배경판", "배경판 불투명도", false, D.AppToUser, C),
+        // 전투 캔버스 › 배경판
+        new("전투 캔버스", "배경판", "배경판", true, D.AppToUser, C),
+        new("전투 캔버스", "배경판", "배경판 불투명도", false, D.AppToUser, C),
         // 스킬창 › 칸 모양
         new("스킬창", "칸 모양", "스킬창 읽기", true, D.GameToApp, G),
+        new("스킬창", "칸 모양", "스킬창 인식", false, D.GameToApp, G),
         new("스킬창", "칸 모양", "불투명도", false, D.AppToUser, C),
         new("스킬창", "칸 모양", "쿨 숫자 크기", false, D.AppToUser, C),
         new("스킬창", "칸 모양", "초각스 색", false, D.AppToUser, C),
@@ -79,6 +80,7 @@ public static class ScopeList
         new("버프 줄", "버프 막대", "자동 (레이드 안에서만 표시)", true, D.AppToUser, P),
         new("버프 줄", "버프 막대", "모든 버프", false, D.GameToApp, G),
         new("버프 줄", "버프 막대", "버프 읽을 칸 수", false, D.GameToApp, G),
+        new("버프 줄", "버프 막대", "버프 인식", false, D.GameToApp, G),
         new("버프 줄", "버프 막대", "합쳐서 / 따로", false, D.AppToUser, P),
         new("버프 줄", "버프 막대", "방향", false, D.AppToUser, P),
         new("버프 줄", "버프 막대", "유지시간 비례 감소", true, D.AppToUser, P),
@@ -120,12 +122,54 @@ public static class ScopeList
         new("암수", "암수", "암흑수류탄 읽기", true, D.GameToApp, G),
         new("암수", "암수", "암수 창 표시", false, D.AppToUser, C),
         new("암수", "암수", "읽기 빈도", false, D.GameToApp, G),
+        new("암수", "암수", "폭탄 찾기", false, D.GameToApp, G),   // user, 2026-12-07
         new("암수", "암수", "표시 방식", false, D.AppToUser, C),
         new("암수", "암수", "줄어드는 쪽", false, D.AppToUser, C),
         new("암수", "암수", "색", false, D.AppToUser, C),
         new("암수", "암수", "경고", false, D.AppToUser, C),
         new("암수", "암수", "경고 색", false, D.AppToUser, C),
         new("암수", "암수", "불투명도", false, D.AppToUser, C),
+        // 캐릭 정보 오버레이 (noncombat-overlay.plan.md): all app → user, but one for all (user, 2026-12-06); no read of its own
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "캐릭 정보 오버레이 자동 표시", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "보이는 시간", false, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "변경점이 있을 때만", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "트라이포드", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "재사용", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "무력화", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "소모", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "일반 스킬", true, D.AppToUser, G),   // 표시할 스킬 by kind (user, 2026-12-06)
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "초각성 스킬", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "각성기", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "크기", false, D.AppToUser, G),
+        // 앱 설정 오버레이 (was 세팅 정보, tray-only until 2026-12-06): Settings.StatusCard, one for all
+        new("앱 설정 오버레이", "앱 설정 오버레이", "앱 설정 오버레이 자동 표시", true, D.App, G),   // the app's own state (what it reads), like 경고: rule 7
+        // 언제 보일지 and 크기 (user, 2026-12-06): one for all, like the card's place
+        new("앱 설정 오버레이", "앱 설정 오버레이", "로딩 화면 동안", true, D.App, G),
+        new("앱 설정 오버레이", "앱 설정 오버레이", "스킬창을 맞춘 뒤", true, D.App, G),
+        new("앱 설정 오버레이", "앱 설정 오버레이", "게임 설정 값이 다르거나 바뀌었을 때", true, D.App, G),
+        new("앱 설정 오버레이", "앱 설정 오버레이", "모두 정상이면 보이지 않기", true, D.App, G),
+        new("앱 설정 오버레이", "앱 설정 오버레이", "보이는 시간", false, D.App, G),   // with 언제 보일지
+        new("앱 설정 오버레이", "앱 설정 오버레이", "크기", false, D.AppToUser, G),
+        // 알림 오버레이 (notice-overlay.plan.md, user 2026-12-07): the app's notices, one for all like 경고's Windows 알림 (rule 7)
+        new("알림 오버레이", "알림 오버레이", "알림 오버레이 켜기", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "보이는 시간", false, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "전투 중에도 표시", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "게임 창이 앞에 없어도 표시", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "캐릭터 변경", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "직업각인 변경", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "클래스가 맞지 않음", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "게임 설정 값 다름 · 바꿈", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "맞춘 스킬창 없음", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "자동 맞추기 결과", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "레이드 입장", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "관문 인식", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "숙제 완료", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "파티 공유", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "파티 창 못 찾음", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "프로필 전환", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "즉시 화면 캡처", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "아이콘 · 직업각인 다시 읽기", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "크기", false, D.AppToUser, G),
         // 서포터 › 서포터 창
         new("서포터", "서포터 창", "표시", false, D.AppToUser, C),
         new("서포터", "서포터 창", "읽기 빈도", false, D.GameToApp, G),
@@ -220,6 +264,7 @@ public static class ScopeList
         new("키·단축키", "앱 단축키", "아이콘 다시 읽기", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "즉시 화면 캡처", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "스킬 정보", false, D.UserInput, G),
+        new("키·단축키", "앱 단축키", "앱 설정 오버레이 보기", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "테스트 모드 (맨 앞 창)", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "프로필 1", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "프로필 2", false, D.UserInput, G),
@@ -227,9 +272,15 @@ public static class ScopeList
         new("키·단축키", "앱 단축키", "프로필 4", false, D.UserInput, G),
         new("키·단축키", "앱 단축키", "프로필 5", false, D.UserInput, G),
         // 시스템 성능 › 시스템 성능
-        new("시스템 성능", "시스템 성능", "초당 읽기 횟수", false, D.GameToApp, G),
-        new("시스템 성능", "시스템 성능", "초당 그리기 횟수", false, D.App, G),
-        new("시스템 성능", "시스템 성능", "서포터 체력 읽기", false, D.GameToApp, G),
+        new("시스템 성능", "시스템 성능", "인식 속도 상한", false, D.GameToApp, G),   // was 초당 읽기 횟수; caps every read below (user, 2026-12-06)
+        new("시스템 성능", "시스템 성능", "오버레이 FPS", false, D.App, G),
+        new("시스템 성능", "시스템 성능", "파티창 체력 인식", false, D.GameToApp, G),
+        new("시스템 성능", "시스템 성능", "보스 체력 인식", false, D.GameToApp, G),   // the same as DPS 미터기's (user, 2026-12-06)
+        new("시스템 성능", "시스템 성능", "암수 읽기 빈도", false, D.GameToApp, G),   // the same as 암수's
+        new("시스템 성능", "시스템 성능", "암수 폭탄 찾기", false, D.GameToApp, G),   // the same as 암수's
+        new("시스템 성능", "시스템 성능", "스킬창 인식", false, D.GameToApp, G),   // FeatureRates, also on 스킬창 › 칸 모양
+        new("시스템 성능", "시스템 성능", "버프 인식", false, D.GameToApp, G),   // also on 버프 줄 › 버프 막대
+        new("시스템 성능", "시스템 성능", "디버프 인식", false, D.GameToApp, G),   // also on 레이드 › 관문별 창
         // 로아 API › 로아 API
         new("로아 API", "로아 API", "API 키", false, D.AppToApp, G),
         new("로아 API", "로아 API", "관리", false, D.AppToApp, G),
@@ -237,12 +288,10 @@ public static class ScopeList
         new("경고", "경고", "보관을 풀 때", true, D.App, G),
         new("경고", "경고", "편집 · 최근 기록 수를 줄일 때", true, D.App, G),
         new("경고", "경고", "휴지통에서 삭제할 때", true, D.App, G),
-        new("경고", "경고", "안내", true, D.App, G),
-        new("경고", "경고", "파티", true, D.App, G),
-        new("경고", "경고", "문제", true, D.App, G),
         // 레이드 › 관문별 창
         new("레이드", "관문별 창", "줄 수 창", false, D.GameToApp, G),
         new("레이드", "관문별 창", "디버프 창 자동 (모든 레이드)", true, D.GameToApp, G),
+        new("레이드", "관문별 창", "디버프 인식", false, D.GameToApp, G),
         new("레이드", "관문별 창", "전 관문 공통", true, D.GameToApp, G),
         new("레이드", "관문별 창", "± 줄", false, D.GameToApp, G),
         // 레이드 › 보스 인식
@@ -251,23 +300,25 @@ public static class ScopeList
         new("레이드", "보스 인식", "보스 체력 읽기", true, D.GameToApp, G),
         new("레이드", "보스 인식", "보스 체력 간소화", true, D.AppToUser, P),
         new("레이드", "보스 인식", "대난투 체력 표시 (모든 대난투 레이드)", true, D.AppToUser, P),
-        // 내 오버레이 › 줄 수 창
-        new("내 오버레이", "줄 수 창", "줄 수 읽기 (모든 레이드)", true, D.GameToApp, G),
-        new("내 오버레이", "줄 수 창", "줄 수 창 표시", false, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "빛나기", true, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "빛날 때만 표시", true, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "빛나는 동안", false, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "초", false, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "배경 색", false, D.AppToUser, P),
-        new("내 오버레이", "줄 수 창", "불투명도", false, D.AppToUser, P),
+        // 전투 캔버스 › 줄 수 창
+        new("전투 캔버스", "줄 수 창", "줄 수 읽기 (모든 레이드)", true, D.GameToApp, G),
+        new("전투 캔버스", "줄 수 창", "줄 수 창 표시", false, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "빛나기", true, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "빛날 때만 표시", true, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "빛나는 동안", false, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "초", false, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "배경 색", false, D.AppToUser, P),
+        new("전투 캔버스", "줄 수 창", "불투명도", false, D.AppToUser, P),
         // DPS 미터기 › 미터기 읽기
         new("DPS 미터기", "미터기 읽기", "미터기 읽기", false, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "버프 적용률", false, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "버프 적용률 표시", false, D.AppToUser, P),
         new("DPS 미터기", "미터기 읽기", "전투 기록", true, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "내 피해량 보내기", true, D.AppToApp, G),
-        new("DPS 미터기", "미터기 읽기", "스킬", false, D.AppToUser, G),
-        new("DPS 미터기", "미터기 읽기", "보스 체력 읽기 주기", false, D.GameToApp, G),
+        new("DPS 미터기", "미터기 읽기", "스킬", false, D.AppToUser, C),
+        new("DPS 미터기", "미터기 읽기", "표시 이름", false, D.AppToUser, C),
+        new("DPS 미터기", "미터기 읽기", "그래프 범위 따라 세기", true, D.AppToUser, C),
+        new("DPS 미터기", "미터기 읽기", "보스 체력 인식", false, D.GameToApp, G),
         // DPS 미터기 › 미터기 창
         new("DPS 미터기", "미터기 창", "미터기 창 표시", false, D.AppToUser, C),
         new("DPS 미터기", "미터기 창", "범위", false, D.AppToUser, G),
@@ -293,36 +344,36 @@ public static class ScopeList
         new("기능 맵", "기능 맵", "오버레이 표시", false, D.App, G),
         new("기능 맵", "기능 맵", "자동일 때", false, D.AppToUser, P),
         new("기능 맵", "기능 맵", "기능 맵", false, D.AppToUser, null),
-        // 내 오버레이 › 스킬 칸
-        new("내 오버레이", "스킬 칸", "각성기", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "초각스", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반스킬", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "표시", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "각성기 (V)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "초각스 (T)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반1 (Q)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반2 (W)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반3 (E)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반4 (R)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반5 (A)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반6 (S)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반7 (D)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반8 (F)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "숨길 칸", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "아덴스킬", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "아덴 게이지", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "아덴1 (Z)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "아덴2 (X)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "색", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "쿨 중 색 자동 (어둡게)", true, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "각성기", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "초각스", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반스킬", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "아덴스킬", false, D.AppToUser, C),
-        new("내 오버레이", "스킬 칸", "일반스킬 색 통일", true, D.AppToUser, C),
-        // 내 오버레이 › 배치
-        new("내 오버레이", "배치", "배치", false, D.AppToUser, C),
-        new("내 오버레이", "배치", "칸 배치", false, D.AppToUser, C),
+        // 전투 캔버스 › 스킬 칸
+        new("전투 캔버스", "스킬 칸", "각성기", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "초각스", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반스킬", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "표시", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "각성기 (V)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "초각스 (T)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반1 (Q)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반2 (W)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반3 (E)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반4 (R)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반5 (A)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반6 (S)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반7 (D)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반8 (F)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "숨길 칸", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "아덴스킬", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "아덴 게이지", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "아덴1 (Z)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "아덴2 (X)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "색", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "쿨 중 색 자동 (어둡게)", true, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "각성기", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "초각스", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반스킬", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "아덴스킬", false, D.AppToUser, C),
+        new("전투 캔버스", "스킬 칸", "일반스킬 색 통일", true, D.AppToUser, C),
+        // 전투 캔버스 › 배치
+        new("전투 캔버스", "배치", "배치", false, D.AppToUser, C),
+        new("전투 캔버스", "배치", "칸 배치", false, D.AppToUser, C),
         // 파티 공유 › 파티원 모양
         new("파티 공유", "파티원 모양", "색", true, D.AppToUser, C),
         new("파티 공유", "파티원 모양", "표시", true, D.AppToUser, C),
@@ -370,14 +421,14 @@ public static class ScopeList
         new("스킬창", "내 스킬", "* 아이콘으로 표시", true, D.AppToUser, C),
         new("스킬창", "내 스킬", "색", false, D.AppToUser, C),
         new("스킬창", "내 스킬", "* (*)", true, D.AppToUser, C),
-        // 타임라인 › 타임라인
-        new("타임라인", "타임라인", "글자 크기", false, D.App, G),
-        new("타임라인", "타임라인", "멈춤 허용", false, D.GameToApp, G),
-        new("타임라인", "타임라인", "최근 기록 남기기", false, D.GameToApp, G),
-        // 원정대 › 원정대
-        new("원정대", "원정대", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
-        new("원정대", "원정대", "아이템 레벨이 바뀌면 레이드 자동으로 다시 고르기 (모든 캐릭터)", true, D.GameToApp, G),
-        new("원정대", "원정대", "게임 순서 따르기", true, D.GameToApp, G),
+        // 원정대 · 타임라인 › 원정대 · 타임라인 (was 타임라인 and 원정대, user 2026-12-07)
+        new("원정대 · 타임라인", "원정대 · 타임라인", "레이드 자동 적용 (모든 캐릭터)", true, D.GameToApp, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "게임 순서 따르기", true, D.GameToApp, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "글자 크기", false, D.App, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "멈춤 허용", false, D.GameToApp, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "최근 기록 남기기", false, D.GameToApp, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "실시간 비교", true, D.AppToUser, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
         // 테마·업데이트 › 테마·업데이트
         new("테마·업데이트", "테마·업데이트", "테마", false, D.App, G),
         new("테마·업데이트", "테마·업데이트", "애니메이션", true, D.App, G),
@@ -389,12 +440,15 @@ public static class ScopeList
     /// <summary>App → user rows kept one for all by the user's decision (rule 6), by (area, section, row; null: the whole section).</summary>
     public static IReadOnlySet<(string Area, string Section, string? Row)> UserExceptions { get; } = new HashSet<(string, string, string?)>
     {
+        ("캐릭 정보 오버레이", "캐릭 정보 오버레이", null),   // 정보 캔버스 and its windows are one for all (user, 2026-12-06)
+        ("앱 설정 오버레이", "앱 설정 오버레이", "크기"),
+        ("알림 오버레이", "알림 오버레이", "크기"),   // as 앱 설정 오버레이's (user, 2026-12-07: one for all)   // the card on 정보 캔버스: one for all, like its place (user, 2026-12-06)
         ("서포터", "서포터 창", "길이"), ("서포터", "서포터 창", "두께"), ("서포터", "막대·상자 모양", null),   // the 서포터 창's place and look (user)
         ("DPS 미터기", "미터기 창", "범위"), ("DPS 미터기", "미터기 창", "수치"), ("DPS 미터기", "미터기 창", "그래프 범위"),   // what the meter counts (user, 2026-12-02)
         ("DPS 미터기", "미터기 창", "서포터 · 찬조"), ("DPS 미터기", "미터기 창", "기타"), ("DPS 미터기", "미터기 창", "% 로 비교"),
         ("DPS 미터기", "미터기 창", "헤더"), ("DPS 미터기", "미터기 창", "행"), ("DPS 미터기", "미터기 창", "그래프"),   // 글자 크기 (user, 2026-11-28)
         ("DPS 미터기", "미터기 창", "버프 적용률"), ("DPS 미터기", "미터기 창", "전투 대기"),
-        ("DPS 미터기", "미터기 읽기", "스킬"),   // the timeline's skill (user, 2026-11-09)
+        ("원정대 · 타임라인", "원정대 · 타임라인", "실시간 비교"),   // the meter's 비교 line, one switch for all (user, 2026-12-06)
     };
 
     /// <summary>Rows the rule moves that are not moved yet: the scope the page and the store still have. Each move empties its rows.</summary>

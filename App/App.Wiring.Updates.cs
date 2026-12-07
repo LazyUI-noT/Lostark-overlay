@@ -43,7 +43,7 @@ public partial class App
             {
                 _app._settingsWindow.SetUpdateBusy(true);
                 if (UpdateCheck.IsDowngrade(release, Updater.CurrentTag)) BackUpSettings(release.Tag);
-                if (await _updater.InstallAsync(release, _appDir) is { } why) { _app._settingsWindow.SetUpdateBusy(false); _app._tray.Notify(why, kind: NoticeKind.Problem); return; }
+                if (await _updater.InstallAsync(release, _appDir) is { } why) { _app._settingsWindow.SetUpdateBusy(false); _app.Tell(NoticeTopic.App, why, kind: NoticeKind.Problem); return; }
                 (_settings.Updates.WhatsNewTag, _settings.Updates.WhatsNew) = (release.Tag, UpdateCheck.PlainNotes(release.Notes));   // shown once by the new version
                 Save(now: true);
                 Process.Start(new ProcessStartInfo(Path.Combine(_appDir, UpdateInstaller.ExeName), "--updated") { UseShellExecute = false });
@@ -97,7 +97,7 @@ public partial class App
                 if ((await _updater.CheckAsync(_settings.Updates.Channel)).Newer is not { } release) return;
                 _app._settingsWindow.SetUpdate(release);
                 if (UpdateCheck.IsDowngrade(release, Updater.CurrentTag)) return;   // going back waits for the button
-                _app._tray.Notify($"GaugeOverlay {Josa.By(release.Tag)} 업데이트하는 중입니다. 끝나면 다시 켜집니다.");
+                _app.Tell(NoticeTopic.App, $"GaugeOverlay {Josa.By(release.Tag)} 업데이트하는 중입니다. 끝나면 다시 켜집니다.");
                 await Install(release);
             }
             catch (Exception ex) { Trace.WriteLine($"[update] check: {ex}"); }   // never shown: the app runs on as it is

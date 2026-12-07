@@ -2,7 +2,7 @@ using GaugeOverlay.Core.Vision;
 
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>What the box at the top left of 설정's 내 오버레이 canvas says about the screen: the game window's 해상도, its ratio,
+/// <summary>What the box at the top left of 설정's 전투 캔버스 canvas says about the screen: the game window's 해상도, its ratio,
 /// and the HUD the reads use with where it came from.</summary>
 public sealed record ScreenFacts(string Resolution, string Ratio, string Hud);
 

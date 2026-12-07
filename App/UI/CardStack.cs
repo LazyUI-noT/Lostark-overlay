@@ -64,9 +64,13 @@ public sealed class CardStack : StackPanel
 
     static bool InCard(UIElement e) => !(bool)e.GetValue(BreakProperty) && e is not CardStack && GetTitle(e) == CardTitle.None;
 
+    /// <summary>A child came or went, so <see cref="LeadHelp"/> may have changed (a section refilled after its fold header was built).</summary>
+    public event Action? ChildrenChanged;
+
     protected override void OnVisualChildrenChanged(DependencyObject added, DependencyObject removed)
     {
         base.OnVisualChildrenChanged(added, removed);
+        ChildrenChanged?.Invoke();
         if (HidesLeadHeading) ApplyLeadHeading();
         if (added is UIElement row && row != _switch && _isOn is not null && !_switchScopeEnded)
         {

@@ -101,7 +101,7 @@ public partial class SettingsWindow
         Dispatcher.BeginInvoke(() =>
         {
             _scopeRowsQueued = false;
-            foreach (var (name, panel) in ShownSections()) AddRowScopes(panel, _area.Name, name);
+            foreach (var (name, panel) in ShownSections()) AddRowMarks(panel, _area.Name, name);
         }, DispatcherPriority.Loaded);
     }
 
@@ -136,7 +136,7 @@ public partial class SettingsWindow
         FitFoldWidth();
         if (!_foldFitHooked) { _foldFitHooked = true; Body.SizeChanged += (_, e) => { if (e.WidthChanged) FitFoldWidth(); }; }
         Form.Children.Add(_fold.Root);
-        foreach (var s in _area.Sections) AddRowScopes(s.Panel, area, s.Name);
+        foreach (var s in _area.Sections) AddRowMarks(s.Panel, area, s.Name);
         ShowCardBadges(_fold.Root, true);
     }
 

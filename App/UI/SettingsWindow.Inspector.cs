@@ -10,7 +10,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>내 오버레이: the game screen with your overlay and the party's on it (<see cref="OverlayCanvas"/>, editing the
+/// <summary>전투 캔버스: the game screen with your overlay and the party's on it (<see cref="OverlayCanvas"/>, editing the
 /// live settings: a drag moves the windows in game at once), its tools above, and on the right the inspector: the rows of
 /// what was clicked, under its name, with whom they apply to at the bottom.</summary>
 public partial class SettingsWindow
@@ -30,13 +30,15 @@ public partial class SettingsWindow
         canvas.Play.Auto = () => PreviewPlayer.Gauge(_s, _chars, PreviewTarget);   // ▶ plays a fight on its own; a click still uses a box
         canvas.Selected += ShowInspector;
         canvas.GestureStarted += RecordStep;
-        canvas.Changed += () => { KeepCopy(); ResetBaseline(); SettingsChanged?.Invoke(); LayoutChanged?.Invoke(); };
+        canvas.Changed += () => { KeepCopy(); ResetBaseline(); SettingsChanged?.Invoke(); LayoutChanged?.Invoke(); QueueSync(); };
         canvas.Note += text => { if (text is not null) _canvasNote.Text = text; else ShowCanvasNote(); };
         CanvasHost.Child = WithScreenBox(canvas);
         InspectorHost.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
         InspectorHost.SetResourceReference(Border.BackgroundProperty, NavBrushKey);
         InspectorFoot.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
         CanvasBadgeHost.Children.Add(ProfileBadgeChip());
+        CanvasBadgeHost.Children.Add(FoldButton());
+        BuildInspectorSplitter();
         CanvasTools.Children.Add(ShotButtons());
         CanvasTools.Children.Add(RunButtons(canvas, out _run));
         CanvasTools.Children.Add(ToolCheck("키 표시", canvas.ShowKeys, v => canvas.ShowKeys = v, "칸 위에 마우스를 올리면 그 칸의 키(키 설정)를, 막대는 이름을 보여 줍니다. 미리보기에서만 보입니다."));
@@ -53,6 +55,8 @@ public partial class SettingsWindow
         actual.Click += (_, _) => canvas.ActualSize();
         CanvasTools.Children.Add(actual);
         CanvasTools.Children.Add(_canvasNote);
+        _foldable.AddRange(CanvasTools.Children.Cast<UIElement>().Skip(2));   // all but the picture and ▶ buttons
+        ShowFold();
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { StopPlay(); return; }
@@ -79,6 +83,8 @@ public partial class SettingsWindow
         _canvas?.DemoArrange(Enum.Parse<Part>(f[0]), Enum.Parse<Part>(f[1]), double.Parse(f[2], inv), double.Parse(f[3], inv), f.Length > 4 && f[4] == "drop");
     }
 
+    internal void DemoCanvasHover(string name) => _canvas?.DemoHover(name);
+
     internal void DemoHideOff() { if (_offCheck is not null && _canvas is not null) _offCheck.IsChecked = _canvas.ShowOff = false; }
 
     readonly TextBlock _canvasNote = UiBuild.Muted(new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new(Tokens.Space.Gap, 0, 0, 0) });
@@ -90,13 +96,16 @@ public partial class SettingsWindow
         bool free = _canvas?.Free == true;
         if (_snapCheck is not null) _snapCheck.IsEnabled = free;
         if (_linkCheck is not null) _linkCheck.IsEnabled = free;
+        RefreshCanvasCard();
     }
 
     void ShowCanvasNote()
     {
-        _canvasNote.Text = (_baseNote is null ? "" : _baseNote + "\n") + (_canvas?.Free == true
-            ? "칸을 눌러 설정 · 끌어서 이동 · 모서리로 크기 · 막대 끝으로 길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기"
-            : "칸을 눌러 설정 · 칸을 끌어 자리 바꾸기·끼우기 (Esc로 취소) · 가장자리를 끌어 창 이동 · 모서리로 크기 · 막대 끝으로 길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기");
+        _canvasNote.Text = (_baseNote is null ? "" : _baseNote + "\n") + (InfoCanvas
+            ? "창을 끌어 이동 · 고른 창의 흰 네모를 끌어 크기 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기"
+            : _canvas?.Free == true
+            ? "칸을 끌어 이동 · 창 이름을 끌어 창 전체 이동 · 고른 칸의 흰 네모를 끌어 크기 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기"
+            : "칸을 끌어 자리 바꾸기·끼우기 (Esc로 취소) · 창 이름을 끌어 창 전체 이동 · 고른 칸의 흰 네모를 끌어 크기·길이 · 휠로 확대\n화살표 키로 1px (Shift 10px) · Ctrl+화살표로 크기");
     }
 
     static CheckBox ToolCheck(string text, bool value, Action<bool> set, string? help)
@@ -136,10 +145,11 @@ public partial class SettingsWindow
     /// <summary>The inspector for <paramref name="box"/> (null: nothing picked, the overlay as a whole).</summary>
     void ShowInspector(CanvasBox? box)
     {
+        if (InfoCanvas && box?.Kind is not ("NonCombat" or "AppCard" or "Notices")) box = NonCombatBox;   // nothing picked: 캐릭 정보 오버레이
         _inspected = box;
         var (title, about, panels) = InspectorFor(box);
         InspectorHead.Children.Clear();
-        InspectorHead.Children.Add(InspectorChips(box, title));
+        InspectorHead.Children.Add(InfoCanvas ? InfoChips(box) : InspectorChips(box, title));
         InspectorHead.Children.Add(new TextBlock { Text = title, FontSize = Tokens.Font.Section, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         InspectorHead.Children.Add(Muted(new TextBlock { Text = about, TextWrapping = TextWrapping.Wrap, Margin = new(0, Tokens.Space.Hair, 0, 0) }));
         if (SizeHint(box) is { } hint)
@@ -167,6 +177,7 @@ public partial class SettingsWindow
                 "Party" => $"자리: {ProfileBadge.ProfileText(_s.ActiveProfile)} · 모양: 클래스마다 저장",
                 // 줄 수 창's look and 디버프 숨김 are one per profile (user, 2026-11-14); the windows' spots stay per 직업각인.
                 "Raid" => $"자리: {BadgeText()} · 모양: {ProfileBadge.ProfileText(_s.ActiveProfile)}",
+                "NonCombat" or "AppCard" or "Notices" => "모든 프로필과 직업각인에 적용",   // one for all (user, 2026-12-06)
                 "Debuff" => $"자리와 칸 크기: {BadgeText()} · 없을 때 숨김: {ProfileBadge.ProfileText(_s.ActiveProfile)}",
                 _ => $"{BadgeText()}에 적용",
             },
@@ -255,6 +266,12 @@ public partial class SettingsWindow
                 return ("단심", "단죄·심판 룬의 심판 시간입니다.", [_secOther]);
             case { Kind: "Amsu" }:
                 return ("암흑수류탄", "보스에 걸린 암흑수류탄의 남은 시간입니다.", [_secAmsu]);
+            case { Kind: "AppCard" }:
+                return ("앱 설정 오버레이", "로딩 화면 동안이나 게임 설정 값이 다를 때 나오는 카드입니다. 끌어서 자리를 옮깁니다.", [_secAppCard]);
+            case { Kind: "Notices" }:
+                return ("알림 오버레이", "앱 알림이 나오는 자리입니다. 끌어서 옮깁니다. 여기 보이는 줄은 예시입니다.", [_secNotices]);
+            case { Kind: "NonCombat" }:
+                return ("캐릭 정보 오버레이", "전투력과 변경점, 스킬 정보 값입니다. 트레이 메뉴의 스킬 정보로도 켭니다. 편집 중에는 예시가 보입니다.", [_secNonCombat]);
             case { Kind: "Support" }:
                 return ("서포터 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
             case { Kind: "Party" }:
@@ -277,6 +294,9 @@ public partial class SettingsWindow
         "Judgment" => AreaJudgment,
         "Amsu" => AreaAmsu,
         "Support" => AreaSupportHp,
+        "NonCombat" => AreaNonCombat,
+        "AppCard" => AreaAppCard,
+        "Notices" => AreaNotices,
         "Raid" => AreaRaid,
         "Party" => AreaParty,
         _ => null,
@@ -293,7 +313,7 @@ public partial class SettingsWindow
     /// <summary>The inspector again for what it shows, after its rows were rebuilt.</summary>
     void RefreshInspector()
     {
-        if (_canvas is null || _area.Name != AreaOverlay) return;   // hidden: its panels may be on the page shown (파티원 모양)
+        if (_canvas is null || !IsCanvasArea(_area.Name)) return;   // hidden: its panels may be on the page shown (파티원 모양)
         if (_inspected?.Kind == "Copy") FillCopyInspector();
         else ShowInspector(_inspected);
     }

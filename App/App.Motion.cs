@@ -77,12 +77,12 @@ public partial class App
                     break;
                 case "status-card":
                     var card = new StatusCardWindow(settings, capturable: true);
-                    var (title, rows) = DemoCard(2);
+                    var content = DemoCard(2);
                     window = () => card.DemoHandle;
                     probe = () => card.DemoOpacity;
                     start = () =>
                     {
-                        card.Show(title, rows, DemoView(), []);
+                        card.Show(content, DemoView(), null);
                         _ = Task.Delay(400).ContinueWith(_ => Dispatcher.Invoke(() => card.Hide(atOnce: false)));   // in, then out
                     };
                     fromFirstFrame = true;

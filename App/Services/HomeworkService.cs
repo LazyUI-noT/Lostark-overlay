@@ -30,6 +30,8 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
 
     /// <summary>The character, the list or the clears changed (UI thread): 설정 → 숙제 and 전투 기록 show it again.</summary>
     public event Action? Updated;
+    /// <summary>A clear was kept (UI thread): 알림 오버레이's 숙제 완료.</summary>
+    public event Action<HomeworkClear>? Cleared;
 
     /// <summary>The game menu named the character now played (UI thread): App switches to its remembered 직업각인 (NameSwitch).</summary>
     public event Action<HomeworkCharacter?>? CharacterRead;
@@ -168,11 +170,12 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
         return [.. Homework.OnGrid(read, _watch.Current, settings.Homework.Characters, settings.Homework.Order).Select(x => (x.Card, TagsOf(x.Character, all)))];
     }
 
-    /// <summary>The 전투력 tags for an open menu (UI thread): the cards' owners and the played character; none while
+    /// <summary>The 전투력 tags for an open menu (UI thread): the cards' owners and the played character, on its card and beside the
+    /// portrait both (one place only blinked between menus); none while
     /// 게임 메뉴에 전투력 표시 is off. Not gated by 숙제 표시.</summary>
     public IReadOnlyList<PowerTag> PowerTags(MenuRead read, Func<string, Role> roleOf) =>
         settings.ApiShowCombatPower
-            ? MenuPower.Tags(read, _watch.Current, CardOrder.Owners(read, _watch.Current, settings.Homework.Characters, settings.Homework.Order), settings.CombatPower, roleOf)
+            ? MenuPower.Tags(read, _watch.Current, CardOrder.OwnersWithPlayed(read, _watch.Current, settings.Homework.Characters, settings.Homework.Order), settings.CombatPower, roleOf)
             : [];
 
     /// <summary>The fight as saved: named after the character being played (any thread).</summary>
@@ -198,6 +201,7 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
                 settingsChanged();
             }
             Updated?.Invoke();
+            Cleared?.Invoke(clear);
         });
     }
 
@@ -257,7 +261,7 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
     /// <summary>A fight saved as 클리어 was settled 실패 later (the next record's boss was the same): its clear is taken back.</summary>
     public void Failed(FightRecord settled)
     {
-        if (Homework.ClearOf(settled with { Cleared = true }, gates, Raids) is not { } was) return;
+        if (Homework.ClearTakenBack(settled, gates, Raids) is not { } was) return;
         try { if (!clears.Remove(was)) return; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[homework] clear not taken back: {ex.Message}"); return; }
         Trace.WriteLine($"[homework] {was.Character}: {was.Raid} [{was.Difficulty}] not cleared after all");
@@ -350,10 +354,19 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
 
     void SetLevel(HomeworkCharacter c, int level)
     {
-        var picks = Homework.PicksAfter(c.Picks, c.ItemLevel, level, settings.Homework.FollowLevel, Raids);
+        var picks = Homework.PicksAfter(c.Picks, c.ItemLevel, level, Homework.Follows(settings.Homework, c), Raids);
         c.ItemLevel = level;
         c.Picks = [.. picks];
         Trace.WriteLine($"[homework] {c.Name}: level {level}, {string.Join(", ", c.Picks.Select(p => $"{p.Raid} {p.Difficulty}"))}");
+    }
+
+    /// <summary>자동으로 되돌리기 (원정대 편집): the character follows 레이드 자동 적용 again, its picks redone for its item level now.</summary>
+    public void BackToAuto(HomeworkCharacter c)
+    {
+        c.Manual = false;
+        if (c.ItemLevel is { } level) c.Picks = [.. Homework.PicksBackToAuto(c.Picks, level, Raids)];   // as a new level would
+        settingsChanged();
+        Updated?.Invoke();
     }
 
     /// <summary>A level typed on 설정 → 숙제 (UI thread): trusted as it is, up or down; empty forgets it.</summary>
@@ -411,12 +424,10 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
             string? cls = classNames.Contains(a.ClassName) ? a.ClassName : null;   // "전사(남)" (not awakened) is no class here
             changed |= Add(a.Name, cls);
             if (settings.Homework.Find(a.Name) is not { } c) continue;
-            if (cls is not null && c.ClassName != cls) (c.ClassName, changed) = (cls, true);
-            if (c.FromCard) (c.FromCard, changed) = (false, true);
-            int level = (int)Math.Floor(a.ItemLevel);
-            if (level > 0 && level != c.ItemLevel) { SetLevel(c, level); changed = true; }
-            if (profiles.FirstOrDefault(p => p.Name == a.Name)?.Subclass is { } sub && CombatPowerBook.KeyOf(sub) is { Length: > 0 } key && c.Subclass != key)
-                (c.Subclass, changed) = (key, true);
+            string? key = profiles.FirstOrDefault(p => p.Name == a.Name)?.Subclass is { } sub ? CombatPowerBook.KeyOf(sub) : null;
+            var (merged, newLevel) = ApiRoster.Merge(c, cls, a.ItemLevel, key);   // decision: the API wins
+            if (newLevel is { } level) SetLevel(c, level);
+            changed |= merged;
         }
         if (!changed) return;
         settingsChanged();

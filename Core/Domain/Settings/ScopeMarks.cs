@@ -11,7 +11,7 @@ public enum Scope { Profile, Class, Global, Character }
 public static class ScopeMarks
 {
     public const string Skills = "스킬창", Gauge = "아덴 게이지", Judgment = "단심", Buffs = "버프 줄", Amsu = "암수", Meter = "DPS 미터기",
-        Raid = "레이드", Support = "서포터", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식";
+        Raid = "레이드", Support = "서포터", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이";
 
     /// <summary>A checkbox's label is keyed with this in front, so a checkbox and a row sharing a label (기타) get their own marks.</summary>
     const string CheckPrefix = "[v] ";
@@ -32,6 +32,9 @@ public static class ScopeMarks
         [(Buffs, "버프 막대")] = Scope.Profile,
         [(Buffs, "디버프 창")] = Scope.Profile,
         [(Amsu, Amsu)] = Scope.Class,
+        [(NonCombat, NonCombat)] = Scope.Global,   // app → user, but one for all (user, 2026-12-06: 정보 캔버스 is global): ScopeList.UserExceptions
+        [(AppCard, AppCard)] = Scope.Global,
+        [(Notices, Notices)] = Scope.Global,   // 알림 오버레이 (notice-overlay.plan.md, user 2026-12-07): one for all   // 앱 설정 오버레이 자동 표시 is Settings.StatusCard, one for all (was tray-only)
         [(Meter, "미터기 읽기")] = Scope.Global,
         [(Meter, "미터기 창")] = Scope.Class,
         [(Raid, "보스 인식")] = Scope.Global,
@@ -53,12 +56,12 @@ public static class ScopeMarks
             // 빈 칸 줄이기 is in the 직업각인's look (OverlayProfile), though 합쳐서 / 따로 above it is the profile's.
             [(Skills, "창 구성")] = new Dictionary<string, Scope> { [CheckPrefix + "빈 칸 줄이기"] = Scope.Class },
             // 스킬창 읽기 (Overlay.SkillRead) is one for all (scope-list.plan.md 2a); 쿨 숫자 크기 is the 직업각인's box look (2f).
-            [(Skills, "칸 모양")] = new Dictionary<string, Scope> { [CheckPrefix + "스킬창 읽기"] = Scope.Global },
+            [(Skills, "칸 모양")] = new Dictionary<string, Scope> { [CheckPrefix + "스킬창 읽기"] = Scope.Global, ["스킬창 인식"] = Scope.Global },
             // 게이지 읽기 is Gauge.ReadMode, one value for everything.
             [(Gauge, Gauge)] = new Dictionary<string, Scope> { ["게이지 읽기"] = Scope.Global },
             // 읽을 칸 수 (Buffs.Count) and 자동 (Buffs.RaidOnly) are on the live settings; the debuff boxes' sizes are per 직업각인 (DebuffBoxes).
             // "…에서 숨기기" hides a bar for 편집 중's 직업각인 (OverlayProfile.HiddenBuffs).
-            [(Buffs, "버프 막대")] = new Dictionary<string, Scope> { ["모든 버프"] = Scope.Global, ["버프 읽을 칸 수"] = Scope.Global, [CheckPrefix + Any + "에서 숨기기"] = Scope.Class },
+            [(Buffs, "버프 막대")] = new Dictionary<string, Scope> { ["모든 버프"] = Scope.Global, ["버프 읽을 칸 수"] = Scope.Global, ["버프 인식"] = Scope.Global, [CheckPrefix + Any + "에서 숨기기"] = Scope.Class },
             [(Buffs, "디버프 창")] = new Dictionary<string, Scope>
             {
                 ["디버프 창"] = Scope.Global,
@@ -79,7 +82,11 @@ public static class ScopeMarks
                 [CheckPrefix + "보스 체력 간소화"] = Scope.Profile, [CheckPrefix + "대난투 체력 표시 (모든 대난투 레이드)"] = Scope.Profile,
             },
             // 버프 적용률 표시 is the meter's column, one per profile (OverlayProfile.Shows); 계산 stays one for all.
-            [(Meter, "미터기 읽기")] = new Dictionary<string, Scope> { ["버프 적용률 표시"] = Scope.Profile },
+            // 스킬 사용 횟수 (스킬, 표시 이름, 그래프 범위 따라 세기) is per 직업각인 in each profile (OverlayProfile.MeterSkills, user 2026-12-02).
+            [(Meter, "미터기 읽기")] = new Dictionary<string, Scope>
+            {
+                ["버프 적용률 표시"] = Scope.Profile, ["스킬"] = Scope.Class, ["표시 이름"] = Scope.Class, [CheckPrefix + "그래프 범위 따라 세기"] = Scope.Class,
+            },
             // 오버레이 표시's 자동일 때, one per profile (OverlayProfile.Shows).
             [("기능 맵", "기능 맵")] = new Dictionary<string, Scope> { ["자동일 때"] = Scope.Profile },
             // 인식 방식 (Settings.ClassDetect) is one for all.
@@ -87,7 +94,7 @@ public static class ScopeMarks
             // 표시 is per 직업각인 inside each profile (OverlayProfile.SupportModes); the window's place, size, look and thresholds are one for all.
             [(Support, "서포터 창")] = new Dictionary<string, Scope> { ["표시"] = Scope.Class },
             // 암수 is a 직업각인 look, its 읽기 빈도 and 암흑수류탄 읽기 one for all (user, 2026-12-02; ProfileEntry.ApplyTo keeps the live ones).
-            [(Amsu, Amsu)] = new Dictionary<string, Scope> { [CheckPrefix + "암흑수류탄 읽기"] = Scope.Global, ["읽기 빈도"] = Scope.Global },
+            [(Amsu, Amsu)] = new Dictionary<string, Scope> { [CheckPrefix + "암흑수류탄 읽기"] = Scope.Global, ["읽기 빈도"] = Scope.Global, ["폭탄 찾기"] = Scope.Global },
         };
 
     /// <summary>The scope of the section's header; null: the section carries no mark yet.</summary>

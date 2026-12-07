@@ -80,7 +80,7 @@ public partial class App
             _app._settingsWindow.PartyMove = (id, p) =>
             {
                 bool done = _party.SetParty(id, p);
-                if (!done) _app._tray.Notify("그 파티는 이미 4명입니다.", kind: NoticeKind.Party);
+                if (!done) _app.Tell(NoticeTopic.Party, "그 파티는 이미 4명입니다.", kind: NoticeKind.Party);
                 return done;
             };
         }
@@ -103,7 +103,8 @@ public partial class App
         {
             if (_normalSettings is not { } normal) return;
             Save(now: true);
-            _settings.SwapIn(normal);
+            _settings.LeaveTest(normal);   // the character played before, not the video's
+            _characters.ForgetTest();
             _normalSettings = null;
             Save(now: true);   // with what the app learned meanwhile
             _app._settingsWindow.SettingsSwapped(test: false);
@@ -120,7 +121,7 @@ public partial class App
                     _testStore.Save(_settings);
                     // What the app learned meanwhile also reaches settings.json, so a crash in 테스트 모드 can't lose it.
                     var merged = SettingsStore.Copy(_settings);
-                    merged.SwapIn(SettingsStore.Copy(_normalSettings));
+                    merged.LeaveTest(SettingsStore.Copy(_normalSettings));
                     _store.Save(merged);
                 }
             }
@@ -139,7 +140,7 @@ public partial class App
 
         void FlushOnExit()
         {
-            if (_normalSettings is { } normal) { Save(now: true); _settings.SwapIn(normal); _normalSettings = null; }   // leaving in 테스트 모드
+            if (_normalSettings is { } normal) { Save(now: true); _settings.LeaveTest(normal); _normalSettings = null; }   // leaving in 테스트 모드
             Save(now: true);
             try { _lastSave.Wait(SaveOnExit); }   // a fight saved just before closing finishes writing
             catch (AggregateException ex) { Trace.WriteLine($"[records] save before exit failed: {ex.InnerException?.Message}"); }
@@ -178,13 +179,16 @@ public partial class App
                 !wrongClass && _settings.Judgment.On(_settings.ActiveCharacter)
                     ? new JudgmentPlan(_settings.Buffs.Size) : null,
                 _settings.Buffs.ReadCount(_settings.HudFor(_engine.FitHud, _engine.GameAreaKey)), _settings.Debuffs.BossIconSize, _settings.Raids.Clone(), _raidGates, _bossNames,
-                _settings.Meter.On, new Dictionary<string, PixelRect>(_settings.Meter.Panels), _settings.Amsu.On, _settings.Amsu.Rate, _settings.ReadsPerSecond, _settings.Debuffs.Raid, _settings.AnyInRaidOnly, _settings.Debuffs.BossCount, _settings.Debuffs.BossShown, Geometry.Shown(_settings.Buffs.Size, _settings.Buffs.Shown, _settings.HudFor(_engine.FitHud, _engine.GameAreaKey)),
+                _settings.Meter.On, new Dictionary<string, PixelRect>(_settings.Meter.Panels), _settings.Amsu.On, FeatureRates.Capped(_settings.Amsu.ReadsPerSecond, _settings.ReadsPerSecond), _settings.ReadsPerSecond, _settings.Debuffs.Raid, _settings.AnyInRaidOnly, _settings.Debuffs.BossCount, _settings.Debuffs.BossShown, Geometry.Shown(_settings.Buffs.Size, _settings.Buffs.Shown, _settings.HudFor(_engine.FitHud, _engine.GameAreaKey)),
                 HomeworkRead: !(_settings.Meter.On && _settings.Meter.Record), BossHpEvery: MeterSettings.ClampHpEvery(_settings.Meter.HpEvery),
+                AmsuSearches: FeatureRates.Capped(_settings.Amsu.SearchesPerSecond, _settings.ReadsPerSecond),
                 Ring: !wrongClass && _settings.Ring.On ? _characters.Ring : null,
                 OrbPick: !wrongClass && _characters.OrbAsked ? OrbHue.For(_characters.ActiveClass?.Name) : null,
                 BrandOn: _settings.Buffs.Of(BuffKind.낙인).Visible, BuffsRaidOnly: _settings.Buffs.AnyInRaidOnly,
                 RingRaidOnly: _settings.Ring is { On: true, RaidOnly: true }, JudgmentRaidOnly: _settings.JudgmentInRaidOnly,
-                AutoAsAlways: _app._autoAsAlways, BuffRowAt: _settings.Buffs.RowAt(), AutoFit: _settings.AutoFit));   // the same terms as AnyInRaidOnly, which turns the presence probes on   // only after a read asked for (detection.md)   // 숙제 without a recorded fight reads the bar itself
+                AutoAsAlways: _app._autoAsAlways, BuffRowAt: _settings.Buffs.RowAt(), AutoFit: _settings.AutoFit,
+                SkillRate: FeatureRates.Capped(_settings.SkillReadsPerSecond, _settings.ReadsPerSecond), BuffRate: FeatureRates.Capped(_settings.BuffReadsPerSecond, _settings.ReadsPerSecond),
+                DebuffRate: FeatureRates.Capped(_settings.DebuffReadsPerSecond, _settings.ReadsPerSecond)));   // the same terms as AnyInRaidOnly, which turns the presence probes on   // only after a read asked for (detection.md)   // 숙제 without a recorded fight reads the bar itself
             _engine.ReadBehind = _settings.Screens.ReadBehind;
             _app.ApplyUi();
             Draw();

@@ -31,7 +31,7 @@ public sealed record RaidPresence(TimeSpan? MeterSeen, TimeSpan? BossSeen, TimeS
 
     /// <summary>The boss probe's area this step (<see cref="Geometry.BossTextRow"/>), or null: due when a raid read is on, or
     /// with the overlay's meter off when the boss HP is wanted (<paramref name="hpWanted"/>, BossHpPlan.Wanted: the engine looks
-    /// it up only then), every <paramref name="every"/> (the dial, faster during the shadow gimmick: Engine.BossReadEvery) since
+    /// it up only then), every <paramref name="every"/> (the dial, 대난투 included) since
     /// <paramref name="last"/>. It is how a boss bar is seen with the meter off.</summary>
     public static PixelRect? BossProbeArea(in StepView v, bool hpWanted, TimeSpan last, TimeSpan every) =>
         (v.RaidReadsOn || !v.MeterOn && hpWanted) && StepDue.Elapsed(v.Due, last, every) ? Geometry.BossTextRow(v.Vp, v.Fit!) : null;

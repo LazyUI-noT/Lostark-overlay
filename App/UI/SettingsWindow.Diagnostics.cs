@@ -24,7 +24,7 @@ public partial class SettingsWindow
         DiagnosticsShownChanged?.Invoke();
     }
 
-    /// <summary>Tray → 인식 도구 → 진단: 설정 opened on 감지 with a box that has rows picked (the skill bar's unless one is).</summary>
+    /// <summary>Tray → 인식 → 진단: 설정 opened on 감지 with a box that has rows picked (the skill bar's unless one is).</summary>
     public void ShowDiagnostics()
     {
         Show();

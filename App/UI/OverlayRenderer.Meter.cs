@@ -46,10 +46,14 @@ public sealed partial class OverlayRenderer
     static double MeterHeadHeight(double row) => row * (1 + MeterNameRow);
     const double MeterNameRow = 0.62;
 
-    /// <summary>스킬 사용 횟수 has a skill picked for the character played.</summary>
-    double MeterSkillHeight(double row) => _player?.Snapshot.MeterView?.Skill is null ? 0 : row * MeterSkillRow;
+    /// <summary>스킬 사용 횟수 has a skill picked for the character played, and no DPS graph to hold it: with one, it sits in the
+    /// graph's bottom-left corner (user, 2026-12-06), so it takes no row.</summary>
+    double MeterSkillHeight(double row) => _player?.Snapshot.MeterView?.Skill is null || MeterSkillInGraph ? 0 : row * MeterSkillRow;
 
-    /// <summary>스킬 사용 횟수 under the header, in every look: mine alone, "—" dimmed with nothing to count from.</summary>
+    /// <summary>A DPS graph is drawn (선 그래프, or 행 with DPS 그래프): 스킬 사용 횟수 goes in its corner (<see cref="MeterSkillCorner"/>).</summary>
+    bool MeterSkillInGraph => Settings.Meter.ShownLook is var look && (look == MeterLook.선그래프 || look == MeterLook.행 && Settings.Meter.Graph);
+
+    /// <summary>스킬 사용 횟수 under the header in a look with no graph: mine alone, "—" dimmed with nothing to count from.</summary>
     void MeterSkillDraw(MeterScene dc, Rect r, MeterSkillLine skill)
     {
         string rate = skill.PerMinute is { } n ? $"{n:0.0}회/분" : "—";
@@ -110,7 +114,7 @@ public sealed partial class OverlayRenderer
         _ghostShown = null;
         double bars = BuffBarsHeight(row), skill = MeterSkillHeight(row);
         double head = MeterHeadHeight(row);
-        if (view is { Waiting: false, Skill: { } line }) MeterSkillDraw(dc, new Rect(panel.X + 6, panel.Y + head, w - 12, skill), line);
+        if (skill > 0 && view is { Waiting: false, Skill: { } line }) MeterSkillDraw(dc, new Rect(panel.X + 6, panel.Y + head, w - 12, skill), line);   // with a graph: its corner
         var body = new Rect(panel.X + 6, panel.Y + head + skill, w - 12, panel.Height - head - skill - 4 - bars);
         if (view is { Waiting: true })   // the entrance, before the first hit: no figures yet (support-hp.plan.md item 9)
             MeterPrepDraw(dc, body, view, row);
@@ -390,7 +394,13 @@ public sealed partial class OverlayRenderer
         var lines = v.Lines(MeterMe, MeterRows).Select(r => (Row: r, Points: v.History.Series(r.Id))).ToList();
         var latest = lines.Where(s => s.Points.Count > 0).Select(s => s.Points[^1].At).DefaultIfEmpty().Max();
         var series = lines.Select(s => (s.Row, Points: MeterHistory.Shown(s.Points, Settings.Meter.GraphSpan, latest))).Where(s => s.Points.Count > 1).ToList();
-        if (series.Count == 0) { MeterText(dc, new(area.X + 4, area.Y + 4), "DPS 그래프: 전투가 시작되면 그립니다", Math.Min(area.Height * 0.3, 14) * FontGraph, 0.6); return; }
+        if (series.Count == 0)
+        {
+            double empty = Math.Min(area.Height * 0.3, 14) * FontGraph;
+            MeterText(dc, new(area.X + 4, area.Y + 4), "DPS 그래프: 전투가 시작되면 그립니다", empty, 0.6);
+            if (v.Skill is { } waiting) MeterSkillCorner(dc, area, waiting, empty, backed: false);
+            return;
+        }
         var t0 = series.Min(s => s.Points[0].At);
         var tEnd = series.Max(s => s.Points[^1].At);
         double span = Math.Max(1, (tEnd - t0).TotalSeconds);
@@ -419,13 +429,15 @@ public sealed partial class OverlayRenderer
             MeterTextRight(dc, new(plot.X - 4, ly), GridScale.Label(value) + "/초", font, 0.6);
             lastLabel = ly;
         }
+        // 스킬 사용 횟수 in the corner under the scale, on the time labels' row (user, 2026-12-06); a time label under it is left out.
+        double skillRight = v.Skill is { } skillLine ? MeterSkillCorner(dc, area, skillLine, font, backed: !labels) : double.MinValue;
         double timeStep = GridScale.Seconds(span, plot.Width, 6 * font);
         foreach (double sec in GridScale.Ticks(t0.TotalSeconds, span, timeStep))
         {
             double gx = Math.Round(plot.X + plot.Width * (sec - t0.TotalSeconds) / span) + 0.5;
             dc.DrawLine(grid, new(gx, plot.Y), new(gx, plot.Bottom));
             string at = $"{(int)sec / 60}:{(int)sec % 60:00}";
-            if (labels && gx + 2 + Text(at, font).Width <= plot.Right) MeterText(dc, new(gx + 2, plot.Bottom + 1), at, font, 0.6);
+            if (labels && gx + 2 + Text(at, font).Width <= plot.Right && gx + 2 >= skillRight + font * 0.6) MeterText(dc, new(gx + 2, plot.Bottom + 1), at, font, 0.6);
         }
         Point At(TimeSpan at, long dps) => new(plot.X + plot.Width * (at - t0).TotalSeconds / span, Y(dps));
         dc.PushClip(new RectangleGeometry(plot));   // a line off the scale (최근 1분 follows mine) stops at the plot's edge
@@ -487,6 +499,21 @@ public sealed partial class OverlayRenderer
         }
     }
 
+    /// <summary>스킬 사용 횟수 in the graph's bottom-left corner: the name, then the count ("—" dimmed with nothing to count
+    /// from). <paramref name="backed"/>: no axis row to sit in (labels too big for the graph), so it sits on the plot with a dark
+    /// backing. A long name is cut, never the count; at most half the graph wide. Returns its right edge.</summary>
+    double MeterSkillCorner(MeterScene dc, Rect area, MeterSkillLine skill, double font, bool backed)
+    {
+        string rate = skill.PerMinute is { } n ? $"{n:0.0}회/분" : "—";
+        double rateW = Text(rate, font).Width, gap = font * 0.4;
+        double nameW = Math.Min(Text(skill.Name, font).Width, Math.Max(0, area.Width * 0.5 - rateW - gap));
+        double x = area.X + 2, y = area.Bottom - font * 1.3 + 1, right = x + nameW + gap + rateW;
+        if (backed) dc.DrawRoundedRectangle(Solid(Color.FromArgb(0xB0, 0x10, 0x14, 0x18)), null, new Rect(x - 2, y - 1, right - x + 4, font * 1.3), 2, 2);
+        if (nameW > 0) MeterTextFit(dc, new(x, y), skill.Name, font, nameW, 0.75);
+        MeterText(dc, new(x + nameW + (nameW > 0 ? gap : 0), y), rate, font, skill.PerMinute is null ? 0.45 : 1);
+        return right;
+    }
+
     const double BuffBarRow = 0.8;   // × a row, per buff bar
 
     /// <summary>버프 적용률 is on and I'm not on a support (the view says so once the meter has read).</summary>
@@ -507,7 +534,7 @@ public sealed partial class OverlayRenderer
     /// <summary>버프 적용률: the share of my damage dealt while each of my three buffs was on (TimelineView's colours); with two
     /// or more dealers sharing, 버프 분배 instead: each buff's bar is 100% of the damage dealt under it, split by dealer (who
     /// made the most of it). A note while the buff row isn't read (설정 → 버프 off). Under the buff lock: 공증's row only, its
-    /// figure and bar capped at the fight's cap (BuffLock.CapFor).</summary>
+    /// figure and bar capped at the fight's cap (BuffLock.CapFor; 공증 5 under it, BuffLock.CapOf).</summary>
     void MeterBuffBars(MeterScene dc, Rect r, MeterView? v)
     {
         double each = r.Height / BuffBarCount, font = each * 0.75 * FontBuff, label = r.Width * 0.3;
@@ -525,12 +552,13 @@ public sealed partial class OverlayRenderer
             int i = rows[n];
             var (_, name, color) = MeterBuff(kinds[i]);
             double y = r.Y + n * each, share = cover[i];
+            double? rowCap = BuffLock.CapOf(kinds[i], cap);   // 공증 5 under 낙인
             MeterText(dc, new(r.X, y), name, font, 0.8);
             var bar = new Rect(r.X + label, y + each * 0.15, Math.Max(0, r.Width - label - text), each * 0.7);
             dc.DrawRectangle(Solid(Color.FromArgb(0x50, 0, 0, 0)), null, bar);
-            dc.Add(("버프", i), share, v => bar with { Width = bar.Width * BuffLock.Bar(v, cap) }, Solid(color));
-            string figure = !mine ? $"({BuffLock.Figure(share, cap)})"
-                : party is not null && i < party.Count ? $"{BuffLock.Figure(share, cap)} ({BuffLock.Figure(party[i], cap)})" : BuffLock.Figure(share, cap);
+            dc.Add(("버프", i), share, v => bar with { Width = bar.Width * BuffLock.Bar(v, rowCap) }, Solid(color));
+            string figure = !mine ? $"({BuffLock.Figure(share, rowCap)})"
+                : party is not null && i < party.Count ? $"{BuffLock.Figure(share, rowCap)} ({BuffLock.Figure(party[i], rowCap)})" : BuffLock.Figure(share, rowCap);
             MeterTextRight(dc, new(r.Right, y), figure, font, 0.9);
         }
     }

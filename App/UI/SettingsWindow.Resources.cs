@@ -21,6 +21,33 @@ public sealed partial class SettingsWindow
     bool _checkDemo;
     readonly StackPanel _checkTable = new() { Margin = new(0, Tokens.Space.Gap, 0, 0), Visibility = Visibility.Collapsed };
     readonly DispatcherTimer _checkTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    readonly ResourceGraphView _graph = new() { Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Block) };
+    StackPanel? _graphControls;
+    double _graphRange = ResourceHistory.Ranges[0];   // kept while the window is open, not saved
+    bool _graphPerPart;
+    ResourceHistory? _demoHistory;
+
+    /// <summary>The graph's range (10초 / 30초 / 1분 / 5분) and CPU view (전체 / 부분별): made once, kept across refills.</summary>
+    StackPanel GraphControls()
+    {
+        if (_graphControls is not null) return _graphControls;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, Tokens.Space.Block, 0, 0) };
+        var toggle = (Style)FindResource(typeof(ToggleButton));
+        RadioButton Choice(string text, string group, bool on, Action pick)
+        {
+            var b = new RadioButton { Content = text, GroupName = group, IsChecked = on, Style = toggle, Padding = new(Tokens.Space.Gap, Tokens.Space.Hair, Tokens.Space.Gap, Tokens.Space.Hair), Margin = new(0, 0, Tokens.Space.Tight, 0) };
+            b.Checked += (_, _) => { pick(); DrawGraph(); };
+            return b;
+        }
+        foreach (double range in ResourceHistory.Ranges)
+            row.Children.Add(Choice(range >= 60 ? $"{range / 60:0}분" : $"{range:0}초", "resRange", range == _graphRange, () => _graphRange = range));
+        row.Children.Add(new Border { Width = Tokens.Space.Card });
+        row.Children.Add(Choice("전체", "resView", !_graphPerPart, () => _graphPerPart = false));
+        row.Children.Add(Choice("부분별", "resView", _graphPerPart, () => _graphPerPart = true));
+        return _graphControls = row;
+    }
+
+    void DrawGraph() => _graph.Show(_check?.History ?? _demoHistory, _graphRange, _graphPerPart, _checkSample?.Report.Cores ?? Environment.ProcessorCount);
 
     /// <summary>The 리소스 검사 button, made with the map.</summary>
     ToggleButton CheckButton()
@@ -69,6 +96,10 @@ public sealed partial class SettingsWindow
         _map?.SetResources(sample.Report.Rows.ToDictionary(r => r.Id, Value));
         // Boxes over their own active time (user, 2026-11-18), the shared rows and the total over the whole check.
         _checkTable.Children.Add(note($"CPU 값은 기능 박스마다 표시합니다. 앱 전체 CPU {ResourceCheck.Label(sample.Report.Total, cores)}" + (sample.Gpu is { } gpu ? $", GPU {gpu:0.0}%." : ", GPU 측정할 수 없음."), 1));
+        _checkTable.Children.Add(GraphControls());
+        _checkTable.Children.Add(_graph);
+        _checkTable.Children.Add(note("그래프는 2초마다 그동안 쓴 CPU를 찍습니다. 기능 박스의 값은 그 기능이 돈 시간 기준이라 그래프보다 높을 수 있습니다.", 0.7));
+        DrawGraph();
         var gaps = sample.Gaps;
         if (gaps.Top.Count == 0)
         {
@@ -91,9 +122,9 @@ public sealed partial class SettingsWindow
     internal void DemoHoverTest() => Dispatcher.BeginInvoke(() => _map?.HoverCost(), DispatcherPriority.ApplicationIdle);
 
     /// <summary>--demo --resources: the check on with sample figures (the demo has no engine).</summary>
-    internal void DemoResources()
+    internal void DemoResources(bool perPart = false)
     {
-        _checkOn = _checkDemo = true;
+        (_checkOn, _checkDemo, _graphPerPart, _graphRange) = (true, true, perPart, perPart ? 300 : _graphRange);
         var parts = new Dictionary<string, double>
         {
             ["스킬 쿨다운" + ResourceCheck.CpuTag] = 24, ["각성기 표시" + ResourceCheck.CpuTag] = 1.2, ["버프" + ResourceCheck.CpuTag] = 9, ["암수" + ResourceCheck.CpuTag] = 3.5,
@@ -106,7 +137,24 @@ public sealed partial class SettingsWindow
         gaps.Add(TimeSpan.FromSeconds(1.45), new Dictionary<string, double> { ["버프"] = 4 });
         var active = new Dictionary<string, double> { ["skill"] = 100, ["buff"] = 100, ["amsu"] = 35, ["meter"] = 40, ["skillview"] = 100, ["dungeon"] = 12, ["live"] = 100, ["map"] = 100 };
         _checkSample = new ResourceSample(ResourceCheck.Build(parts, 100, 100, 12, active), 6.4, gaps.Summary(), 100);
+        _demoHistory = DemoHistory(parts);
         FillShow();
         Dispatcher.BeginInvoke(() => _checkTable.BringIntoView(), DispatcherPriority.ApplicationIdle);   // under the map: scroll to it for a screenshot
+    }
+
+    /// <summary>The demo's graph: 5 minutes of the sample parts, scaled by a slow wave so the lines move.</summary>
+    static ResourceHistory DemoHistory(IReadOnlyDictionary<string, double> parts)
+    {
+        var history = new ResourceHistory();
+        var totals = parts.Keys.ToDictionary(k => k, _ => 0.0);
+        double cpu = 0;
+        for (int t = 0; t <= 300; t += 2)
+        {
+            double wave = 1 + 0.5 * Math.Sin(t / 20.0);
+            foreach (var (k, v) in parts) totals[k] += v / 100 * 2 * wave;
+            cpu += 2 * wave;
+            history.Add(t, totals, cpu, 12, 5 + 2 * Math.Sin(t / 15.0));
+        }
+        return history;
     }
 }

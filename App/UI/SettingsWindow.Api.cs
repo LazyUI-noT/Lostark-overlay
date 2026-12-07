@@ -32,7 +32,7 @@ public partial class SettingsWindow
         else if (api.Last is { Characters: > 0 } && Homework?.Current is { } now)
             p.Children.Add(Note($"지금 캐릭터 '{now}'는 대표 캐릭터의 원정대(같은 서버)에 없어 프로필을 보여 주지 못합니다."));
         p.Children.Add(Row("", Check("게임 메뉴에 전투력 표시", _s.ApiShowCombatPower, v => _s.ApiShowCombatPower = v, Changed,
-            "게임 메뉴의 캐릭터 칸과 초상화 옆, 아이템 레벨 오른쪽에 저장된 전투력 중 가장 높은 값을 보여 줍니다. 딜러는 주황, 서포터는 초록입니다.")));
+            "저장된 전투력 중 가장 높은 값을 게임 메뉴의 캐릭터 칸과 초상화 옆, 아이템 레벨 오른쪽에 보여 줍니다. 딜러는 주황, 서포터는 초록입니다.")));
         ApiBookRows(p);
     }
 
@@ -43,7 +43,7 @@ public partial class SettingsWindow
     public void ApiUpdated()
     {
         if (_shownArea == AreaApi) FillApi();
-        if (_shownArea == AreaHomework) FillHomework();
+        if (_shownArea == AreaRecords && _opened is null) FillRecords();
     }
 
     void ApiLookupRows(Panel p, ApiService api)

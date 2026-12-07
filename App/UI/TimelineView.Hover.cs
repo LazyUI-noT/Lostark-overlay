@@ -17,24 +17,24 @@ sealed partial class TimelineView
     void DrawHover(DrawingContext dc, FightRecord r, double offset, Dictionary<string, Color> colours, double hx, double top, double bottom)
     {
         double t = _window.From + (hx - LabelW) / PlotW * _window.Span + offset;
-        dc.DrawLine(_pinned is null ? CrossPen : PinnedPen, new(hx, top), new(hx, bottom));
+        dc.DrawLine(CrossPen, new(hx, top), new(hx, bottom));
         bool flip = hx > LabelW + PlotW * FlipAfter;
         _hoverAt ??= (hx, t);   // its time goes on the axis (DrawAxis), where the times are (user, 2026-11-05)
         var tags = new List<LineTag>();
         double CurveY(double share) => _curveTop + _curveH - 4 - (_curveH - 8) * share;
-        void Figures(string who, RecordSample s, Brush ink)
+        void Figures(string who, RecordSample s, Brush ink, bool support)
         {
-            if (_parts.HasFlag(ChartParts.Damage) && _dmgTop > 0) { double at = CurveY(s.Damage / _dmgTop); tags.Add(new(at, $"{who}피해량 {BossHpGraph.AmountText(s.Damage)}", ink, TagLine.Dashed, at)); }
+            if (_parts.HasFlag(ChartParts.Damage) && _dmgTop > 0) { double at = CurveY(s.Damage / _dmgTop); tags.Add(new(at, $"{who}{SpanMath.AmountWord(support)} {BossHpGraph.AmountText(s.Damage)}", ink, TagLine.Dashed, at)); }
             if (_parts.HasFlag(ChartParts.Dps) && _dpsTop > 0) { double at = CurveY(s.Dps / _dpsTop); tags.Add(new(at, $"{who}초당 {BossHpGraph.AmountText(s.Dps)}", ink, TagLine.Solid, at)); }
         }
         foreach (var g in r.Samples.GroupBy(s => s.Name).Where(g => Shows(g.Key)).OrderBy(g => g.Key != r.Me))
             if (g.LastOrDefault(s => s.T <= t) is { } s)
-                Figures(g.Key == r.Me ? "" : $"{g.Key} ", s, Frozen(new SolidColorBrush(colours.GetValueOrDefault(g.Key, OthersNow[0]))));
+                Figures(g.Key == r.Me ? "" : $"{g.Key} ", s, Frozen(new SolidColorBrush(colours.GetValueOrDefault(g.Key, OthersNow[0]))), SpanMath.IsSupport(r, g.Key));
         for (int i = 0; i < _compared.Count; i++)   // the fights compared, at the same second on their own clocks
         {
             var (c, cOffset, _, label) = _compared[i];
             if (c.Samples.LastOrDefault(s => s.Name == c.Me && s.T <= t - offset + cOffset) is { } s)
-                Figures($"{label} ", s, Frozen(new SolidColorBrush(ColourOf(i))));
+                Figures($"{label} ", s, Frozen(new SolidColorBrush(ColourOf(i))), SpanMath.IsSupport(c, c.Me));
         }
         if (_parts.HasFlag(ChartParts.BossHp) && _bossHp.SelectMany(b => b.Points.Select(p => (b.Max, Point: p))).LastOrDefault(x => x.Point.T <= t) is { Point: { } hp, Max: var max })
         {
@@ -57,7 +57,7 @@ sealed partial class TimelineView
             DrawTag(dc, hx, ys[i], tags[i], flip);
         }
         DrawRowTags(dc, r, t, hx, flip);
-        DrawRegionBox(dc, colours, t, hx, top, flip);
+        DrawRegionBox(dc, r, colours, t, hx, top, flip);
     }
 
     // On their own rows, in their own colours: my casts at this second, each buff up and the bomb.
@@ -95,12 +95,12 @@ sealed partial class TimelineView
     }
 
     // Everyone's figures in the region under the line, on the side the tags leave free.
-    void DrawRegionBox(DrawingContext dc, Dictionary<string, Color> colours, double t, double hx, double top, bool flip)
+    void DrawRegionBox(DrawingContext dc, FightRecord r, Dictionary<string, Color> colours, double t, double hx, double top, bool flip)
     {
         if (_regions.LastOrDefault(x => x.From <= t) is not { } region) return;
         var lines = new List<(string Text, Brush Brush)> { ($"{region.Name} 구간 ({Clock(region.To - region.From)})", TipText) };
         foreach (var p in region.Players.Where(p => Shows(p.Name)))
-            lines.Add(($"{p.Name}  구간 피해량 {BossHpGraph.AmountText((long)p.Damage)} · DPS {BossHpGraph.AmountText((long)p.Dps)}", Frozen(new SolidColorBrush(colours.GetValueOrDefault(p.Name, OthersNow[0])))));
+            lines.Add(($"{p.Name}  구간 {SpanMath.AmountWord(SpanMath.IsSupport(r, p.Name))} {BossHpGraph.AmountText((long)p.Damage)} · {SpanMath.RateWord(SpanMath.IsSupport(r, p.Name))} {BossHpGraph.AmountText((long)p.Dps)}", Frozen(new SolidColorBrush(colours.GetValueOrDefault(p.Name, OthersNow[0])))));
         var texts = lines.Select(l => Format(l.Text, 11 * _font, l.Brush, false, 400 * _font)).ToList();
         double lineH = 16 * _font, w = texts.Max(f => f.WidthIncludingTrailingWhitespace) + 16, h = texts.Count * lineH + 10;
         double x = flip ? hx + 8 : hx - 8 - w;

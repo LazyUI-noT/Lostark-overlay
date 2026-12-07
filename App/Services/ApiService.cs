@@ -33,6 +33,48 @@ public sealed class ApiService(Settings settings, HomeworkService homework, Disp
 
     public bool Busy => Volatile.Read(ref _busy) == 1;
 
+    sealed record StartLookup(DateTime At, ApiProfile Profile);
+    StartLookup? _atStart;
+    int _startBusy;
+
+    /// <summary>The last fight-start lookup (<see cref="LookupAtStart"/>): when it was asked (local time, as a fight's start) and
+    /// the armory it gave. Read by the save thread.</summary>
+    public (DateTime At, ApiProfile Profile)? AtStart => Volatile.Read(ref _atStart) is { } s ? (s.At, s.Profile) : null;
+
+    /// <summary>A fight started (user, 2026-12-06): the played character's armory, one call, no 원정대 and no pace (a fight
+    /// starts every few minutes at most), so the fight saves the 전투력 it was played at. Skipped without a key, after a
+    /// 키오류, or while the last one still runs. UI thread.</summary>
+    public void LookupAtStart(string? character)
+    {
+        if (string.IsNullOrWhiteSpace(character) || _pace.KeyRefused || !CredentialVault.Saved) return;
+        if (Interlocked.Exchange(ref _startBusy, 1) == 1) return;
+        Volatile.Write(ref _atStart, null);   // an older fight's answer never stands in for this one's
+        var at = DateTime.Now;
+        int generation = _keyGeneration;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (ApiKey.Clean(CredentialVault.Read()) is not { } key) return;
+                var (status, profile) = await Api.ArmoryAsync(key, character, CancellationToken.None).ConfigureAwait(false);
+                _ = ui.BeginInvoke(() =>
+                {
+                    if (generation != _keyGeneration) return;   // a new key meanwhile: this answer belongs to the old one
+                    if (status == ApiStatus.키오류) _pace = _pace.After(status, DateTime.UtcNow);
+                    Trace.WriteLine($"[api] fight start lookup {status}{(profile?.CombatPower is > 0 ? ", 전투력 read" : "")}");
+                    if (status != ApiStatus.정상 || profile is null || profile.Name != character) return;
+                    Volatile.Write(ref _atStart, new StartLookup(at, profile));
+                    settings.CombatPower = CombatPowerBook.Merge(settings.CombatPower, profile);
+                    Levels = new Dictionary<string, double>(Levels) { [profile.Name] = profile.ItemLevel };
+                    settingsChanged();
+                    Updated?.Invoke();
+                });
+            }
+            catch (Exception e) { Trace.WriteLine($"[api] fight start lookup failed: {e.GetType().Name}"); }
+            finally { Volatile.Write(ref _startBusy, 0); }
+        });
+    }
+
     /// <summary>Looks up when due (<paramref name="refresh"/>: 새로고침, now). UI thread.</summary>
     public void Lookup(string? character, bool refresh)
     {

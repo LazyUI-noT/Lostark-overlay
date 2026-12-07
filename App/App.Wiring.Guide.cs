@@ -34,7 +34,7 @@ public partial class App
             if (_guide is not null) return;
             if (GameWindow.TestMode)   // not the game: nothing to tick, and its steps aren't to be written
             {
-                _app._tray.Notify("테스트 모드 중: 시작하기는 테스트 모드를 끄면 열 수 있습니다.");
+                _app.Tell(NoticeTopic.App, "테스트 모드 중: 시작하기는 테스트 모드를 끄면 열 수 있습니다.");
                 return;
             }
             if (SetupGuide.Finished(SetupGuide.Rows(GuideFacts(), _settings.GuideDone)))   // opened again after it was done: what was skipped shows again
@@ -62,7 +62,7 @@ public partial class App
             guide.Close();
             _app._tray.SetGuide(false);
             FirstRunOver();
-            if (_guideFirst) _app._tray.Notify(FirstRun.ClosingNotice(FitList.HasFit(_settings, _engine.GameAreaKey, GameWindow.TestMode)));
+            if (_guideFirst) _app.Tell(NoticeTopic.App, FirstRun.ClosingNotice(FitList.HasFit(_settings, _engine.GameAreaKey, GameWindow.TestMode)));
         }
 
         /// <summary>The first fit, or the guide closed: the overlays and the no-fit notice are no longer held back.</summary>

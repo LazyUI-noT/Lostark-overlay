@@ -6,7 +6,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>The box at the top left of 내 오버레이's canvas (user, 2026-11-01): the screen and every in-game size the reads
+/// <summary>The box at the top left of 전투 캔버스's canvas (user, 2026-11-01): the screen and every in-game size the reads
 /// depend on, in one place: 해상도 and 비율 (ScreenSummary), 버프·디버프 크기 and 타겟 UI 버프 크기 (보스) (changed here), HUD 크기 (shown;
 /// 맞추기 opens 화면·인식 so a refit isn't started by accident).</summary>
 public partial class SettingsWindow
@@ -20,13 +20,14 @@ public partial class SettingsWindow
     {
         FillScreenBox();
         FillAutoBox();
-        var row = new Border { BorderThickness = new(0, 0, 0, 1), Padding = new(Tokens.Space.Block, Tokens.Space.Tight, Tokens.Space.Block, Tokens.Space.Tight), Child = new WrapPanel { Children = { _screenBox, _autoBox } } };
+        var row = _screenRow = new Border { BorderThickness = new(0, 0, 0, 1), Padding = new(Tokens.Space.Block, Tokens.Space.Tight, Tokens.Space.Block, Tokens.Space.Tight), Child = new WrapPanel { Children = { _screenBox, _autoBox } } };
         row.SetResourceReference(Border.BackgroundProperty, NavBrushKey);
         row.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
         DockPanel.SetDock(row, Dock.Top);
         var bar = UndoBar(canvas);
-        (bar.HorizontalAlignment, bar.VerticalAlignment, bar.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Bottom, new(Tokens.Space.Block));
-        return new DockPanel { Children = { row, new Grid { Children = { canvas, bar } } } };
+        var corner = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(Tokens.Space.Block), Children = { CanvasCard(canvas), bar } };
+        (bar.HorizontalAlignment, ((FrameworkElement)corner.Children[0]).HorizontalAlignment) = (HorizontalAlignment.Right, HorizontalAlignment.Right);
+        return new DockPanel { Children = { row, new Grid { Children = { canvas, corner } } } };
     }
 
     /// <summary>The 자동 box under it (user, 2026-11-15): every raid-only switch in one place, the same values as the 버프,

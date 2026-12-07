@@ -13,7 +13,7 @@ namespace GaugeOverlay.App.UI;
 
 /// <summary>레이드 (spec § B): 자동 인식 or a gate picked by hand, one block per gate (줄 수 창 and 자동, its alert counts as
 /// chips, ± 줄 when per gate, 디버프 창 and 자동 with 예시 보기) and the alert offset. The 줄 수 창's switch, glow and look are on
-/// 내 오버레이 → 줄 수 (<c>SettingsWindow.RaidCount.cs</c>), linked from the top row.</summary>
+/// 전투 캔버스 → 줄 수 (<c>SettingsWindow.RaidCount.cs</c>), linked from the top row.</summary>
 public partial class SettingsWindow
 {
     const string AreaRaid = "레이드";
@@ -147,7 +147,7 @@ public partial class SettingsWindow
     /// row for it, as every gate below has a 줄 수 창 row of its own, which is global.</summary>
     UIElement CountState(RaidSettings r)
     {
-        var state = Label(r.CountShown() ? "켜짐 (빛나기와 모양은 내 오버레이 → 줄 수)"
+        var state = Label(r.CountShown() ? "켜짐 (빛나기와 모양은 전투 캔버스 → 줄 수)"
             : r.CountRead ? "표시 안 함: 줄 수는 계속 읽습니다"
             : "읽기 꺼짐: 아래 관문 설정은 남고 흐리게 보입니다", 0.7);
         var mark = NewScopeMark(Scope.Profile, small: true);
@@ -163,7 +163,7 @@ public partial class SettingsWindow
         var p = Refill(_secRaid, "관문별 창", "보스 체력바 위의 이름으로 레이드·관문을 인식하고, 체력바 오른쪽 끝의 줄 수(예: X 494)를 줄 수 창에 따로 보여 줍니다. " +
             "정한 줄 수가 되면 창이 빛납니다. 인식하지 못한 보스에는 아무것도 띄우지 않습니다.");
 
-        // The main 줄 수 switch gates every gate's own 줄 수 창 below; it lives with the window on 내 오버레이 (one per profile since
+        // The main 줄 수 switch gates every gate's own 줄 수 창 below; it lives with the window on 전투 캔버스 (one per profile since
         // 2026-11-14), shown here with a way there, as 버프/디버프 shows the 디버프 창's state.
         var toCount = new Button { Content = "줄 수 창 열기", Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };
         toCount.Click += (_, _) => ShowRaidCount();
@@ -171,7 +171,8 @@ public partial class SettingsWindow
         // One 디버프 창 switch for every raid (user, 2026-11-03); a raid turned on by hand is the tray's (표시할 창 → 디버프 창).
         p.Children.Add(DefaultedCheck(Check("디버프 창 자동 (모든 레이드)", r.DebuffsAuto, v => r.DebuffsAuto = v, () => { Changed(); Again(); FillBuffs(); },
             "켜면 디버프가 있는 레이드(3막 모르둠)에서 보스를 알아본 동안 디버프 창을 보여 줍니다. " +
-            "보스를 못 알아봐도 보고 싶으면 트레이 메뉴 → 표시할 창 → 디버프 창을 켜세요. 레이드 안에서는 늘 보입니다. 마을·지옥·필드에서는 어느 쪽이든 보이지 않습니다."), s => s.Raids.DebuffsAuto, (s, v) => s.Raids.DebuffsAuto = v));
+            "보스를 못 알아봐도 보고 싶으면 트레이 메뉴 → 전투 → 표시할 창 → 디버프 창을 켜세요. 레이드 안에서는 늘 보입니다. 마을·지옥·필드에서는 어느 쪽이든 보이지 않습니다."), s => s.Raids.DebuffsAuto, (s, v) => s.Raids.DebuffsAuto = v));
+        p.Children.Add(DebuffRateRow(Changed));   // also on 시스템 성능 (user, 2026-12-06)
 
         q.Children.Add(SubHeading("레이드·관문"));
         q.Children.Add(DefaultedCheck(Check("자동 인식", r.Auto, v => r.Auto = v, () => { Changed(); Again(); },
@@ -192,7 +193,7 @@ public partial class SettingsWindow
             "대난투 중에는 넣은 피해를 숫자 옆에 같은 방식으로 보여 줍니다."), s => s.Raids.BossHpEasy, (s, v) => s.Raids.BossHpEasy = v)));
         string daenantu = string.Join(", ", RaidGates.Where(g => g.IsShadow).Select(g => g.Raid).Distinct());
         q.Children.Add(WithExample(BossBarExample.Daenantu(), DefaultedCheck(Check("대난투 체력 표시 (모든 대난투 레이드)", r.ShadowHpAll(RaidGates), v => r.SetShadowHp(v, RaidGates), Changed,
-            "대난투(보스 체력바 대신 채우는 막대와 숫자가 나올 때) 동안, 마지막 체력에서 대난투 중 넣은 피해를 뺀 남은 줄과 체력을 체력바 자리에 보여 줍니다. " +
+            "대난투(보스 체력바 대신 채우는 막대와 숫자가 나올 때) 동안 체력바 자리에 남은 줄과 체력을 보여 줍니다. 마지막 체력에서 대난투 중 넣은 피해를 뺀 값입니다. " +
             "대난투 중에 보스가 죽으면 전투 기록을 클리어로 끝냅니다 (DPS 미터기가 켜져 있을 때만). " +
             "끄면 체력바 자리의 표시만 사라집니다. 대난투 숫자는 계속 읽으므로 전투 기록의 클리어와 숙제(보스 체력바 읽기)는 그대로 동작합니다. " +
             $"대난투가 있는 레이드 모두에 한 번에 켜고 끕니다{(daenantu.Length > 0 ? $" (지금: {daenantu})" : "")}."),

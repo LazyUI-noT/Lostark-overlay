@@ -18,12 +18,16 @@ public sealed class ResourceMeter : IDisposable
     readonly TimeSpan _cpuStarted = Process.GetCurrentProcess().TotalProcessorTime;
     double? _lastGpu;
 
+    /// <summary>The graph's points, one per <see cref="Sample"/> (리소스 검사 graph; user, 2026-12-06).</summary>
+    public ResourceHistory History { get; } = new();
+
     /// <param name="watchFrames">Hands the engine the frame-gap tracker (null: stop).</param>
     public ResourceMeter(Action<FrameGaps?> watchFrames)
     {
         _watchFrames = watchFrames;
         Perf.Watch(true);
         _watchFrames(_gaps);
+        History.Add(0, Perf.Seconds(), 0, Environment.ProcessorCount, null);   // the start: the first sample gives a point
     }
 
     public ResourceSample Sample()
@@ -31,7 +35,10 @@ public sealed class ResourceMeter : IDisposable
         double seconds = Stopwatch.GetElapsedTime(_started).TotalSeconds;
         double cpu = (Process.GetCurrentProcess().TotalProcessorTime - _cpuStarted).TotalSeconds;
         if (_gpu is not null) _lastGpu = _gpu.Read() ?? _lastGpu;
-        return new(ResourceCheck.Build(Perf.Seconds(), cpu, seconds, Environment.ProcessorCount, Perf.ActiveSeconds()), _gpu is null ? null : _lastGpu, _gaps.Summary(), seconds);
+        var parts = Perf.Seconds();
+        double? gpu = _gpu is null ? null : _lastGpu;
+        History.Add(seconds, parts, cpu, Environment.ProcessorCount, gpu);
+        return new(ResourceCheck.Build(parts, cpu, seconds, Environment.ProcessorCount, Perf.ActiveSeconds()), gpu, _gaps.Summary(), seconds);
     }
 
     public void Dispose()

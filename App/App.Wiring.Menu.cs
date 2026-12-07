@@ -26,8 +26,8 @@ public partial class App
                     || NameSwitch.Target(read, _settings.ActiveCharacter, _characters.Classes, _settings.SubclassHistory) is not { } to) return;
                 _characters.Pick(to.Class.Family, to.Class.Name, to.Subclass, to.Guessed);
                 _app._settingsWindow.Reload();
-                _app._tray.Notify($"캐릭터를 {Josa.By(Settings.CharacterKey(to.Class.Name, to.Subclass))} 바꿨습니다."
-                    + (to.Guessed ? " 직업각인은 임시로 골랐으니, 다르면 트레이나 설정 → 직업 인식에서 바꾸세요." : ""));
+                _app.Tell(NoticeTopic.Character, $"캐릭터를 {Josa.By(Settings.CharacterKey(to.Class.Name, to.Subclass))} 바꿨습니다."
+                    + (to.Guessed ? " 직업각인은 임시로 골랐으니 다르면 트레이나 설정 → 직업 인식에서 바꾸세요." : ""));
                 OnSettingsChanged();
             };
             _app._settingsWindow.ApiLookups = _api;

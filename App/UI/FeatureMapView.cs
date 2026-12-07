@@ -169,11 +169,9 @@ internal sealed partial class FeatureMapView : Canvas
         DemoFocusLine();
     }
 
-    string TopOf(string id)
-    {
-        while (_byId[id].Inside is { } outer) id = outer;
-        return id;
-    }
+    string? InsideOf(string id) => _byId[id].Inside;
+
+    string TopOf(string id) => MapGroup.Top(id, InsideOf);
 
     /// <summary>Places <paramref name="box"/> and, while it is open, the boxes inside it; returns its bottom.</summary>
     double Place(MapBox box, double x, double y, double width)

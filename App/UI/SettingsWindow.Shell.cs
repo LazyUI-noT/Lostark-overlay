@@ -12,12 +12,12 @@ using static GaugeOverlay.App.UI.UiBuild;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>The window's frame: the top bar (<see cref="BuildTopBar"/>), the rail of areas on the left, and the page of
-/// the area picked: 내 오버레이's canvas with the inspector (<see cref="BuildCanvasPage"/>), or another area's section
+/// the area picked: 전투 캔버스's canvas with the inspector (<see cref="BuildCanvasPage"/>), or another area's section
 /// buttons over one section's form. The Fill methods fill the sections' panels.</summary>
 public partial class SettingsWindow
 {
-    internal const string AreaApi = "로아 API", AreaOverlay = "내 오버레이", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
-    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
+    internal const string AreaApi = "로아 API", AreaOverlay = "전투 캔버스", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
+    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터", AreaInfoCanvas = "정보 캔버스", AreaNonCombat = "캐릭 정보 오버레이", AreaAppCard = "앱 설정 오버레이", AreaNotices = "알림 오버레이", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
     /// <summary>A form's width at most: rows don't stretch across a wide window (user, 2026-11-05: long blocks sideways).</summary>
     const double FormMaxWidth = Tokens.Row.ContentWidth;
     internal const string SecFit = AreaFit;   // was 스킬창 맞추기; 표시할 화면's rows are here too (reading-place.plan.md A)
@@ -41,7 +41,7 @@ public partial class SettingsWindow
     // One panel per section, refilled by the Fill methods.
     // Each a CardStack: its rows in Windows 11 setting cards, headings between them.
     readonly CardStack _secCharacter = new(), _secFit = new();
-    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secSupportHp = new(), _secPlace = new(), _secCopy = new();
+    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secSupportHp = new(), _secNonCombat = new(), _secPlace = new(), _secCopy = new();
     readonly CardStack _secConnect = new(), _secMembers = new(), _secOrder = new(), _secSend = new();
     readonly CardStack _secKeys = new(), _secHotkeys = new(), _secApp = new(), _secApi = new(), _secWarnings = new(), _secPerformance = new();
     readonly StackPanel _context = new() { Orientation = Orientation.Horizontal };   // 편집 중 (top bar): the class the class sections edit
@@ -130,19 +130,22 @@ public partial class SettingsWindow
             new(AreaBuffs, "내 버프 줄에서 찾아 남은 시간을 막대로 보여 줍니다.", ("버프 막대", _secBuffs), ("디버프 창", _secDebuffs)),
             new(AreaAmsu, "보스에 걸린 암흑수류탄의 남은 시간입니다.", (AreaAmsu, _secAmsu)),
             new(AreaSupportHp, "내 파티의 다른 세 명 체력을 막대나 상자로 보여 줍니다.", ("서포터 창", _secSupportHp), ("막대·상자 모양", _secSupportLook)),
+            new(AreaInfoCanvas, ""),
+            new(AreaNonCombat, "전투력과 변경점, 스킬 정보 값을 한 창에 보여 줍니다.", (AreaNonCombat, _secNonCombat)),
+            new(AreaAppCard, "게임 위에 지금 캐릭터, 게임 설정 값, 기능마다 읽고 있는지를 보여 줍니다.", (AreaAppCard, _secAppCard)),
+            new(AreaNotices, "앱 알림을 게임 화면 위에 짧게 띄웁니다. 보일 시간과 보여 줄 알림을 고릅니다.", (AreaNotices, _secNotices)),
             new(AreaMeter, "보스가 받은 피해 중 각자의 몫(딜지분, 찬조)을 보여 줍니다.", ("미터기 읽기", _secMeter), ("미터기 창", _secMeterLook)),
             new(AreaParty, "연결, 파티원 칸의 모양과 순서, 보내고 받을 것을 정합니다.",
                 ("연결", _secConnect), (SecMembers, _secMembers), ("순서", _secOrder), ("보내기·받기", _secSend)),
             new(AreaRaid, "보스를 인식하고, 줄 수 창과 디버프 창을 관문마다 켭니다.", ("보스 인식", _secRaidRead), ("관문별 창", _secRaid)),
-            new(AreaRecords, "캐릭터마다 저장된 전투를 보고, 열어서 시간 순으로 봅니다. 둘을 골라 비교합니다.", (AreaRecords, _secRecords)),
-            new(AreaHomework, "캐릭터마다 이번 주에 클리어한 레이드를 봅니다.", (AreaHomework, _secHomework)),
+            new(AreaRecords, "원정대 캐릭터의 이번 주 숙제와 저장된 전투를 봅니다. 전투를 열어 시간 순으로 보고, 둘을 골라 비교합니다.", (AreaRecords, _secRecords)),
             new(AreaFit, "게임 화면에 스킬창을 맞추고, 게임 설정 값과 오버레이를 띄울 모니터를 정합니다.", (SecFit, _secFit)),
             new(AreaDetect, "기능마다 게임 화면의 어디를 읽는지 보고, 어긋난 칸을 맞춥니다.", (SecDetect, _secDetect)),
             new(AreaKeys, "게임에서 쓰는 스킬 키와 이 앱의 단축키입니다.", ("게임 키", _secKeys), ("앱 단축키", _secHotkeys)),
             new(AreaApi, "로스트아크 오픈 API 키를 넣으면 캐릭터 정보를 서버에서 직접 받아 옵니다.", (AreaApi, _secApi)),
             new(AreaPerformance, "화면을 읽고 오버레이를 그리는 횟수입니다. 프레임이 떨어지면 낮춰 보세요.", (AreaPerformance, _secPerformance)),
-            new(AreaWarnings, "작업 전에 묻는 경고와 Windows 알림을 켜고 끕니다.", (AreaWarnings, _secWarnings)),
-            new(AreaApp, "화면 테마, 애니메이션, 업데이트, 버프 잠금, 전체 초기화입니다.", (AreaApp, _secApp)),
+            new(AreaWarnings, "되돌리기 어려운 작업 전에 묻는 경고를 켜고 끕니다.", (AreaWarnings, _secWarnings)),
+            new(AreaApp, "화면 테마, 애니메이션, 업데이트, 전체 초기화입니다.", (AreaApp, _secApp)),
         ];
         _area = _areas.First(a => a.Name == AreaShow);
 
@@ -264,7 +267,7 @@ public partial class SettingsWindow
     /// <summary>Segoe icons (Fluent on Windows 11, MDL2 on 10) for the areas: 사람, 보기, 여러 사람, 키보드.</summary>
     static readonly Dictionary<string, string> AreaIcons = new()
     {
-        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaHomework] = "\uE9D5", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
+        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaInfoCanvas] = "\uE81E", [AreaNonCombat] = "\uE946", [AreaAppCard] = "\uE9D9", [AreaNotices] = "\uEA8F", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
     };
 
     // Under Tokens.Font.Hint on purpose until the word list shortens 레이드's line: at 12 px it clips at the rail's edge,
@@ -276,7 +279,7 @@ public partial class SettingsWindow
     /// <paramref name="marks"/> right after it (on the name's line, so a two-line tab doesn't push them off the rail).</summary>
     static StackPanel AreaLabel(RadioButton row, string name, Brush? color, IEnumerable<UIElement> marks, bool indented = false)
     {
-        // An indented area (the windows under 내 오버레이) keeps the bar and moves the icon and name right.
+        // An indented area (the windows under 전투 캔버스) keeps the bar and moves the icon and name right.
         var bar = new Border { Width = RailBarWidth, Height = 16, CornerRadius = new(Tokens.Radius.Mark), Margin = new(0, 0, indented ? Tokens.Space.Gap + Tokens.Space.Card : Tokens.Space.Gap, 0), Background = color ?? Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
         var icon = new TextBlock
         {
@@ -341,8 +344,14 @@ public partial class SettingsWindow
     /// <summary>The area and section on screen, to tell a page change from a refill (<see cref="UiMotion.Arrive"/>).</summary>
     (string, string?)? _shownPage;
 
-    /// <summary>The 내 오버레이 canvas is on screen (설정 open, on that page): it draws the overlay windows, so the real ones hide.</summary>
-    public bool CanvasShown => IsVisible && _area.Name == AreaOverlay && _canvas is not null;
+    /// <summary>The 전투 캔버스 canvas is on screen (설정 open, on that page): it draws the overlay windows, so the real ones hide.</summary>
+    public bool CanvasShown => IsVisible && IsCanvasArea(_area.Name) && _canvas is not null;
+
+    /// <summary>The two pages drawn on the canvas: 전투 캔버스 and 정보 캔버스 (its non-fight windows only; user, 2026-12-06).</summary>
+    static bool IsCanvasArea(string area) => area is AreaOverlay or AreaInfoCanvas;
+
+    /// <summary>정보 캔버스 is shown, not 전투 캔버스.</summary>
+    bool InfoCanvas => _area.Name == AreaInfoCanvas;
 
     /// <summary>The page changed, so <see cref="CanvasShown"/> may be new (the window opening or closing raises IsVisibleChanged).</summary>
     public event Action? CanvasShownChanged;
@@ -352,14 +361,24 @@ public partial class SettingsWindow
         // 즐겨찾기 edits through its own copies of the rows: the sections show the new values only once rebuilt
         if (_shownArea == AreaFavorites && _area.Name != AreaFavorites) BuildAll();
         if (_area.Name == AreaRecords && _shownArea != AreaRecords) EnterRecords();   // the list, the current character's chip
-        if (_area.Name == AreaHomework) FillHomework();
+        // 시스템 성능 shows rows of other pages (user, 2026-12-06): each side shows the other's edits once shown again.
+        if (_area.Name == AreaPerformance) FillPerformance();
+        else if (_perfEdited && _area.Name is AreaSupportHp or AreaMeter or AreaAmsu or AreaSkills or AreaBuffs or AreaRaid)
+        {
+            _perfEdited = false;
+            FillDisplay();   // 칸 모양 (스킬창 인식), 버프 막대, 암수 and 서포터
+            FillMeter();
+            FillRaid();
+        }
+        if (_area.Name != AreaApp) HideBuffLock();
         _shownArea = _area.Name;
         // Another page (area or section) moves in; the same page shown again is a refill and stays still. The first page
         // of a window that just opened doesn't count.
         (string, string?) page = (_area.Name, _area.Shown);
         bool newPage = _shownPage is { } last && last != page;
         _shownPage = page;
-        bool canvas = _area.Name == AreaOverlay && _canvas is not null;
+        bool canvas = IsCanvasArea(_area.Name) && _canvas is not null;
+        if (canvas) ShowCanvasMode();
         CanvasPage.Visibility = Shown(canvas);
         SectionPage.Visibility = Shown(!canvas);
         CanvasShownChanged?.Invoke();
@@ -395,13 +414,13 @@ public partial class SettingsWindow
         var panel = _area.Sections.First(s => s.Name == _area.Shown).Panel;
         if (panel == _secCharacter && IsVisible) MarkSupportSeen();
         // Wide by nature: the scene, the timeline, the read-out table, the 숙제 grid.
-        bool wide = _area.Name is AreaShow or AreaRecords or AreaHomework || _area.Shown is SecDetect;
+        bool wide = _area.Name is AreaShow or AreaRecords || _area.Shown is SecDetect;
         Form.MaxWidth = wide ? double.PositiveInfinity : FormMaxWidth;
         Form.HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         Detach(panel);
         Form.Children.Add(panel);   // its own cards (CardStack)
         ShowCardBadges(panel, true);
-        AddRowScopes(panel, _area.Name, _area.Shown);
+        AddRowMarks(panel, _area.Name, _area.Shown);
     }
 
     /// <summary>A thin line across, in the cards' stroke colour: under the section buttons, and between the parts of a section.</summary>

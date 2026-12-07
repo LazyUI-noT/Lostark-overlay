@@ -15,7 +15,7 @@ public partial class SettingsWindow
     /// <summary>스킬창 page's 창 구성 section, and the inspector's 스킬창 panel.</summary>
     readonly CardStack _secApart = new();
 
-    const string ApartHelp = "합쳐서: 스킬 칸, 아덴 게이지, 버프 막대가 한 창에 있습니다. 따로: 아덴 게이지와 버프 막대가 각자 창을 갖고, 화면에서 따로 옮기고 크기를 바꿉니다. " +
+    const string ApartHelp = "합쳐서: 스킬 칸, 아덴 게이지, 버프 막대가 한 창에 있습니다. 따로: 아덴 게이지와 버프 막대가 각자 창을 갖고 화면에서 따로 옮기고 크기를 바꿉니다. " +
         "프로필마다 저장되고, 그 프로필의 모든 직업각인이 같이 씁니다.";
 
     void FillApart()

@@ -18,7 +18,11 @@ public sealed class AmsuSettings : IWindowPlace
     /// <summary>암수 창 표시 (user, 2026-12-02): false hides the window and keeps the read for the timeline's 암수 줄. Per 직업각인 in each
     /// profile with the rest of this (ProfileEntry.Amsu); true in an older file.</summary>
     public bool Show { get; set; } = true;
-    /// <summary>읽기 빈도: 낮음 reads far less, for frame drops (AmsuPace).</summary>
+    /// <summary>읽기 빈도 / 암수 인식 (AmsuPace, user 2026-12-06): reads a second, 1–10, one for all; never over 인식 속도 상한.</summary>
+    public int ReadsPerSecond { get; set; } = AmsuPace.DefaultReads;
+    /// <summary>폭탄 찾기 (AmsuPace, user 2026-12-07): looks a second while no bomb is found, 1–5, one for all; never over 인식 속도 상한.</summary>
+    public int SearchesPerSecond { get; set; } = AmsuPace.DefaultSearches;
+    /// <summary>The old two-step rate, read from older files only: 낮음 becomes 1 read a second in <see cref="Clamp"/>.</summary>
     public AmsuRate Rate { get; set; } = AmsuRate.높음;
     public AmsuLook Look { get; set; } = AmsuLook.막대;
     public BarDirection Direction { get; set; } = BarDirection.오른쪽;
@@ -48,7 +52,10 @@ public sealed class AmsuSettings : IWindowPlace
         Width = double.IsFinite(Width) ? Math.Clamp(Width, ClassProfiles.MinScale, ClassProfiles.MaxScale) : 1;
         Height = double.IsFinite(Height) ? Math.Clamp(Height, ClassProfiles.MinScale, ClassProfiles.MaxScale) : 1;
         if (!Enum.IsDefined(Look)) Look = AmsuLook.막대;
-        if (!Enum.IsDefined(Rate)) Rate = AmsuRate.높음;
+        if (Rate == AmsuRate.낮음) (ReadsPerSecond, SearchesPerSecond) = (AmsuPace.MinReads, AmsuPace.MinSearches);   // an older file's 낮음, once
+        Rate = AmsuRate.높음;
+        ReadsPerSecond = AmsuPace.ClampReads(ReadsPerSecond);
+        SearchesPerSecond = AmsuPace.ClampSearches(SearchesPerSecond);
         if (!Enum.IsDefined(Direction)) Direction = BarDirection.오른쪽;
         Color ??= "#9B6BFF";
         WarnColor ??= "#E05252";
