@@ -313,7 +313,7 @@ public partial class SettingsWindow
         OverlayPart.Amsu => new(AreaOverlay, "암흑수류탄", new("Amsu", null, null)),
         OverlayPart.Meter => new(AreaMeter, "미터기 읽기", null),
         OverlayPart.BarCount => new(AreaOverlay, "줄 수 창", RaidCountBox),
-        OverlayPart.Support => new(AreaOverlay, "서포터 창", new("Support", null, null)),
+        OverlayPart.Support => new(AreaOverlay, "체력 창", new("Support", null, null)),
         OverlayPart.NonCombat => new(AreaInfoCanvas, "캐릭 정보 오버레이", new("NonCombat", null, null)),
         _ => new(AreaParty, SecMembers, null),
     };

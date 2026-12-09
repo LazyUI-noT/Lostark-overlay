@@ -35,23 +35,31 @@ public sealed class RingTrack
     public static readonly TimeSpan CastWindow = TimeSpan.FromSeconds(2);
     /// <summary>Z's rapid phase (~5 s): changes in it are Z's hits, not a skill.</summary>
     public static readonly TimeSpan ZPhase = TimeSpan.FromSeconds(6);
-    /// <summary>Z's flash can cover the halves one read apart before Z fills both, and its cast is seen up to a second after:
-    /// drops this close to each other, the refill and Z's cast, unless the skill just used explains them, were Z's and are
-    /// undone. Measured 0.1–0.7 s in raids (2026-11-18).</summary>
+    /// <summary>Z's flash can cover the halves one read apart before Z fills both: drops this close to each other and to the
+    /// refill, unless the skill just used explains them, were Z's and are undone. Measured 0.1–0.7 s in raids (2026-11-18).</summary>
     public static readonly TimeSpan ZLead = TimeSpan.FromSeconds(1);
+    /// <summary>After Z's refill completes, drain-based Z detection (TakeDrainedFromFull: 0.4 s startup + 4 reads below 0.90)
+    /// can arrive 1.0–1.2 s later (수라act.mp4 6.8 s → 7.8–8.0 s): undo a refilled flash run up to this long.</summary>
+    public static readonly TimeSpan ZCastLead = TimeSpan.FromSeconds(2);
 
     // ponytail: kept in memory, relearned each session in a few casts; save per character if the first casts matter.
     readonly Dictionary<SlotId, RingSide> _sides = [];
     (SlotId Slot, TimeSpan At)? _pending;
     double? _yellow, _green;   // where each half was; a change under Step leaves it, so a slow drain still counts
     TimeSpan? _zAt;
-    // The last run of drops that may be Z's flash, with what its first replaced, and whether a refill followed, so Z's cast
-    // can undo it.
-    (TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled)? _run;
+    // The last run of drops that may be Z's flash, with what its first replaced, whether a half jumped >= Step from < Full
+    // during the run, and whether both halves reached Full, so Z's cast can undo it.
+    (TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled, bool Jumped)? _run;
 
     public RingCue? Cue { get; private set; }
 
     public RingSide? Learned(SlotId slot) => _sides.TryGetValue(slot, out var s) ? s : null;
+
+    /// <summary>Seeds a slot's side (e.g. 초각스 from its ready icon colour) without overwriting one already learned.</summary>
+    public void Seed(SlotId slot, RingSide side) => _sides.TryAdd(slot, side);
+
+    /// <summary>Drops a slot's learned side (e.g. 초각스 on a loading screen so a skill swap between pulls re-locks).</summary>
+    public void Forget(SlotId slot) => _sides.Remove(slot);
 
     /// <summary>A loading screen or another class: the cue and the baselines go, learned sides stay.</summary>
     double? _lastYellow, _lastGreen;   // the read before, for Z's refill
@@ -65,7 +73,7 @@ public sealed class RingTrack
         {
             if (_zAt is not { } z0 || t - z0 >= ZPhase) _zAt = t;   // one Z is signalled twice (drain and slot): the phase starts at the first
             // Z ends with its refill: drops nothing refilled were a skill's.
-            if (_run is { Refilled: true } r && t - r.At <= ZLead) Undo(r);
+            if (_run is { Refilled: true } r && t - r.At <= ZCastLead) Undo(r);
             _pending = null;
             Cue = (Cue ?? new RingCue(null)) with { AfterZ = true };
         }
@@ -93,11 +101,17 @@ public sealed class RingTrack
         // A jump in one read, not from the baseline: a spend creeping back under Step a read isn't Z's refill.
         var (yp, gp) = (_lastYellow ?? y0, _lastGreen ?? g0);
         (_lastYellow, _lastGreen) = (yellow, green);
-        bool refill = (yellow - yp >= Step && yp < Full || green - gp >= Step && gp < Full) && yellow >= Full && green >= Full;
+        bool jumped = yellow - yp >= Step && yp < Full || green - gp >= Step && gp < Full;
+        bool full = yellow >= Full && green >= Full;
         if (_zAt is { } z && t - z < ZPhase)
         {
             (_yellow, _green) = (yellow, green);
-            return refill && _run is { } zr && t - zr.At <= ZLead && UndoForZ(zr);   // Z's cast seen between its flash and its refill
+            if (_run is { } zr && t - zr.At <= ZLead)
+            {
+                if (jumped && !zr.Jumped) _run = zr = zr with { Jumped = true };
+                if (zr.Jumped && full) return UndoForZ(zr);   // Z's cast seen between its flash and its refill
+            }
+            return false;
         }
         bool yMoved = Math.Abs(yellow - y0) >= Step, gMoved = Math.Abs(green - g0) >= Step;
         if (yMoved) _yellow = yellow;
@@ -105,25 +119,31 @@ public sealed class RingTrack
         bool yDrop = yMoved && yellow < y0, gDrop = gMoved && green < g0;
         if (yDrop == gDrop)   // nothing spent: a refill, noise, or both covered at once
         {
-            if (refill && _run is { } r && t - r.At <= ZLead) _run = r with { At = t, Refilled = true };
+            if (_run is { } r && t - r.At <= ZLead)
+            {
+                bool hasJumped = r.Jumped || jumped;
+                if (hasJumped && full) _run = r with { At = t, Refilled = true, Jumped = true };
+                else if (jumped && !r.Jumped) _run = r with { Jumped = true };
+            }
             return false;
         }
         var side = yDrop ? RingSide.기력 : RingSide.충격;
         var was = Cue;
         var learns = _pending is { } q && t - q.At <= CastWindow ? q.Slot : (SlotId?)null;
         var before = learns is { } l ? Learned(l) : null;
-        // Only a drop no skill explains, or one against the skill's known side, may be Z's flash (user, 2026-11-18: a 기력
-        // skill then Z right away lost its 기력): the run of such drops keeps the state from before its first.
-        bool maybeZ = learns is null || before is { } known && known != side;
+        // Only a drop no skill explains, a half covered to ~0 by Z's orange fireball (수라act.mp4 6.2–6.6 s: green → 0.00),
+        // or one against the skill's known side may be Z's flash (user, 2026-11-18): the run keeps the state from before its first.
+        bool covered = (yDrop ? yellow : green) <= Step;
+        bool maybeZ = learns is null || covered || before is { } known && known != side;
         _run = !maybeZ ? null
-            : _run is { } r0 && t - r0.At <= ZLead ? r0 with { At = t, Refilled = false }
-            : (t, was, learns, before, false);
+            : _run is { } r0 && t - r0.At <= ZLead ? r0 with { At = t, Refilled = false, Jumped = false }
+            : (t, was, learns, before, false, false);
         if (learns is { } slot) (_sides[slot], _pending) = (side, null);
         (Cue, _zAt) = (new RingCue(side), null);
         return Cue != was;
     }
 
-    bool UndoForZ((TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled) r)
+    bool UndoForZ((TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled, bool Jumped) r)
     {
         var was = Cue;
         Undo(r);
@@ -131,7 +151,7 @@ public sealed class RingTrack
         return Cue != was;
     }
 
-    void Undo((TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled) r)
+    void Undo((TimeSpan At, RingCue? Cue, SlotId? Slot, RingSide? Side, bool Refilled, bool Jumped) r)
     {
         Cue = r.Cue;
         if (r.Slot is { } slot)

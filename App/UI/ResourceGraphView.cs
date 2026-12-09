@@ -46,7 +46,8 @@ sealed class ResourceGraphView : FrameworkElement
         var ink = Ink;
         double top = 0;
         double cpuTop = TopOf(_points.Select(p => _perPart ? _bands.Sum(b => ResourceHistory.ValueOf(p, b, _bands)) : p.Total));
-        DrawLegend(dc, top, $"CPU (코어 1개 기준, {_cores}코어)", _perPart ? [.. _bands.Select((b, i) => (b.Title, ColourOf(b, i)))] : [("앱 전체", TotalColour)], ink);
+        DrawLegend(dc, top, Strings.T($"CPU (코어 1개 기준, {_cores}코어)", $"CPU (1 core = 100%, {_cores} cores)"),
+            _perPart ? [.. _bands.Select((b, i) => (Strings.T(b.Title), ColourOf(b, i)))] : [(Strings.T("앱 전체", "App Total"), TotalColour)], ink);
         top += LegendH;
         var cpu = new Rect(LeftW, top, w - LeftW, ChartH);
         DrawFrame(dc, cpu, cpuTop, ink);
@@ -56,27 +57,22 @@ sealed class ResourceGraphView : FrameworkElement
 
         var gpuValues = _points.Select(p => p.Gpu).ToList();
         bool gpuRead = gpuValues.Any(g => g is not null);
-        DrawLegend(dc, top, "GPU", [("앱 GPU", GpuColour)], ink);
+        DrawLegend(dc, top, "GPU", [(Strings.T("앱 GPU", "App GPU"), GpuColour)], ink);
         top += LegendH;
         var gpu = new Rect(LeftW, top, w - LeftW, ChartH);
         double gpuTop = TopOf(gpuValues.OfType<double>());
         DrawFrame(dc, gpu, gpuTop, ink);
         if (gpuRead) DrawLine(dc, gpu, gpuTop, [.. _points.Select(p => (p.T, p.Gpu))], GpuColour);
-        else Centred(dc, gpu, "GPU를 측정할 수 없습니다.", ink);
+        else Centred(dc, gpu, Strings.T("GPU를 측정할 수 없습니다.", "GPU measurement unavailable."), ink);
         DrawAxis(dc, gpu.Bottom, ink);
-        if (_points.Count < 2) { Centred(dc, cpu, "재는 중입니다. 2초마다 점을 찍습니다.", ink); }
+        if (_points.Count < 2) { Centred(dc, cpu, Strings.T("재는 중입니다. 2초마다 점을 찍습니다.", "Measuring… plotting every 2s."), ink); }
     }
 
     Color ColourOf(ResourceBand b, int i) => b.Id == ResourceHistory.Rest ? RestColour : BandColours[i % BandColours.Length];
 
-    /// <summary>A round top for the scale: 10, 20, 25, 50, 100 …, at least 10%.</summary>
-    static double TopOf(IEnumerable<double> values)
-    {
-        double max = values.DefaultIfEmpty(0).Max();
-        foreach (double step in new[] { 10.0, 20, 25, 50, 100, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200 })
-            if (max <= step) return step;
-        return Math.Ceiling(max / 1000) * 1000;
-    }
+    /// <summary>A round top just above the highest value (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10ⁿ, at least 1%): the line fills most of the
+    /// chart (user, 2026-12-08: the GPU chart was about 70% empty).</summary>
+    static double TopOf(IEnumerable<double> values) => ResourceHistory.NiceTop(values.DefaultIfEmpty(0).Max());
 
     double XOf(Rect area, double t) => area.Right - (_points.Count == 0 ? 0 : (_points[^1].T - t) / _range * area.Width);
 
@@ -100,13 +96,13 @@ sealed class ResourceGraphView : FrameworkElement
         for (int k = 0; k <= 4; k++)
         {
             double ago = _range * (4 - k) / 4;
-            var label = Format(ago == 0 ? "지금" : Ago(ago), 11, Faint(ink, 0.7));
+            var label = Format(ago == 0 ? Strings.T("지금", "Now") : Ago(ago), 11, Faint(ink, 0.7));
             double x = area.Left + area.Width * k / 4 - label.Width * k / 4;
             dc.DrawText(label, new(x, y + 2));
         }
     }
 
-    static string Ago(double s) => s >= 60 ? $"-{s / 60:0.#}분" : $"-{s:0}초";
+    static string Ago(double s) => s >= 60 ? Strings.T($"-{s / 60:0.#}분", $"-{s / 60:0.#}m") : Strings.T($"-{s:0}초", $"-{s:0}s");
 
     void DrawLine(DrawingContext dc, Rect area, double top, IReadOnlyList<(double T, double? V)> values, Color colour)
     {

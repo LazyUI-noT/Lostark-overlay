@@ -32,7 +32,7 @@ public partial class SettingsWindow
         p.Children.Add(DefaultedCheck(only, s => s.Raids.OnlyWhenGlowing, (s, v) => s.Raids.OnlyWhenGlowing = v));
         if (r.Glow)
         {
-            p.Children.Add(Defaulted(Row("빛나는 동안", EnumCombo([(GlowUntil.Seconds, "정한 초 동안"), (GlowUntil.Bars, "정한 줄만큼 지날 때까지")], r.GlowUntil,
+            p.Children.Add(Defaulted(Row("빛나는 동안", EnumCombo([(GlowUntil.Seconds, "정한 시간 동안"), (GlowUntil.Bars, "정한 줄만큼 지날 때까지")], r.GlowUntil,
                 v => { r.GlowUntil = v; Again(); })), s => s.Raids.GlowUntil, (s, v) => s.Raids.GlowUntil = v));
             p.Children.Add(r.GlowUntil == GlowUntil.Seconds
                 ? Defaulted(SliderRow("초", 1, 120, r.GlowSeconds, 1, v => $"{v:0}초", v => r.GlowSeconds = (int)v, Changed), s => s.Raids.GlowSeconds, (s, v) => s.Raids.GlowSeconds = v)

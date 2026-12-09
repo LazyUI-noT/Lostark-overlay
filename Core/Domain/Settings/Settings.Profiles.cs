@@ -179,6 +179,7 @@ public sealed partial class Settings
     /// is cleared once moved. A class key's stays, with the 직업각인 it went to (<see cref="Domain.CharacterWindows.MeterMovedTo"/>), so a
     /// 직업각인 first seen later gets it too (at load and on <see cref="PickCharacter"/>), and a later 켜기 is never undone. 기본 (no class
     /// known) has no 직업각인 entry to carry it: it is dropped.</summary>
+    [SettingsMigration("0.30", "an older file's 미터기 숨김 into each 직업각인's 표시", Pivot = "0.31")]
     internal void MoveMeterHiding()
     {
         foreach (var (hiddenKey, w) in CharacterWindows.Where(w => w.Value is { Meter: true }).ToList())

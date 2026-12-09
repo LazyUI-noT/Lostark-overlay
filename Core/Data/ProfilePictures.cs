@@ -21,7 +21,7 @@ public static class ProfilePictures
     /// <summary>Copies what each profile showed (its slot's file and area) to its own, once: a target already there is kept, the slot
     /// files are never moved. True and <see cref="Settings.PicturesMigrated"/> set only when every copy worked; an IO failure gives
     /// false with the flag unset, and the next start tries the rest (nothing done twice).</summary>
-    [SettingsMigration("0.29", "one picture per profile")]
+    [SettingsMigration("0.29", "one picture per profile", Pivot = "0.31")]
     public static bool Migrate(string dir, Settings s)
     {
         try

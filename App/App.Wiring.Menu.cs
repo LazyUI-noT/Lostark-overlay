@@ -30,6 +30,8 @@ public partial class App
                     + (to.Guessed ? " 직업각인은 임시로 골랐으니 다르면 트레이나 설정 → 직업 인식에서 바꾸세요." : ""));
                 OnSettingsChanged();
             };
+            // The portrait's name couldn't be read (name-ask.plan.md): 설정 → 원정대 · 타임라인 asks; one notice per name a session.
+            _homework.AskRaised += () => _app.Tell(NoticeTopic.Character, "캐릭터 이름을 읽지 못함: 설정 → 원정대 · 타임라인에서 지금 캐릭터를 고르세요.");
             _app._settingsWindow.ApiLookups = _api;
             _api.Updated += _app._settingsWindow.ApiUpdated;
         }
@@ -49,6 +51,7 @@ public partial class App
 
         void WireMenu()
         {
+            _engine.MenuCharacters = () => _homework.MenuCount;   // the scroll thumb's check (MenuScroll.TopRow)
             _engine.LoadingEnded += () => _app.Dispatcher.BeginInvoke(() => _homework.Loaded(Clock.Now()));   // a switch picked in the grid happens now
             // The ESC menu (Engine.Menu.cs): who is played, the grid's cards, and their 숙제 tags under them.
             _engine.MenuSeen += (read, vp, t) => _app.Dispatcher.BeginInvoke(() =>

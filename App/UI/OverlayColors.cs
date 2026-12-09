@@ -136,7 +136,7 @@ public sealed partial class OverlayRenderer
         return Color.FromRgb(v, v, v);
     }
 
-    static Brush MakeHatch(double tile, Color color)
+    internal static Brush MakeHatch(double tile, Color color)
     {
         var pen = new Pen(new SolidColorBrush(color), 1.2 * tile / 6);
         var lines = new GeometryGroup();

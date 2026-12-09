@@ -43,7 +43,7 @@ sealed class SetupGuideWindow
 
     UIElement Bar()
     {
-        var close = FlatButton("✕", "시작하기 닫기 (트레이 메뉴 → 시작하기에서 다시 엽니다)");
+        var close = FlatButton("✕", "튜토리얼 닫기 (트레이 메뉴 → 튜토리얼 시작하기에서 다시 엽니다)");
         System.Windows.Automation.AutomationProperties.SetName(close, "시작하기 닫기");
         close.Click += (_, _) => CloseRequested?.Invoke();
         var bar = new DockPanel { Margin = new(Pad, 6, 6, 6) };

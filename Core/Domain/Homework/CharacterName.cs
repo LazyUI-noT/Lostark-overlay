@@ -19,9 +19,14 @@ public static partial class CharacterName
         return name.Length is >= MinLength and <= MaxLength && digits <= name.Length - digits ? name : null;
     }
 
-    /// <summary>A grid card's small name (<see cref="Clean"/>), with the small font's misreads put back: "Ot" between Hangul is
-    /// 아. Card reads only: a typed name stays as typed.</summary>
+    /// <summary>A grid card's small name (<see cref="Clean"/>), with the small font's misreads put back: Ot or 0t between Hangul is
+    /// 아. Reads only: a typed name stays as typed.</summary>
     public static string? CardName(string text) => Clean(text) is { } name ? OtIsA().Replace(name, "아") : null;
+
+    /// <summary>A read that matched no one, with every misread of the vowel stroke undone (<see cref="CardName"/>, and a t left
+    /// after a syllable dropped: the portrait's 파 came out as 표t, user 2026-12-08). Lossy, since a real name may hold such a t:
+    /// for matching only (<see cref="Homework.NameOwner"/>), never kept as a name.</summary>
+    public static string Repaired(string read) => StrayT().Replace(OtIsA().Replace(read, "아"), "");
 
     /// <summary>A known name when <paramref name="read"/> is it or one letter off from it alone; else the read. One letter swapped
     /// for another of its kind is another character (너무아파요살살, 너무아파용살살), not a misread: <see cref="NameVote"/> stops
@@ -81,8 +86,11 @@ public static partial class CharacterName
     }
 
     /// <summary>The card's small font: 아 between Hangul reads "Ot" (너무아파요살살 as "너무Ot파요살살", user 2026-11-08).</summary>
-    [GeneratedRegex("(?<=[가-힣])Ot(?=[가-힣])")]
+    [GeneratedRegex(@"(?<=[\uAC00-\uD7A3])[O0]t(?=[\uAC00-\uD7A3])")]   // between Hangul syllables
     private static partial Regex OtIsA();
+
+    [GeneratedRegex(@"(?<=[\uAC00-\uD7A3])t(?=[\uAC00-\uD7A3])")]
+    private static partial Regex StrayT();
 
     [GeneratedRegex(@"\d[.,]\d")]
     private static partial Regex Decimal();

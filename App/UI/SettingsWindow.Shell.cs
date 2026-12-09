@@ -17,13 +17,15 @@ namespace GaugeOverlay.App.UI;
 public partial class SettingsWindow
 {
     internal const string AreaApi = "로아 API", AreaOverlay = "전투 캔버스", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
-    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터", AreaInfoCanvas = "정보 캔버스", AreaNonCombat = "캐릭 정보 오버레이", AreaAppCard = "앱 설정 오버레이", AreaNotices = "알림 오버레이", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
+    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터 보조", AreaInfoCanvas = "정보 캔버스", AreaNonCombat = "캐릭 정보 오버레이", AreaAppCard = "앱 설정 오버레이", AreaNotices = "알림 오버레이", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
     /// <summary>A form's width at most: rows don't stretch across a wide window (user, 2026-11-05: long blocks sideways).</summary>
     const double FormMaxWidth = Tokens.Row.ContentWidth;
     internal const string SecFit = AreaFit;   // was 스킬창 맞추기; 표시할 화면's rows are here too (reading-place.plan.md A)
     const string FluentDarkNav = "#202020", FluentLightNav = "#F3F3F3";   // the themes that leave the rail to Fluent
     const string FluentDarkCard = "#2B2B2B", FluentLightCard = "#FBFBFB";   // and their cards
     readonly List<(TextBlock Heading, string Color)> _railHeadings = [];
+    readonly List<(TextBlock Text, string Ko)> _railGroupTexts = [];
+    readonly List<(TextBlock Title, TextBlock? Subtitle, string AreaName)> _railAreaTexts = [];
     readonly Dictionary<string, string> _areaHelp = [];
     const string SecMembers = "파티원 모양", SecGaugeBar = "막대";
     const string CardBrushKey = Themes.CardBrushKey, StrokeBrushKey = Themes.StrokeBrushKey;
@@ -50,9 +52,9 @@ public partial class SettingsWindow
 
     // 업데이트 (bottom left, under 모두 기본값으로 되돌리기): 업데이트 확인 asks GitHub; once a newer release is known it
     // becomes "vX 받기", and pressing that is the user's go-ahead to download and install.
-    static readonly string BaseTitle = $"GaugeOverlay {Updater.CurrentTag} 설정";
+    static string BaseTitle => Strings.T($"GaugeOverlay {Updater.CurrentTag} 설정", $"GaugeOverlay {Updater.CurrentTag} Settings");
     static readonly TimeSpan CheckMessageFor = TimeSpan.FromSeconds(3);
-    readonly Button _update = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, 0), Content = "업데이트 확인" };
+    readonly Button _update = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Gap, 0, 0), Content = Strings.T("업데이트 확인") };
     Release? _release;
 
     /// <summary>The update button was pressed with a newer release known: download and install it.</summary>
@@ -65,7 +67,7 @@ public partial class SettingsWindow
     {
         _release = release;
         _checkMessage.Stop();
-        Title = release is null ? BaseTitle : $"{BaseTitle} (업데이트 있음)";
+        Title = release is null ? BaseTitle : $"{BaseTitle} {Strings.T("(업데이트 있음)", "(Update available)")}";
         SetUpdateBusy(false);
     }
 
@@ -73,7 +75,7 @@ public partial class SettingsWindow
     public void SetUpdateBusy(bool busy)
     {
         _update.IsEnabled = !busy;
-        _update.Content = busy ? "업데이트 받는 중…" : _release is { } r ? UpdateLabel(r) : "업데이트 확인";
+        _update.Content = busy ? Strings.T("업데이트 받는 중…") : _release is { } r ? UpdateLabel(r) : Strings.T("업데이트 확인");
         _update.ToolTip = !busy && _release is { } b && UpdateCheck.BreaksParty(b.Version, Updater.Current)
             ? "큰 업데이트입니다. 이전 버전을 쓰는 파티원과는 파티 공유를 함께 쓸 수 없으니, 파티원도 모두 업데이트하세요." : null;
     }
@@ -129,7 +131,7 @@ public partial class SettingsWindow
             new(AreaJudgment, "단죄·심판 룬의 심판 시간입니다.", (AreaJudgment, _secOther)),
             new(AreaBuffs, "내 버프 줄에서 찾아 남은 시간을 막대로 보여 줍니다.", ("버프 막대", _secBuffs), ("디버프 창", _secDebuffs)),
             new(AreaAmsu, "보스에 걸린 암흑수류탄의 남은 시간입니다.", (AreaAmsu, _secAmsu)),
-            new(AreaSupportHp, "내 파티의 다른 세 명 체력을 막대나 상자로 보여 줍니다.", ("서포터 창", _secSupportHp), ("막대·상자 모양", _secSupportLook)),
+            new(AreaSupportHp, "내 파티의 다른 세 명 체력을 막대나 상자로 보여 줍니다.", ("체력 창", _secSupportHp), ("막대·상자 모양", _secSupportLook)),
             new(AreaInfoCanvas, ""),
             new(AreaNonCombat, "전투력과 변경점, 스킬 정보 값을 한 창에 보여 줍니다.", (AreaNonCombat, _secNonCombat)),
             new(AreaAppCard, "게임 위에 지금 캐릭터, 게임 설정 값, 기능마다 읽고 있는지를 보여 줍니다.", (AreaAppCard, _secAppCard)),
@@ -156,7 +158,8 @@ public partial class SettingsWindow
             bool lone = group.Areas.Count == 1 && group.Areas[0] == group.Name;
             if (group.Name.Length > 0 && !lone)
             {
-                var heading = new TextBlock { Text = group.Name, FontSize = Tokens.Font.Hint, FontWeight = FontWeights.SemiBold, Margin = new(Tokens.Space.Tight, Tokens.Space.Gap, 0, 0) };
+                var heading = new TextBlock { Text = Strings.T(group.Name), FontSize = Tokens.Font.Hint, FontWeight = FontWeights.SemiBold, Margin = new(Tokens.Space.Tight, Tokens.Space.Gap, 0, 0) };
+                _railGroupTexts.Add((heading, group.Name));
                 if (group.Color.Length > 0) _railHeadings.Add((heading, group.Color));
                 Nav.Children.Add(heading);
             }
@@ -169,9 +172,10 @@ public partial class SettingsWindow
                 b.Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight);
                 b.Style = RailRow(b.Style);   // the rail is a list: only the picked row is filled
                 // Full width with the group's bar: the areas read as one list, not as buttons of different widths.
-                var label = AreaLabel(b, name, color, RailOrbsFor(name), FeatureMap.RailIndented.Contains(name));   // the dots light when something under it is new (RefreshRailOrbs)
+                var label = AreaLabel(b, name, color, RailOrbsFor(name), FeatureMap.RailIndented.Contains(name), out var titleBlock, out var subBlock);   // the dots light when something under it is new (RefreshRailOrbs)
+                _railAreaTexts.Add((titleBlock, subBlock, name));
                 (b.Tag, b.Content, b.HorizontalContentAlignment, b.HorizontalAlignment) = (name, label, HorizontalAlignment.Left, HorizontalAlignment.Stretch);
-                System.Windows.Automation.AutomationProperties.SetName(b, name);   // read as the area, not the icon glyph
+                System.Windows.Automation.AutomationProperties.SetName(b, Strings.T(name));   // read as the area, not the icon glyph
                 b.Checked += (_, _) => { if (_area != area) Go(name); };
                 Nav.Children.Add(b);
             }
@@ -277,7 +281,7 @@ public partial class SettingsWindow
 
     /// <summary>An area's rail label: the bar in its group's colour (none when neutral), the icon, the name with
     /// <paramref name="marks"/> right after it (on the name's line, so a two-line tab doesn't push them off the rail).</summary>
-    static StackPanel AreaLabel(RadioButton row, string name, Brush? color, IEnumerable<UIElement> marks, bool indented = false)
+    static StackPanel AreaLabel(RadioButton row, string name, Brush? color, IEnumerable<UIElement> marks, bool indented, out TextBlock text, out TextBlock? subtitle)
     {
         // An indented area (the windows under 전투 캔버스) keeps the bar and moves the icon and name right.
         var bar = new Border { Width = RailBarWidth, Height = 16, CornerRadius = new(Tokens.Radius.Mark), Margin = new(0, 0, indented ? Tokens.Space.Gap + Tokens.Space.Card : Tokens.Space.Gap, 0), Background = color ?? Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
@@ -286,24 +290,46 @@ public partial class SettingsWindow
             Text = AreaIcons[name], FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = Tokens.Font.Body,
             Margin = new(0, 0, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Center,
         };
-        var text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
+        text = new TextBlock { Text = Strings.T(name), VerticalAlignment = VerticalAlignment.Center };
         // A tab with a second line (settings-reorg order 6): its name over it, smaller.
-        var subtitle = FeatureMap.RailSubtitles.TryGetValue(name, out var line) ? new TextBlock { Text = line, FontSize = RailSubtitleSize } : null;
+        subtitle = FeatureMap.RailSubtitles.TryGetValue(name, out var line) ? new TextBlock { Text = Strings.T(line), FontSize = RailSubtitleSize } : null;
         var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { text } };
         foreach (var mark in marks) title.Children.Add(mark);
         UIElement caption = subtitle is null ? title : new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
         // Own TextBlocks skip the toggle's text colour, which left white on the sand fill (2.3:1). The theme's keys, not a binding
         // to the toggle's presenter: on a real start that drew every row black, and --demo hid it.
+        var titleBlock = text;
+        var subBlock = subtitle;
         void Paint()
         {
             var on = row.IsChecked == true;
-            foreach (var part in new[] { icon, text }) part.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
-            subtitle?.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextOnAccentFillColorSecondaryBrush" : "TextFillColorSecondaryBrush");
+            foreach (var part in new[] { icon, titleBlock }) part.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
+            subBlock?.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextOnAccentFillColorSecondaryBrush" : "TextFillColorSecondaryBrush");
         }
         Paint();
         row.Checked += (_, _) => Paint();
         row.Unchecked += (_, _) => Paint();
         return new StackPanel { Orientation = Orientation.Horizontal, Children = { bar, icon, caption } };
+    }
+
+    /// <summary>Updates all shell, top bar, rail, search, and active page labels live when KO | EN is toggled.</summary>
+    void ApplyLanguage()
+    {
+        _graphControls = null;
+        Title = _release is null ? BaseTitle : $"{BaseTitle} {Strings.T("(업데이트 있음)", "(Update available)")}";
+        SetUpdateBusy(!_update.IsEnabled);
+        _navNote.Text = Strings.T("바꾼 설정은 바로 저장되고 오버레이에도 바로 보입니다. 파티원에게 보내려면 파티 공유 → 보내기·받기에서 따로 보내세요.");
+        RefreshTopBarLanguage();
+        RefreshSearchLanguage();
+        foreach (var (text, ko) in _railGroupTexts) text.Text = Strings.T(ko);
+        foreach (var (title, sub, areaName) in _railAreaTexts)
+        {
+            title.Text = Strings.T(areaName);
+            if (sub is not null && FeatureMap.RailSubtitles.TryGetValue(areaName, out var line)) sub.Text = Strings.T(line);
+        }
+        BuildAll();
+        ShowHeader();
+        ShowArea();
     }
 
     /// <summary>A toggle with no fill or edge at rest. A style, not local values: those would beat the picked state too.</summary>
@@ -358,6 +384,7 @@ public partial class SettingsWindow
 
     void ShowArea()
     {
+        CloseQuickMenu();   // the menu belongs to the page left
         // 즐겨찾기 edits through its own copies of the rows: the sections show the new values only once rebuilt
         if (_shownArea == AreaFavorites && _area.Name != AreaFavorites) BuildAll();
         if (_area.Name == AreaRecords && _shownArea != AreaRecords) EnterRecords();   // the list, the current character's chip
@@ -397,8 +424,8 @@ public partial class SettingsWindow
     void ShowHeader()
     {
         Header.Children.Clear();
-        Header.Children.Add(Helped(new() { FontSize = Tokens.Font.Title, FontWeight = FontWeights.SemiBold }, _area.Name, _areaHelp.GetValueOrDefault(_area.Name)));
-        Header.Children.Add(Note(_area.Lead));
+        Header.Children.Add(Helped(new() { FontSize = Tokens.Font.Title, FontWeight = FontWeights.SemiBold }, Strings.T(_area.Name), _areaHelp.GetValueOrDefault(_area.Name)));
+        Header.Children.Add(Note(Strings.T(_area.Lead)));
         if (_area.Name == AreaShow) Header.Children.Add(ReadChips);   // pinned above the scrolling map
         Header.Children.Add(Divider(4, 0));
     }

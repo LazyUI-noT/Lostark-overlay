@@ -20,6 +20,13 @@ public sealed record MenuCard(string Name, string? ClassName, double X, double Y
 public sealed record MenuRead(bool Open, string? Current, string? Picked, IReadOnlyList<MenuCard> Cards, bool Waiting, int? CurrentLevel = null, MenuCard? PlayingCard = null)
 {
     public static readonly MenuRead Closed = new(false, null, null, [], false);
+
+    /// <summary>The portrait name line's white ink (<see cref="Vision.MenuSlots.PortraitInk"/>), to know a name the OCR can't read
+    /// (name-ask.plan.md); null when not captured.</summary>
+    public byte[]? PortraitInk { get; init; }
+
+    /// <summary>The game area's size the ink was taken at: names are kept per size (<see cref="Data.PortraitNameStore"/>).</summary>
+    public (int Width, int Height)? Screen { get; init; }
 }
 
 /// <summary>Reads the ESC 게임 메뉴 from its OCR (homework.plan.md, reference/homework_project): by the text and its order, so the

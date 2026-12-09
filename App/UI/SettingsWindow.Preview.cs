@@ -122,7 +122,8 @@ public partial class SettingsWindow
     {
         _preview?.Play.Stop();
         var copy = SceneSettings();
-        var preview = _preview = new OverlayCanvas(copy, _chars, scene: true) { IsOn = part => TrayToggles.IsShown(_s, part), Reads = part => TrayToggles.Reads(_s, part), Only = _previewParts, ClickPlays = true };
+        var preview = _preview = new OverlayCanvas(copy, _chars, scene: true) { IsOn = part => TrayToggles.IsShown(_s, part), Reads = part => TrayToggles.Reads(_s, part), Only = _previewParts, ClickPlays = true, QuickMenus = true };
+        WireQuickMenu(preview, editor: false);
         preview.Play.Auto = () => PreviewPlayer.Gauge(copy, _chars, PreviewTarget);
         preview.SetTarget(PreviewTarget);   // 편집 중's 직업각인: its boxes and gauge, and the 기력·충격 창 only for a class with a ring
         System.Windows.Automation.AutomationProperties.SetName(preview, $"{_area.Name} 미리보기");
@@ -160,7 +161,7 @@ public partial class SettingsWindow
         back.Children.Add(label);
         back.Children.Add(_previewBack);
         place.Margin = new(0, 0, Tokens.Space.Gap, 0);
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { place, UndoBar() } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { place } };
         _previewPane.Children.Add(PreviewViewControls());
         _previewPane.Children.Add(new StackPanel { Margin = new(0, Tokens.Space.Gap, 0, 0), Children = { left, new Border { Height = Tokens.Space.Gap }, back } });
         _previewPlace = place;

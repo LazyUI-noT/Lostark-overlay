@@ -128,6 +128,7 @@ public sealed partial class OverlayCanvas : Border
             ShowView();
         };
         Unloaded += (_, _) => Play.Stop();   // a running ▶ timer would keep ticking (and the canvas alive)
+        WireQuickMenu();
         if (scene)
         {
             MouseDown += OnSceneDown;
@@ -144,7 +145,7 @@ public sealed partial class OverlayCanvas : Border
         MouseMove += OnMove;
         MouseLeave += (_, _) => { ShowHover(null); Cursor = null; };
         MouseUp += (_, _) => OnUp();
-        LostMouseCapture += (_, _) => { if (_drag == Drag.Arrange) EndArrange(); _drag = Drag.None; };   // released, or taken away (Alt+Tab): no drag on hover
+        LostMouseCapture += (_, _) => { ClearGuides(); if (_drag == Drag.Arrange) EndArrange(); _drag = Drag.None; };   // released, or taken away (Alt+Tab): no drag on hover
         KeyDown += OnKey;
     }
 

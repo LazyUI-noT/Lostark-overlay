@@ -18,7 +18,7 @@ public static partial class FeatureMap
         new("", "", ["기능 맵"]),
         new("전투기록", Record, ["원정대 · 타임라인"]),   // right under 기능 맵 (user, 2026-12-07); was 타임라인 and 원정대 under 레이드 (roster-timeline.plan.md)
         new("게임 설정", Game, ["인게임 설정", "화면 인식 설정"]),   // 화면·인식's two sections are tabs (rail-split.plan.md, user 2026-11-17)
-        new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터"]),   // 전투 캔버스 is the canvas of these five windows (preview-images.plan.md 1, user 2026-11-20)
+        new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조"]),   // 전투 캔버스 is the canvas of these five windows (preview-images.plan.md 1, user 2026-11-20)
         new("레이드", Raid, ["레이드", "DPS 미터기"]),   // DPS 미터기 beside 레이드 (user, 2026-11-10)
         new("정보 오버레이", Homework, ["정보 캔버스", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이"]),   // user, 2026-12-06: was 비전투 오버레이; 정보 캔버스 is the canvas of its windows, as 전투 캔버스 is of the fight's. 캐릭 정보 오버레이 (was 비전투 오버레이, then 세팅 오버레이), 앱 설정 오버레이 (was 세팅 정보, then 앱 세팅)
         new("파티", Party, ["파티 공유"]),
@@ -26,7 +26,7 @@ public static partial class FeatureMap
     ];
 
     /// <summary>Rail areas drawn indented: the windows a canvas page (전투 캔버스, 정보 캔버스) above them shows.</summary>
-    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이" };
+    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이" };
 
     /// <summary>A rail tab's second line, smaller and dimmer under its name.</summary>
     public static IReadOnlyDictionary<string, string> RailSubtitles { get; } = new Dictionary<string, string>
@@ -42,6 +42,7 @@ public static partial class FeatureMap
         ("세팅 오버레이/세팅 오버레이/", "캐릭 정보 오버레이/캐릭 정보 오버레이/"), ("앱 세팅/앱 세팅/", "앱 설정 오버레이/앱 설정 오버레이/"),   // and again the same day
         ("내 오버레이/", "전투 캔버스/"),   // renamed 2026-12-06 (user)
         ("타임라인/타임라인/", "원정대 · 타임라인/원정대 · 타임라인/"), ("원정대/원정대/", "원정대 · 타임라인/원정대 · 타임라인/"),   // one page (user, 2026-12-07, roster-timeline.plan.md)
+        ("서포터/서포터 창/", "서포터 보조/체력 창/"), ("서포터/", "서포터 보조/"),   // renamed 2026-12-08 (canvas-quick-menu.plan.md 5)
     ];
 
     /// <summary>Rows that moved whole. Exact ids: a prefix would also catch the section's other rows.</summary>
@@ -68,11 +69,12 @@ public static partial class FeatureMap
         ["시스템 성능/시스템 성능/서포터 체력 읽기"] = "시스템 성능/시스템 성능/파티창 체력 인식",
         ["시스템 성능/시스템 성능/보스 체력 읽기 주기"] = "시스템 성능/시스템 성능/보스 체력 인식",
         ["DPS 미터기/미터기 읽기/보스 체력 읽기 주기"] = "DPS 미터기/미터기 읽기/보스 체력 인식",
+        ["서포터/서포터 창/서포터 창"] = "서포터 보조/체력 창/체력 창",   // canvas-quick-menu.plan.md 5
     };
 
     /// <summary>The id under today's names (favourites and the rail's seen rows saved before the renames); other ids unchanged.
     /// Runs until nothing changes, so an id renamed twice (the detect page's rows, two steps) lands on today's.</summary>
-    [SettingsMigration("0.29", "setting ids renamed since 0.29 (oldest remaining row)")]
+    [SettingsMigration("0.29", "setting ids renamed since 0.29 (rows up to 0.31 frozen; later rows are added as renames happen)", Pivot = "0.31")]
     public static string MigrateSettingId(string id)
     {
         for (int step = 0; step < MaxRenames; step++)

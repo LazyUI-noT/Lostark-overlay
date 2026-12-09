@@ -26,7 +26,7 @@ public partial class SettingsWindow
         AutomationProperties.SetName(reset, $"{form.LabelText} 기본값으로");
         reset.Click += (_, _) =>
         {
-            RecordStep();   // BuildAll moves the baseline past the reset: the state before it must be a step now
+            RecordStep();   // a canvas step still open is taken before the reset (a reset is no canvas step)
             RowDefault.Reset(s, get, set);
             KeepCopy();   // before BuildAll takes a new copy from the profile
             BuildAll();

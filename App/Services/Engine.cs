@@ -487,7 +487,7 @@ public sealed partial class Engine : IDisposable
         if (Advance(now) | _gaugeSpent) { _gaugeSpent = false; Publish(now); }
     }
 
-    void ResetRing() { _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cueLogged = NothingLogged; }
+    void ResetRing() { _ringLeft.Reset(); _ringRight.Reset(); _cue.Clear(); _cue.Forget(SlotId.초각스); (_chogakVote, _chogakVotes) = (null, 0); _cueLogged = NothingLogged; }
 
     bool Advance(TimeSpan now)
     {

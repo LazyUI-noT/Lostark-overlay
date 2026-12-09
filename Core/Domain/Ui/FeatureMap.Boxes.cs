@@ -163,7 +163,7 @@ public static partial class FeatureMap
         // Its switch hides the display only: the number is read whenever the boss HP is (user, 2026-11-09).
         new("shadow", "대난투 체력", Raid, 2, null, Show) { Note = "끄면 표시만 숨김, 기록 · 숙제는 계속 씀" },
         // support-hp.plan.md: from the game's own 파티 창 (파티 창 읽기), not the app's party link; my screen only.
-        new("supporthp", "서포터 창", Party, 2, null, ["끄기", "켜기", "자동"]) { Note = "내 화면만" },
+        new("supporthp", "체력 창", Party, 2, null, ["끄기", "켜기", "자동"]) { Note = "내 화면만" },
         new("peers", "파티원 창", Party, 3, null, Show),
         new("rec", "타임라인", Record, 3, null, OffOn),
         new("icons", "스킬 아이콘", Skill, 3, "rec", OffOn),

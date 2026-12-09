@@ -49,9 +49,14 @@ public partial class SettingsWindow
 """);
 
     RadioButton[] _profileButtons = [];
+    RadioButton _langKo = null!, _langEn = null!;
+    TextBlock _profileTitle = null!, _autoTestText = null!;
+    Button _autoTestOff = null!;
 
     /// <summary>프로필 n was picked in the top bar: App switches, as from the tray, and reloads 설정.</summary>
     public event Action<int>? ProfileRequested;
+    /// <summary>Raised when the user toggles KO | EN in the top bar.</summary>
+    public event Action? LanguageChanged;
 
     void BuildTopBar()
     {
@@ -65,45 +70,99 @@ public partial class SettingsWindow
         mark.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         TopBarContent.Children.Add(mark);
 
-        var profiles = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Page, 0) };
-        profiles.Children.Add(UiBuild.Muted(new TextBlock { Text = "프로필", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) }));
+        var profiles = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Card, 0) };
+        _profileTitle = UiBuild.Muted(new TextBlock { Text = Strings.T("프로필"), VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
+        profiles.Children.Add(_profileTitle);
         _profileButtons = new RadioButton[OverlayProfile.Count];
         for (int i = 0; i < OverlayProfile.Count; i++)
         {
             int n = i;
             var b = Toggle($"{i + 1}", "profile", i == _s.ActiveProfile);
             (b.Margin, b.MinWidth, b.Padding, b.Style) = (new(0, 0, 4, 0), 36, new(10, 4, 10, 4), ProfileButtonStyle);
-            b.ToolTip = $"프로필 {i + 1}: 모든 창의 위치·크기와 모양(색, 불투명도, 표시 방식)을 프로필마다 따로 저장합니다.";
+            b.ToolTip = Strings.T(
+                $"프로필 {i + 1}: 모든 창의 위치·크기와 모양(색, 불투명도, 표시 방식)을 프로필마다 따로 저장합니다.",
+                $"Profile {i + 1}: saves window positions, sizes, and look (colors, opacity, styles) per profile.");
             b.Checked += (_, _) => { if (n != _s.ActiveProfile) { FlushSync(); RecordStep(); ProfileRequested?.Invoke(n); ShowProfileButtons(); } };
             profiles.Children.Add(_profileButtons[i] = b);
         }
         _testProfile.GroupName = "profile";
+        _testProfile.Content = Strings.T("테스트");
         (_testProfile.Margin, _testProfile.Padding, _testProfile.IsHitTestVisible, _testProfile.Focusable, _testProfile.Style) =
             (new(6, 0, 2, 0), new(10, 4, 10, 4), false, false, ProfileButtonStyle);
-        _testProfile.ToolTip = "테스트 모드를 켜면 자동으로 이 프로필이 됩니다. 옵션과 위치가 따로 저장되고, 끄면 전에 쓰던 프로필로 돌아갑니다.";
+        _testProfile.ToolTip = Strings.T("테스트 모드를 켜면 자동으로 이 프로필이 됩니다. 옵션과 위치가 따로 저장되고, 끄면 전에 쓰던 프로필로 돌아갑니다.");
         profiles.Children.Add(_testProfile);
         // 테스트 모드 끄기 beside [테스트], shown only in it (user, 2026-12-07); the tray's 테스트 모드 끄기 does the same.
         (_testOff.Content, _testOff.Padding, _testOff.Margin, _testOff.VerticalAlignment, _testOff.Visibility) =
             ("✕", new(8, 4, 8, 4), new(0, 0, 4, 0), VerticalAlignment.Center, Visibility.Collapsed);
-        _testOff.ToolTip = "테스트 모드 끄기: 전에 쓰던 프로필로 돌아갑니다.";
+        _testOff.ToolTip = Strings.T("테스트 모드 끄기: 전에 쓰던 프로필로 돌아갑니다.");
         UiBuild.Fill(_testOff, System.Windows.Media.Color.FromRgb(0xC4, 0x2B, 0x1C), System.Windows.Media.Brushes.White);   // a red box (user, 2026-12-07); white on it is about 5.5:1
-        System.Windows.Automation.AutomationProperties.SetName(_testOff, "테스트 모드 끄기");
+        System.Windows.Automation.AutomationProperties.SetName(_testOff, Strings.T("테스트 모드 끄기"));
         _testOff.Click += (_, _) => TestOffRequested?.Invoke();
         profiles.Children.Add(_testOff);
         TopBarContent.Children.Add(profiles);
 
         // Global, not 편집 중's look; the tray has the same switch (user, 2026-11-17, status/decisions.md). Not a page row:
         // 설정 검색 lists it through ReportCaptureHidden.
-        _captureHidden.Content = CaptureHiddenLabel;
-        _captureHidden.ToolTip = CaptureHiddenHelp;
-        (_captureHidden.VerticalAlignment, _captureHidden.Margin) = (VerticalAlignment.Center, new(0, 0, Tokens.Space.Page, 0));
+        _captureHidden.Content = Strings.T(CaptureHiddenLabel);
+        _captureHidden.ToolTip = Strings.T(CaptureHiddenHelp, "Hides overlays from screenshots, OBS streams, and Discord screen share while keeping them visible on your monitor.");
+        (_captureHidden.VerticalAlignment, _captureHidden.Margin) = (VerticalAlignment.Center, new(0, 0, Tokens.Space.Card, 0));
         _captureHidden.Click += (_, _) => { _s.Overlay.ExcludeFromCapture = _captureHidden.IsChecked == true; Changed(); };
         ShowCaptureHidden();
         TopBarContent.Children.Add(_captureHidden);
 
         _context.VerticalAlignment = VerticalAlignment.Center;
         TopBarContent.Children.Add(_context);
+
+        var langPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Card, 0, 0, 0) };
+        _langKo = Toggle("KO", "uiLang", _s.Language == UiLanguage.Ko);
+        _langEn = Toggle("EN", "uiLang", _s.Language == UiLanguage.En);
+        foreach (var b in new[] { _langKo, _langEn })
+        {
+            (b.Margin, b.MinWidth, b.Padding, b.Style) = (new(0, 0, 4, 0), 30, new(6, 4, 6, 4), ProfileButtonStyle);
+            b.ToolTip = "언어 전환 (한국어 / English)";
+        }
+        _langKo.Checked += (_, _) => SetLanguage(UiLanguage.Ko);
+        _langEn.Checked += (_, _) => SetLanguage(UiLanguage.En);
+        langPanel.Children.Add(_langKo);
+        langPanel.Children.Add(_langEn);
+        TopBarContent.Children.Add(langPanel);
+        ShowLanguageButtons();
+
         BuildAutoTestBanner();
+    }
+
+    void SetLanguage(UiLanguage lang)
+    {
+        if (_s.Language == lang && Strings.Current == lang) return;
+        _s.Language = lang;
+        Strings.Current = lang;
+        ShowLanguageButtons();
+        ApplyLanguage();
+        Changed();
+        LanguageChanged?.Invoke();
+    }
+
+    void ShowLanguageButtons()
+    {
+        bool en = _s.Language == UiLanguage.En;
+        (_langKo.IsChecked, _langKo.FontWeight) = (!en, !en ? FontWeights.Bold : FontWeights.Normal);
+        (_langEn.IsChecked, _langEn.FontWeight) = (en, en ? FontWeights.Bold : FontWeights.Normal);
+    }
+
+    void RefreshTopBarLanguage()
+    {
+        _profileTitle.Text = Strings.T("프로필");
+        for (int i = 0; i < _profileButtons.Length; i++)
+            _profileButtons[i].ToolTip = Strings.T(
+                $"프로필 {i + 1}: 모든 창의 위치·크기와 모양(색, 불투명도, 표시 방식)을 프로필마다 따로 저장합니다.",
+                $"Profile {i + 1}: saves window positions, sizes, and look (colors, opacity, styles) per profile.");
+        _testProfile.Content = Strings.T("테스트");
+        _testProfile.ToolTip = Strings.T("테스트 모드를 켜면 자동으로 이 프로필이 됩니다. 옵션과 위치가 따로 저장되고, 끄면 전에 쓰던 프로필로 돌아갑니다.");
+        _testOff.ToolTip = Strings.T("테스트 모드 끄기: 전에 쓰던 프로필로 돌아갑니다.");
+        _captureHidden.Content = Strings.T(CaptureHiddenLabel);
+        _captureHidden.ToolTip = Strings.T(CaptureHiddenHelp, "Hides overlays from screenshots, OBS streams, and Discord screen share while keeping them visible on your monitor.");
+        _autoTestOff.Content = Strings.T("끄기");
+        _autoTestText.Text = Strings.T("오버레이 항상 표시 중: 자동으로 둔 오버레이를 던전 밖에서도 표시합니다.");
     }
 
     /// <summary>The tray's 자동 → 항상 test turned 설정's 자동 parts on outside a raid; 끄기 asks the app to turn it off.</summary>
@@ -113,15 +172,16 @@ public partial class SettingsWindow
     {
         AutoTestBanner.SetResourceReference(Border.BackgroundProperty, "SystemFillColorCautionBackgroundBrush");
         AutoTestBanner.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
-        var off = new Button { Content = "끄기", VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) };
-        off.Click += (_, _) => AutoAsAlwaysOff?.Invoke();
-        DockPanel.SetDock(off, Dock.Right);
-        AutoTestBannerContent.Children.Add(off);
-        AutoTestBannerContent.Children.Add(new TextBlock
+        _autoTestOff = new Button { Content = Strings.T("끄기"), VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) };
+        _autoTestOff.Click += (_, _) => AutoAsAlwaysOff?.Invoke();
+        DockPanel.SetDock(_autoTestOff, Dock.Right);
+        AutoTestBannerContent.Children.Add(_autoTestOff);
+        _autoTestText = new TextBlock
         {
-            Text = "수련장 테스트 중: 자동도 항상처럼 표시합니다.",
+            Text = Strings.T("오버레이 항상 표시 중: 자동으로 둔 오버레이를 던전 밖에서도 표시합니다."),
             VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        AutoTestBannerContent.Children.Add(_autoTestText);
     }
 
     /// <summary>Shows or hides the 수련장 테스트 banner (the app holds the state; the tray has the same switch).</summary>
@@ -183,10 +243,11 @@ public partial class SettingsWindow
     public void SettingsSwapped(bool test)
     {
         _inTestProfile = test;
+        DropCanvas();
         _history.Clear();
         RefreshUndoBars();
         _lastCopy = null;
-        Recorder.Separate();
+        _history.Separate();
         BuildAll();
         ShowProfileButtons();
         ResetBaseline();

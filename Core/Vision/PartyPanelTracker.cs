@@ -292,6 +292,19 @@ public sealed class PartyPanelTracker
             else (_spots, _below) = (_kept, _keptBelow);
             reads = [.. _spots.Select(s => Read(m, s, classes))];
         }
+        else if (_kept.Zip(_keptBelow).Where(k => !k.First.Teal && !_spots.Any(f => f.Mine == k.First.Mine)
+            && Stands(m, k.First) && BarsShow(m, k.First)).ToList() is { Count: > 0 } missing)
+        {
+            // In 8-man content one panel can be missed while the other is found or covered (belgardin 214 s, 512 s: mine missed
+            // beside other; 435 s: other covered by death popup, mine still stands): restore each kept non-teal panel that still stands.
+            _spots = [.. _spots, .. missing.Select(x => x.First)];
+            _below = [.. _below, .. missing.Select(x => x.Second)];
+            reads = [.. _spots.Select(s => Read(m, s, classes))];
+            numbers = Numbers(reads);
+            _foundNumbers = numbers;
+            if (numbers > 0 || _keptNumbers == 0)
+                (_kept, _keptBelow, _keptNumbers) = (_spots, _below, numbers);
+        }
         else if (_spots.Count > 0 && (numbers > 0 || _keptNumbers == 0))
             (_kept, _keptBelow, _keptNumbers) = (_spots, _below, numbers);   // a find that reads no slot number isn't kept over one that did (B and some narrow ones read none: kept as found)
         _gap = _spots.Zip(reads).Any(x => Gapped(x.First, x.Second));
@@ -619,7 +632,8 @@ public sealed class PartyPanelTracker
     {
         if (standing ? !Stands(m, s) && !RightEnd(m, s)
             : s.Header is { } hd && !Edges(m, hd.Rect.X, hd.Rect.Y, hd.Rect.X + hd.Rect.Width, hd.Rect.Y + hd.Rect.Height,
-                hd.Purple ? PanelMask.Purple : PanelMask.Green, 0.5, 0.5)) return "header";
+                hd.Purple ? PanelMask.Purple : PanelMask.Green, 0.5, 0.5)
+                && !(s.Mine && HeaderLit(m.Img, hd.Rect) && gear?.Invoke(s) == true)) return "header";
         ushort fill = s.Teal ? (ushort)(PanelMask.TealFill | PanelMask.DimTeal | PanelMask.Grey) : PanelMask.Bar;
         double need = s.Teal ? 0.6 : Held;
         for (int i = 0; i < s.Bars.Count; i++)
@@ -635,8 +649,10 @@ public sealed class PartyPanelTracker
                     && (s.Teal ? Edges(m, b.X0, b.Y0, to, b.Y1, fill, 0, need) : LeftEnd(m, b, fill, need, own));
             // A dead member's bar, or a hurt one whose see-through lost HP shows a dark scene, has no bar colour past its start
             // (PartyPanelFinder.Faint; partypanel_ingame_test 78-86 s): a hurt one still by its left end (a panel moved sideways),
-            // a dead one by its emblem.
-            there = there || !s.Teal && PartyPanelFinder.Faint(m, b) && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own));
+            // a dead one by its emblem. An alive member at ~0% HP (belgardin 270–271 s bar 4, 273 s bar 3) shows an empty
+            // translucent bar with no dead emblem; while my panel's gear stands, its bright gold slot digit still marks the slot.
+            there = there || !s.Teal && PartyPanelFinder.Faint(m, b) && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own))
+                || !s.Teal && s.Mine && !BarThere(m, b) && gear?.Invoke(s) == true && PanelGlyphs.ReadMark(m, PartyPanelReader.MarkBox(b)).Digit is not null;
             if (!there) return $"bar {i + 1}";
             // Bar colour where the bar ended: one made taller in place keeps its top left. Not while my panel's gear stands where it
             // was: a red scene under the last bar (세르카's fire at 92 s) is bar colour there, and the bars can't grow under a gear

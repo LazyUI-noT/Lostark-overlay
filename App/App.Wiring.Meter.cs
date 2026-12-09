@@ -109,6 +109,7 @@ public partial class App
             }
             else if (_recorder.Finish() is { } fight)   // the meter went off
             {
+                SetFightOutcome(_recordSeen, MeterView.OutcomeOf(fight.Cleared));
                 Trace.WriteLine($"[records] fight ended ({fight.Gate ?? "?"}, {fight.Duration:0}s): meter off");
                 SaveRecord(fight);
             }
@@ -122,6 +123,7 @@ public partial class App
         {
             if (_app._presence.OutSeen is { } left && left != before.OutSeen && before.Since is not null && _recorder.Finish() is { } outFight)
             {
+                SetFightOutcome(_recordSeen, MeterView.OutcomeOf(outFight.Cleared));
                 Trace.WriteLine($"[records] fight ended ({outFight.Gate ?? "?"}, {outFight.Duration:0}s): outside (channel box)");
                 SaveRecord(outFight);
             }
@@ -198,8 +200,21 @@ public partial class App
             long bossTaken = view.BossTaken;
             _recordAgain = () => RecordStep(status, role, samples, me, myParty, bossTaken);
             _recordAgain();
+            if (!view.Waiting && !view.Running && _fightOutcome is { } fo && fo.Record == status.Clock.Fight)
+                view = view with { Outcome = fo.Outcome };
             StepHidden(status, role);
             return view;
+        }
+
+        void SetFightOutcome(int record, MeterOutcome outcome)
+        {
+            _fightOutcome = (record, outcome);
+            if (_meterView.View is { Waiting: false, Running: false } mv && _meterView.From?.Clock.Fight == record && mv.Outcome != outcome)
+            {
+                var updated = mv with { Outcome = outcome };
+                _meterView = (_meterView.From, updated);
+                if (_latest is { } snap) _app._meter.Update(new Player("", snap with { MeterView = updated }));
+            }
         }
 
         string? _prepName;   // my name read off the party panel this stay (UI thread)

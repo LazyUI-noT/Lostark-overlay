@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Shapes;
 using GaugeOverlay.Core.Domain;
 
@@ -28,6 +29,10 @@ public sealed partial class OverlayCanvas
     (double W, double H) _startBox, _startDrawn;           // its size setting and drawn size when the drag began
     (BuffKind Kind, Rect Rect, bool Upright) _bar;          // BarLength: the bar, as drawn when the drag began
     double _startLength, _barFull;                          // and its 길이 then, and its length drawn at 길이 1
+    Cell _startPlateOnCanvas;                               // Move: the window's (or bound party stack's) plate on _world
+    readonly List<Line> _guides = [];
+
+    bool Snapping => Snap && !Keyboard.IsKeyDown(Key.LeftShift) && !Keyboard.IsKeyDown(Key.RightShift);
 
     IWindowPlace SizeOf(OverlayRenderer r) => r == _buffs ? _s.Buffs : r == _gauge ? _s.Gauge : r == _debuffs ? _s.Debuffs : r == _judgment ? _s.Judgment : r == _amsu ? _s.Amsu : r == _support ? _s.SupportHp : r == _noncombat ? _s.NonCombat : r == _raid ? _s.Raids : r == _ring ? _s.Ring : _s.Overlay;
 
@@ -57,6 +62,7 @@ public sealed partial class OverlayCanvas
         // a right or middle drag pans anywhere, a left one on the picture (not on an overlay)
         if (e.ChangedButton is MouseButton.Right or MouseButton.Middle || e.ChangedButton == MouseButton.Left && source is not OverlayRenderer)
         {
+            ClearGuides();
             (_drag, _from) = (Drag.Pan, e.GetPosition(this));
             CaptureMouse();
             if (e.ChangedButton == MouseButton.Left) Pick(null, null);   // an empty-area click picks nothing
@@ -91,11 +97,13 @@ public sealed partial class OverlayCanvas
     /// <summary>A drag of <paramref name="r"/> begins: where it stands and its size now, the pointer captured.</summary>
     void BeginDrag(OverlayRenderer r, MouseButtonEventArgs e, Drag drag)
     {
+        ClearGuides();
         (_target, _gestureRaised, _drag) = (r, false, drag);
         _from = e.GetPosition(_world);
         _startSpot = Spot(r);
         _startSize = (SizeOf(r).Width, SizeOf(r).Height);
         _startPlate = (r.ActualWidth - 2 * Bleed, r.ActualHeight - 2 * Bleed);
+        _startPlateOnCanvas = MovingPlate(r);
         CaptureMouse();
         e.Handled = true;
     }
@@ -172,8 +180,27 @@ public sealed partial class OverlayCanvas
         switch (_drag)
         {
             case Drag.Move:
-                SetSpot(r, _startSpot.L + dx, _startSpot.T + dy);
+                MoveWindow(r, dx, dy);
+                Changed?.Invoke();
+                return;
+            case Drag.DebuffSize or Drag.BarLength or Drag.Scale:
+                ResizeOnCanvas(r, dx, dy);
                 break;
+            default:
+                MoveBox(r, dx, dy, resize: _drag == Drag.BoxSize, snap: Snapping, guides: true);
+                Changed?.Invoke();
+                return;
+        }
+        Relayout();
+        if (_drag == Drag.Scale)
+            ShowGuides(AlignGuides.Resize(MovingPlate(r), OtherRects(r), AlignGuides.Distance, snap: false).Guides);
+        Changed?.Invoke();
+    }
+
+    void ResizeOnCanvas(OverlayRenderer r, double dx, double dy)
+    {
+        switch (_drag)
+        {
             case Drag.DebuffSize:
                 var sized = _s.Debuffs.Box(_debuffIndex);
                 (sized.Width, sized.Height) = BarSizes.DebuffResized(_startBox, _startDrawn, dx, dy);
@@ -187,37 +214,154 @@ public sealed partial class OverlayCanvas
                 (place.Width, place.Height) = Sizing(r) is { } sw ? WindowSizing.Resize(_s, sw, _handle, _startSize, _startPlate, dx, dy)
                     : OverlayRenderer.Resized(_startSize, _startPlate, dx, dy, MinScaleOf(r));
                 break;
-            default:
-                MoveBox(r, dx, dy, resize: _drag == Drag.BoxSize,
-                    snap: Snap && !Keyboard.IsKeyDown(Key.LeftShift) && !Keyboard.IsKeyDown(Key.RightShift));
-                Changed?.Invoke();
-                return;
         }
+    }
+
+    void MoveWindow(OverlayRenderer r, double dx, double dy)
+    {
+        var moved = _startPlateOnCanvas with { X = _startPlateOnCanvas.X + dx, Y = _startPlateOnCanvas.Y + dy };
+        var aligned = AlignGuides.Move(moved, OtherRects(r), AlignGuides.Distance, Snapping);
+        SetSpot(r, _startSpot.L + (aligned.Rect.X - _startPlateOnCanvas.X), _startSpot.T + (aligned.Rect.Y - _startPlateOnCanvas.Y));
         Relayout();
-        Changed?.Invoke();
+        ShowGuides(aligned.Guides);
     }
 
     /// <summary>The box being dragged, <paramref name="dx"/>, <paramref name="dy"/> from where it started.</summary>
-    void MoveBox(OverlayRenderer r, double dx, double dy, bool resize, bool snap)
+    void MoveBox(OverlayRenderer r, double dx, double dy, bool resize, bool snap, bool guides = false)
     {
-        var scale = r.CellScale;
-        if (resize && _part >= FreeLayout.FirstBuff && _startCells.TryGetValue(_part, out var cell))
-        {
-            // The bar is drawn at its cell × 길이 × 두께: grow the cell so the drawn corner follows the pointer.
-            var bar = _s.Buffs.Of((BuffKind)(_part - FreeLayout.FirstBuff));
-            var (fx, fy) = BarSizes.DragFactors(cell, BarSizes.Length(bar), BarSizes.Thickness(bar));
-            scale = (scale.X * fx, scale.Y * fy);
-        }
-        SetCells(r, FreeLayout.Drag(_startCells, r.DrawnParts, _part, dx, dy, scale, resize, snap, link: LinkSizes));
+        var scale = BoxDragScale(r, resize);
+        var cells = FreeLayout.Drag(_startCells, r.DrawnParts, _part, dx, dy, scale, resize, snap, link: LinkSizes);
+        SetCells(r, cells);
         Relayout();
         KeepStill(r);
+        if (!guides || OnCanvasRect(r, _part) is not { } drawn) return;
+        var crossOthers = OtherRects(r);
+        if (snap && (resize || _still is not null) && CrossSnapCells(r, dx, dy, scale, resize, cells, ToCell(drawn), crossOthers) is { } snapped)
+        {
+            SetCells(r, snapped);
+            Relayout();
+            KeepStill(r);
+            if (OnCanvasRect(r, _part) is not { } after) return;
+            drawn = after;
+        }
+        var moving = resize && LinkSizes ? FreeLayout.Linked(_part).Parts : [_part];
+        var others = BoxGuideOthers(r, moving, crossOthers);
+        var aligned = resize ? AlignGuides.Resize(ToCell(drawn), others, AlignGuides.Distance, snap: false)
+            : AlignGuides.Move(ToCell(drawn), others, AlignGuides.Distance, snap: false);
+        ShowGuides(aligned.Guides);
+    }
+
+    (double X, double Y) BoxDragScale(OverlayRenderer r, bool resize)
+    {
+        var scale = r.CellScale;
+        if (!resize || _part < FreeLayout.FirstBuff || !_startCells.TryGetValue(_part, out var cell)) return scale;
+        // The bar is drawn at its cell × 길이 × 두께: grow the cell so the drawn corner follows the pointer.
+        var bar = _s.Buffs.Of((BuffKind)(_part - FreeLayout.FirstBuff));
+        var (fx, fy) = BarSizes.DragFactors(cell, BarSizes.Length(bar), BarSizes.Thickness(bar));
+        return (scale.X * fx, scale.Y * fy);
+    }
+
+    /// <summary>Snaps the dragged box across windows on any axis <see cref="FreeLayout.Drag"/> did not already snap inside
+    /// <paramref name="r"/> (so a same-window <see cref="FreeLayout.Gap"/> snap is never pulled onto the neighbour's edge).</summary>
+    Dictionary<Part, Cell>? CrossSnapCells(OverlayRenderer r, double dx, double dy, (double X, double Y) scale,
+        bool resize, Dictionary<Part, Cell> cells, Cell drawn, IReadOnlyList<Cell> others)
+    {
+        var raw = FreeLayout.Drag(_startCells, r.DrawnParts, _part, dx, dy, scale, resize, snap: false, link: LinkSizes)[_part];
+        var cur = cells[_part];
+        bool intraX = resize ? cur.W != raw.W : cur.X != raw.X;
+        bool intraY = resize ? cur.H != raw.H : cur.Y != raw.Y;
+        if (intraX && intraY) return null;
+        var cross = resize ? AlignGuides.Resize(drawn, others, AlignGuides.Distance, snap: true)
+            : AlignGuides.Move(drawn, others, AlignGuides.Distance, snap: true);
+        double sx = intraX ? 0 : resize ? cross.Rect.W - drawn.W : cross.Rect.X - drawn.X;
+        double sy = intraY || resize && _part == Part.게이지 ? 0 : resize ? cross.Rect.H - drawn.H : cross.Rect.Y - drawn.Y;
+        if ((sx, sy) == (0, 0)) return null;
+        if (!resize) return new(cells) { [_part] = cur with { X = cur.X + sx / scale.X, Y = cur.Y + sy / scale.Y } };
+        return FreeLayout.Resize(_startCells, _part, cur.W + sx / scale.X, cur.H + sy / scale.Y, LinkSizes);
     }
 
     void OnUp()
     {
+        ClearGuides();
         if (_drag == Drag.Arrange) FinishArrange();
         if (_drag == Drag.DebuffSize) Selected?.Invoke(new("Debuff", null, _debuffIndex));   // its sliders show the new size
         ReleaseMouseCapture();
+    }
+
+    bool SameDragWindow(OverlayRenderer moving, OverlayRenderer w) =>
+        w == moving || moving.Peer >= 0 && _s.Party.Together && w.Peer >= 0;
+
+    static Cell PlateOnCanvas(OverlayRenderer r) =>
+        new(Canvas.GetLeft(r) + Bleed, Canvas.GetTop(r) + Bleed,
+            Math.Max(0, r.DesiredSize.Width - 2 * Bleed), Math.Max(0, r.DesiredSize.Height - 2 * Bleed));
+
+    Cell MovingPlate(OverlayRenderer r)
+    {
+        var plates = All.Where(w => w.Visibility == Visibility.Visible && SameDragWindow(r, w))
+            .Select(PlateOnCanvas).Where(p => p.W > 0 && p.H > 0).ToList();
+        if (plates.Count == 0) return PlateOnCanvas(r);
+        double x = plates.Min(p => p.X), y = plates.Min(p => p.Y);
+        return new(x, y, plates.Max(p => p.Right) - x, plates.Max(p => p.Bottom) - y);
+    }
+
+    List<Cell> OtherRects(OverlayRenderer moving)
+    {
+        var rects = new List<Cell>();
+        foreach (var w in All)
+        {
+            if (w.Visibility != Visibility.Visible || SameDragWindow(moving, w)) continue;
+            var plate = PlateOnCanvas(w);
+            if (plate.W > 0 && plate.H > 0) rects.Add(plate);
+            if (w == _debuffs)
+            {
+                double wl = Canvas.GetLeft(w), wt = Canvas.GetTop(w);
+                for (int i = 0; i < _s.Debuffs.Boxes.Count; i++)
+                    if (w.DebuffRect(i) is { Width: > 0, Height: > 0 } b) rects.Add(new(wl + b.X, wt + b.Y, b.Width, b.Height));
+            }
+            else
+            {
+                foreach (var p in w.DrawnParts)
+                    if (OnCanvasRect(w, p) is { Width: > 0, Height: > 0 } b) rects.Add(ToCell(b));
+            }
+        }
+        return rects;
+    }
+
+    List<Cell> BoxGuideOthers(OverlayRenderer r, IReadOnlyList<Part> moving, List<Cell> crossOthers)
+    {
+        var rects = new List<Cell>(crossOthers);
+        foreach (var p in r.DrawnParts)
+            if (!moving.Contains(p) && OnCanvasRect(r, p) is { Width: > 0, Height: > 0 } b) rects.Add(ToCell(b));
+        return rects;
+    }
+
+    void ShowGuides(IReadOnlyList<Guide> guides)
+    {
+        ClearGuides();
+        if (guides.Count == 0) return;
+        double stroke = 1 / (_v?.Scale ?? 1);
+        foreach (var g in guides)
+        {
+            var line = new Line
+            {
+                X1 = g.Vertical ? g.At : g.From,
+                X2 = g.Vertical ? g.At : g.To,
+                Y1 = g.Vertical ? g.From : g.At,
+                Y2 = g.Vertical ? g.To : g.At,
+                Stroke = Brushes.White,
+                StrokeThickness = stroke,
+                StrokeDashArray = [4, 3],
+                IsHitTestVisible = false,
+            };
+            _guides.Add(line);
+            _world.Children.Add(line);
+        }
+    }
+
+    void ClearGuides()
+    {
+        foreach (var line in _guides) _world.Children.Remove(line);
+        _guides.Clear();
     }
 
     /// <summary>Arrow keys nudge the picked box, or the window when its plate is picked (Shift: 10 px). With Ctrl they resize it

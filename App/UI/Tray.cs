@@ -18,6 +18,8 @@ public sealed class Tray : IDisposable
     readonly ToolStripMenuItem _overlay, _edit, _test, _character, _refit, _detectSubclass, _rereadIcons, _skillInfo, _party, _host, _join, _copyToken, _leave;
     readonly ToolStripMenuItem _profiles, _raid, _raidCount, _testFront, _testOff, _parts, _hideCapture, _autoAsAlways, _guide, _statusCard, _showCard, _notices;
     readonly Dictionary<OverlayPart, ToolStripMenuItem> _partItems = [];
+    readonly List<(ToolStripMenuItem Item, string Ko)> _labels = [];
+    readonly HashSet<ToolStripMenuItem> _switches;   // on/off items that keep the menu open (KeepOpen); 표시할 창's are _partItems
 
     /// <summary>표시할 창 ▸'s names, in menu order (as 설정 → 기능 맵).</summary>
     internal static readonly (OverlayPart Part, string Name)[] PartNames =
@@ -52,44 +54,49 @@ public sealed class Tray : IDisposable
     public event Action<bool>? StatusCardToggled;
     /// <summary>알림 오버레이 켜기 (notice-overlay.plan.md).</summary>
     public event Action<bool>? NoticesToggled;
-    /// <summary>자동을 항상으로 (수련장 테스트) turned on (true) or off.</summary>
+    /// <summary>오버레이 항상 표시 (자동 outside a dungeon too; Alt+Tab still follows the app's own setting) turned on (true) or off.</summary>
     public event Action<bool>? AutoAsAlwaysToggled;
 
     public Tray()
     {
+        ToolStripMenuItem Track(ToolStripMenuItem item, string ko)
+        {
+            item.Text = Strings.T(ko);
+            _labels.Add((item, ko));
+            return item;
+        }
         ToolStripMenuItem Item(string text, Action raise)
         {
-            var i = new ToolStripMenuItem(text);
+            var i = Track(new ToolStripMenuItem(), text);
             i.Click += (_, _) => raise();
             return i;
         }
 
         _overlay = Item("오버레이 표시", () => ToggleOverlay?.Invoke());
         _overlay.Checked = true;
-        _autoAsAlways = Item("자동을 항상으로 (수련장 테스트)", () => AutoAsAlwaysToggled?.Invoke(!_autoAsAlways!.Checked));
-        _autoAsAlways.ToolTipText = "자동으로 둔 오버레이와 창을 레이드 밖에서도 보여 주고 읽습니다. 다시 누르거나 앱을 다시 켜면 자동으로 돌아갑니다.";
+        _autoAsAlways = Item("오버레이 항상 표시", () => AutoAsAlwaysToggled?.Invoke(!_autoAsAlways!.Checked));
+        _autoAsAlways.ToolTipText = "자동으로 둔 오버레이와 창을 던전 밖에서도 보여 주고 읽습니다. 게임 창이 뒤에 있을 때는 Alt+Tab 중에도 항상 표시를 따릅니다. 다시 누르거나 앱을 다시 켜면 자동으로 돌아갑니다.";
         _edit = Item("편집 모드", () => ToggleEditMode?.Invoke());
-        _test = new ToolStripMenuItem("테스트 모드");
+        _test = Track(new ToolStripMenuItem(), "동영상 (테스트 모드)");
         _testFront = Item("맨 앞 창 따라가기", () => ToggleTestMode?.Invoke());
         _testOff = Item("끄기", () => TestOff?.Invoke());
         // The window list is filled each time the submenu opens (App answers TestMenuOpening with SetTestWindows).
-        _test.DropDownItems.Add(_testFront);
+        _test.DropDownItems.AddRange([_testFront, new ToolStripSeparator(), _autoAsAlways]);
         _test.DropDownOpening += (_, _) => TestMenuOpening?.Invoke();
         _profileItems = [.. Enumerable.Range(0, OverlayProfile.Count).Select(i => Item($"프로필 {i + 1}", () => ProfileChosen?.Invoke(i)))];
-        _profiles = new ToolStripMenuItem("프로필");
+        _profiles = Track(new ToolStripMenuItem(), "프로필");
         _profiles.DropDownItems.AddRange(_profileItems);
-        _parts = new ToolStripMenuItem("표시할 창");
+        _parts = Track(new ToolStripMenuItem(), "표시할 창");
         foreach (var (part, name) in PartNames)
         {
-            var item = new ToolStripMenuItem(name);
+            var item = Track(new ToolStripMenuItem(), name);
             item.Click += (_, _) => PartToggled?.Invoke(part, !item.Checked);
             _partItems[part] = item;
             _parts.DropDownItems.Add(item);
         }
         // 표시할 창 stays open after a tick (user, 2026-11-18: several windows at once); a click outside or Esc closes it.
         // The click closes the whole menu chain, so both the list and the menu above it keep open for a click on the list.
-        _parts.DropDown.Closing += KeepOpen;
-        _menu.Closing += KeepOpen;
+        foreach (var list in new[] { _menu, _parts.DropDown, _test.DropDown }) list.Closing += KeepOpen;
         _hideCapture = Item("방송·캡처에서 숨김", () => CaptureHiddenToggled?.Invoke(!_hideCapture!.Checked));
         _hideCapture.ToolTipText = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다.";
         _character = new ToolStripMenuItem("직업 인식: 기본");
@@ -98,7 +105,7 @@ public sealed class Tray : IDisposable
         _raid.DropDownItems.AddRange([_raidCount, new ToolStripSeparator(), Item("자동 인식", () => RaidPicked?.Invoke(null))]);
         SetRaid(new RaidSettings(), [], null);
         _refit = Item("자동 맞추기 (직업 확인 포함)", () => Refit?.Invoke());
-        _guide = Item("시작하기", () => ToggleGuide?.Invoke());
+        _guide = Item("튜토리얼 시작하기", () => ToggleGuide?.Invoke());
         _guide.ToolTipText = "게임 화면 위에 처음 맞출 것을 차례로 보여 줍니다. 다시 누르면 닫습니다.";
         _statusCard = Item("앱 설정 오버레이 자동 표시", () => StatusCardToggled?.Invoke(!_statusCard!.Checked));
         _statusCard.ToolTipText = "스킬창을 맞추거나 게임 설정과 값이 다르면 앱 설정 오버레이을 5초 동안 보여 줍니다. 전투 중이나 전분이 보일 때는 나오지 않습니다.";
@@ -118,12 +125,13 @@ public sealed class Tray : IDisposable
 
         // Grouped by when they are used (user, 2026-12-07: too many at the top): 전투, 비전투, 인식, 파티 공유. The top keeps
         // 설정 열기, the overlay's own switch and the app-wide ones.
-        var fight = new ToolStripMenuItem("전투");
-        fight.DropDownItems.AddRange([_edit, _parts, _profiles, _raid, new ToolStripSeparator(), _autoAsAlways, _test]);
-        fight.DropDown.Closing += KeepOpen;   // 표시할 창 sits under it: a tick there keeps this list open too
-        var outside = new ToolStripMenuItem("비전투");
+        _switches = [_overlay, _autoAsAlways, _raidCount, _skillInfo, _statusCard, _hideCapture, _notices];
+        var fight = Track(new ToolStripMenuItem(), "전투");
+        fight.DropDownItems.AddRange([_edit, _parts, _profiles, _raid]);
+        var outside = Track(new ToolStripMenuItem(), "비전투");
         outside.DropDownItems.AddRange([_skillInfo, _showCard, _statusCard]);
-        var reading = new ToolStripMenuItem("인식");
+        foreach (var list in new[] { fight.DropDown, outside.DropDown, _raid.DropDown }) list.Closing += KeepOpen;
+        var reading = Track(new ToolStripMenuItem(), "인식");
         reading.DropDownItems.AddRange([_character, _refit, new ToolStripSeparator(), _detectSubclass, _rereadIcons,
             new ToolStripSeparator(), Item("진단", () => OpenDiagnostics?.Invoke())]);
         // 설정 열기 first and bold: it is what double-clicking the icon does (Windows' default-item convention).
@@ -142,6 +150,7 @@ public sealed class Tray : IDisposable
             settings,
             new ToolStripSeparator(),
             _overlay,
+            _test,
             new ToolStripSeparator(),
             fight,
             outside,
@@ -162,6 +171,13 @@ public sealed class Tray : IDisposable
         _icon.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) ShowContextMenu?.Invoke(_icon, null); };
         _icon.DoubleClick += (_, _) => { _menu.Close(); OpenSettings?.Invoke(); };
         UpdateIcon();
+    }
+
+    /// <summary>Updates tray menu labels live when KO | EN is toggled.</summary>
+    public void RefreshLanguage()
+    {
+        foreach (var (item, ko) in _labels) item.Text = Strings.T(ko);
+        for (int i = 0; i < _profileItems.Length; i++) _profileItems[i].Text = Strings.T($"프로필 {i + 1}", $"Profile {i + 1}");
     }
 
     /// <summary>The menu drawn in 설정's theme: dark for 딥 틸 and 어둡게 (and Windows' dark mode), Windows' own otherwise.</summary>
@@ -243,20 +259,44 @@ public sealed class Tray : IDisposable
     /// <summary>Checkmark on "방송·캡처에서 숨김".</summary>
     public void SetCaptureHidden(bool on) => _hideCapture.Checked = on;
 
-    /// <summary>Checkmark on 자동을 항상으로 (수련장 테스트).</summary>
+    /// <summary>Checkmark on 오버레이 항상 표시.</summary>
     public void SetAutoAsAlways(bool on) => _autoAsAlways.Checked = on;
 
     /// <summary>Checkmark on 세팅 정보 자동 표시.</summary>
     public void SetStatusCard(bool on) => _statusCard.Checked = on;
     public void SetNotices(bool on) => _notices.Checked = on;
 
-    /// <summary>Checkmark on 시작하기 while it is open.</summary>
+    /// <summary>Checkmark on 튜토리얼 시작하기 while it is open.</summary>
     public void SetGuide(bool open) => _guide.Checked = open;
 
+    /// <summary>On/off switches keep the menu open (user, 2026-12-08: several at once); opening a window, running something or
+    /// picking one of several closes it. A click closes the whole chain, so every list on the way keeps open for a switch.</summary>
     void KeepOpen(object? sender, ToolStripDropDownClosingEventArgs e)
     {
-        var list = _parts.DropDown;
-        if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && list.Visible && list.Bounds.Contains(Cursor.Position)) e.Cancel = true;
+        if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && SwitchUnderCursor()) e.Cancel = true;
+    }
+
+    bool SwitchUnderCursor()
+    {
+        foreach (var list in OpenLists())
+        {
+            if (!list.Bounds.Contains(Cursor.Position)) continue;
+            return list.GetItemAt(list.PointToClient(Cursor.Position)) is ToolStripMenuItem item
+                && (_switches.Contains(item) || _partItems.ContainsValue(item));
+        }
+        return false;
+    }
+
+    /// <summary>The menu and every list open under it, deepest last.</summary>
+    IEnumerable<ToolStripDropDown> OpenLists()
+    {
+        static IEnumerable<ToolStripDropDown> Walk(ToolStripDropDown list)
+        {
+            yield return list;
+            foreach (var sub in list.Items.OfType<ToolStripMenuItem>().Where(i => i.HasDropDownItems && i.DropDown.Visible))
+                foreach (var l in Walk(sub.DropDown)) yield return l;
+        }
+        return Walk(_menu);
     }
 
     /// <summary>Checkmark on "편집 모드".</summary>
@@ -287,7 +327,7 @@ public sealed class Tray : IDisposable
         }
         _test.DropDownItems.Add(new ToolStripSeparator());
         _testOff.Enabled = on;
-        _test.DropDownItems.Add(_testOff);
+        _test.DropDownItems.AddRange([_testOff, new ToolStripSeparator(), _autoAsAlways]);
     }
 
     /// <summary>스킬 정보 shown (checked) or not.</summary>

@@ -594,15 +594,7 @@ sealed partial class TimelineView : FrameworkElement
     {
         var spans = Timeline.BuffSpans(r);
         var track = new Pen(Faint(fg, 0.12).Brush, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        // Left out of 버프 적용률 (Timeline.LeftOut: the boss bar unread, dead or disabled): one band across the buff lines,
-        // under them, named where it is wide enough.
-        foreach (var (from, to) in Timeline.LeftOut(r))
-        {
-            double x0 = Math.Max(LabelW, X(from, offset)), x1 = Math.Min(LabelW + PlotW, X(to, offset));
-            if (x1 <= x0) continue;
-            dc.DrawRectangle(Faint(fg, 0.10).Brush, null, new Rect(x0, y, x1 - x0, BuffRows.Length * BuffH));
-            if (x1 - x0 >= LeftOutLabelW) Text(dc, "제외", new(x0 + 2, y), 9, fg, opacity: 0.6, width: x1 - x0 - 2);
-        }
+        double top = y;
         var now = DateTime.Now;
         bool first = true;
         foreach (var (kind, buffName, color) in BuffRows)
@@ -630,8 +622,34 @@ sealed partial class TimelineView : FrameworkElement
             }
             y += BuffH;
         }
+        DrawLeftOut(dc, r, offset, top, fg);
         if (r.AmsuOn) DrawBombs(dc, r, offset, seen, zoomed, y, fg, track);
     }
+
+    // Left out of 버프 적용률 (Timeline.LeftOut: the boss bar unread, dead or disabled): one band in front of the buff lines,
+    // the background laid over them and slashed like a disabled skill box (user, 2026-12-08), named where it is wide enough.
+    void DrawLeftOut(DrawingContext dc, FightRecord r, double offset, double y, Brush fg)
+    {
+        var veil = LeftOutVeil;
+        var hatch = _lightBg ? LeftOutHatchLight : LeftOutHatchDark;
+        foreach (var (from, to) in Timeline.LeftOut(r))
+        {
+            double x0 = Math.Max(LabelW, X(from, offset)), x1 = Math.Min(LabelW + PlotW, X(to, offset));
+            if (x1 <= x0) continue;
+            var band = new Rect(x0, y, x1 - x0, BuffRows.Length * BuffH);
+            dc.PushOpacity(0.55);
+            dc.DrawRectangle(veil, null, band);
+            dc.Pop();
+            dc.DrawRectangle(hatch, null, band);
+            if (x1 - x0 >= LeftOutLabelW) Text(dc, "제외", new(x0 + 2, y), 9, fg, opacity: 0.9, width: x1 - x0 - 2);
+        }
+    }
+
+    /// <summary>The page's background, for the 제외 band's veil (the theme's, else a plain light or dark).</summary>
+    Brush LeftOutVeil => TryFindResource("ApplicationBackgroundBrush") as Brush ?? (_lightBg ? VeilLight : VeilDark);
+    static readonly Brush VeilLight = Frozen(new SolidColorBrush(Color.FromRgb(0xF3, 0xF3, 0xF3))), VeilDark = Frozen(new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)));
+    static readonly Brush LeftOutHatchDark = OverlayRenderer.MakeHatch(6, Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF)),
+        LeftOutHatchLight = OverlayRenderer.MakeHatch(6, Color.FromArgb(0x59, 0, 0, 0));
 
     // The 암수 line: lit while a bomb was on the boss (암수 and 빛암 in their own shades); the label has the share of the time a
     // bomb was up and, in brackets, what the bombs added as a share of my damage (the top bar's 암수 이득 %), for the part shown.

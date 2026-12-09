@@ -23,6 +23,7 @@ public partial class App
         // Fight holds every part's boss reads, for the verdict. In memory only: an app restart in between joins nothing.
         (FightRecord Fight, Task<string?> Saving, RecordStore Store, int Record)? _lastSaved;
         int _recordSeen;   // the 전분 record at the last RecordStep
+        (int Record, MeterOutcome Outcome)? _fightOutcome;   // the finished fight's assumed outcome for the meter header
         Action? _recordAgain;   // the last RecordStep, set by StepMeter
 
         RecordStore StoreNow() => GameWindow.TestMode ? _testRecords : _records;
@@ -140,6 +141,7 @@ public partial class App
                 Trace.WriteLine($"[records] fight ended ({fight.Gate ?? "?"}, {fight.Duration:0}s, {(fight.Cleared switch { true => "클리어", false => "실패", _ => "결과 모름" })}, "
                     + $"{fight.Events.Count} events, {fight.Samples.Count} samples){(_recorder.Restarted ? ": new 전분 record" : "")}");
                 int record = _recorder.Restarted ? recordBefore : status.Clock.Fight;   // the one the fight was in
+                SetFightOutcome(record, MeterView.OutcomeOf(fight.Cleared));
                 var cut = _lastSaved is { } l && l.Record == record && l.Store == StoreNow() ? _lastSaved : null;
                 var saving = SaveRecord(fight, cut?.Saving);
                 // A retry starts on the first bar, which only the cut part may hold: the verdict looks at every part's.
@@ -242,6 +244,7 @@ public partial class App
             var (next, judge) = FightSettle.Step(s.State, _app._inDungeon, status.Clock.Fight, hit, s.Saving.IsCompleted);
             _toSettle = next is null ? null : s with { State = next };
             if (!judge || s.Saving.Result is not { } file || FightSettle.Change(s.State.Fight, status.Boss.Max!.Value, HpGates()) is not { } cleared) return;
+            if (_lastSaved is { } saved) SetFightOutcome(saved.Record, MeterView.OutcomeOf(cleared));
             Trace.WriteLine($"[records] {file}: {(cleared ? "클리어" : "실패")} by the next record's boss");
             _ = Task.Run(() =>
             {

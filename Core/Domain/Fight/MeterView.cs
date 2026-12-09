@@ -1,5 +1,8 @@
 namespace GaugeOverlay.Core.Domain;
 
+/// <summary>The assumed outcome of a finished fight shown on the meter once the fight ends.</summary>
+public enum MeterOutcome { Cleared, Failed, Unknown }
+
 /// <summary>What the meter window draws: the rows (by MeterMath), 기타 (null: hidden or under the dash rule), the boss figure,
 /// the 전분 timer and whether it runs, whether the panel is read at all ("전분 없음" when not), and each row's history.
 /// <see cref="BuffCap"/>: the buff rows were cut to 공증 and its figure is capped at it (<see cref="BuffLock"/>); null: unlocked.</summary>
@@ -15,6 +18,24 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
     public bool Waiting { get; init; }
     /// <summary>While <see cref="Waiting"/>: the raid and the class to check before the pull (App fills it).</summary>
     public MeterPrep? Prep { get; init; }
+
+    /// <summary>When the fight has finished (assumed by the recorder), its outcome (클리어 / 실패 / 종료); null while running or waiting.</summary>
+    public MeterOutcome? Outcome { get; init; }
+
+    public static MeterOutcome OutcomeOf(bool? cleared) => cleared switch
+    {
+        true => MeterOutcome.Cleared,
+        false => MeterOutcome.Failed,
+        _ => MeterOutcome.Unknown,
+    };
+
+    public string? OutcomeText => Outcome switch
+    {
+        MeterOutcome.Cleared => "클리어",
+        MeterOutcome.Failed => "실패",
+        MeterOutcome.Unknown => "종료",
+        _ => null,
+    };
 
     /// <summary>The boss's difficulty (as the dungeon panel or raids.json writes it), drawn on the header's title row after
     /// <see cref="Title"/> in its capsule colour (user, 2026-12-03); null: unknown.</summary>

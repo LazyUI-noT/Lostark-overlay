@@ -44,6 +44,13 @@ public sealed record CharacterWatch(string? Current, DateTime UnknownSince, stri
 
     CharacterWatch Stranger() => new(null, StrangerSince, null, TimeSpan.MinValue);
 
+    /// <summary>The user said who is played (name-ask.plan.md): a certain read, as a menu read of <paramref name="name"/> would be;
+    /// the unknown fights since <see cref="UnknownSince"/> are its. While someone not known was played (the unread name made a stranger,
+    /// review 2026-12-08) those since <paramref name="strangerSince"/> are, the first unread read of the name asked about; none without it.</summary>
+    public (CharacterWatch Watch, CharacterChange? Change) Told(string name, DateTime? strangerSince = null) =>
+        name == Current ? (this, null)
+            : (this with { Current = name }, new CharacterChange(name, Current is not null ? null : UnknownSince != StrangerSince ? UnknownSince : strangerSince));
+
     /// <summary>A loading screen ended: the switch waiting for it happens; any other pick is dropped.</summary>
     public (CharacterWatch Watch, CharacterChange? Change) Loaded(TimeSpan t, DateTime wall)
     {

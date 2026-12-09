@@ -34,7 +34,7 @@ public partial class App
             if (_guide is not null) return;
             if (GameWindow.TestMode)   // not the game: nothing to tick, and its steps aren't to be written
             {
-                _app.Tell(NoticeTopic.App, "테스트 모드 중: 시작하기는 테스트 모드를 끄면 열 수 있습니다.");
+                _app.Tell(NoticeTopic.App, "테스트 모드 중: 튜토리얼은 테스트 모드를 끄면 열 수 있습니다.");
                 return;
             }
             if (SetupGuide.Finished(SetupGuide.Rows(GuideFacts(), _settings.GuideDone)))   // opened again after it was done: what was skipped shows again

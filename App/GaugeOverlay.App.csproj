@@ -20,7 +20,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>GaugeOverlay.App</RootNamespace>
     <AssemblyName>GaugeOverlay</AssemblyName>
-    <Version>0.30.1</Version>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>0.31.0</Version>
   </PropertyGroup>
 
   <!-- WinForms is only here for NotifyIcon; keep its names out of the global namespace. -->
@@ -32,6 +33,7 @@
   <ItemGroup>
     <None Include="..\Profiles\**\*" LinkBase="Profiles" CopyToOutputDirectory="PreserveNewest" />
     <!-- 레이아웃 편집기: the screen shown while a profile has no screenshot of its own (reference/No cd.png, a clean 1920×1080 frame). -->
+    <Resource Include="Assets/app.ico" />
     <Resource Include="Assets/base/*.png;Assets/base/*.jpg" />
     <Resource Include="Assets/map/*.gif;Assets/map/map.json" />
     <Resource Include="Assets/map/lines/*.png" />

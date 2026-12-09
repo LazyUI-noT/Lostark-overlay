@@ -20,6 +20,7 @@ public partial class SettingsWindow
     readonly SettingsRegistry _registry = new();
     readonly CardStack _secFavorites = new();
     readonly TextBox _search = new() { VerticalContentAlignment = VerticalAlignment.Center };
+    TextBlock? _searchHint;
     readonly ListBox _results = new() { Visibility = Visibility.Collapsed, MaxHeight = 380, Margin = new(0, 0, 0, Tokens.Space.Gap) };
     bool _collecting;   // BuildAll is filling the registry
 
@@ -42,7 +43,7 @@ public partial class SettingsWindow
         : p == _secNotices ? new(AreaNotices, AreaNotices, null)
         : p == _secRecords ? new(AreaRecords, AreaRecords, null)
         : p == _secSupportLook ? new(AreaSupportHp, "막대·상자 모양", null)
-        : p == _secSupportHp ? new(AreaSupportHp, "서포터 창", null)
+        : p == _secSupportHp ? new(AreaSupportHp, "체력 창", null)
         : p == _secRaidCount ? new(AreaOverlay, "줄 수 창", RaidCountBox)
         : p == _skillsClass || p == _secSkillLook ? new(AreaOverlay, "스킬 칸", new("Skills", Part.일반1, null))
         : p == _secConnect ? new(AreaParty, "연결", null)
@@ -111,7 +112,7 @@ public partial class SettingsWindow
         var item = new MenuItem();
         item.Click += (_, _) => ToggleFavorite(id);
         var menu = new ContextMenu { Items = { item } };
-        menu.Opened += (_, _) => item.Header = IsFavorite(id) ? "즐겨찾기에서 빼기" : "★ 즐겨찾기에 추가";
+        menu.Opened += (_, _) => item.Header = IsFavorite(id) ? Strings.T("즐겨찾기에서 빼기") : Strings.T("★ 즐겨찾기에 추가");
         f.ContextMenu = menu;
     }
 
@@ -120,9 +121,9 @@ public partial class SettingsWindow
     /// <summary>The search box and its results, at the top of the rail.</summary>
     void BuildSearch()
     {
-        var hint = Muted(new TextBlock { Text = "설정 검색   Ctrl+F", IsHitTestVisible = false, Margin = new(Tokens.Space.Block, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        System.Windows.Automation.AutomationProperties.SetName(_search, "설정 검색");
-        _search.TextChanged += (_, _) => { hint.Visibility = Shown(_search.Text.Length == 0); ShowResults(); };
+        _searchHint = Muted(new TextBlock { Text = Strings.T("설정 검색   Ctrl+F", "Search settings   Ctrl+F"), IsHitTestVisible = false, Margin = new(Tokens.Space.Block, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        System.Windows.Automation.AutomationProperties.SetName(_search, Strings.T("설정 검색", "Search settings"));
+        _search.TextChanged += (_, _) => { _searchHint.Visibility = Shown(_search.Text.Length == 0); ShowResults(); };
         _search.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { _search.Clear(); e.Handled = true; }
@@ -136,7 +137,7 @@ public partial class SettingsWindow
         };
         _results.MouseLeftButtonUp += (_, _) => OpenResult();
         _results.KeyDown += (_, e) => { if (e.Key == Key.Enter) { OpenResult(); e.Handled = true; } };
-        NavTop.Children.Add(new Grid { Margin = new(0, 0, 0, Tokens.Space.Block), Children = { _search, hint } });
+        NavTop.Children.Add(new Grid { Margin = new(0, 0, 0, Tokens.Space.Block), Children = { _search, _searchHint } });
         NavTop.Children.Add(_results);
         PreviewKeyDown += (_, e) =>
         {
@@ -145,6 +146,12 @@ public partial class SettingsWindow
             _search.SelectAll();
             e.Handled = true;
         };
+    }
+
+    void RefreshSearchLanguage()
+    {
+        if (_searchHint is not null) _searchHint.Text = Strings.T("설정 검색   Ctrl+F", "Search settings   Ctrl+F");
+        System.Windows.Automation.AutomationProperties.SetName(_search, Strings.T("설정 검색", "Search settings"));
     }
 
     string? FirstResult() => _results.Items.OfType<ListBoxItem>().Select(i => i.Tag as string).FirstOrDefault(id => id is not null);

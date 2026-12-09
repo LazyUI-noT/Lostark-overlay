@@ -18,7 +18,7 @@ public partial class SettingsWindow
     {
         var h = _s.SupportHp;
         void Again() => Dispatcher.BeginInvoke(FillSupportHp);
-        var p = Refill(_secSupportHp, "서포터 창", "내 파티의 다른 세 명 체력을 게임 파티 창에서 읽어 보여 줍니다. 내 화면에만 보입니다.");
+        var p = Refill(_secSupportHp, "체력 창", "내 파티의 다른 세 명 체력을 게임 파티 창에서 읽어 보여 줍니다. 내 화면에만 보입니다.");
         var q = Refill(_secSupportLook, "막대·상자 모양");
         // 편집할 직업각인's, as 코어 빌드: a support starts on 자동, a dealer on 끄기 (user, 2026-11-23); 기본 (null) has its own, off.
         string? key = ShownSubclass is { } shown ? Settings.CharacterKey(shown.Class.Name, shown.Sub) : null;
@@ -31,11 +31,11 @@ public partial class SettingsWindow
         var show = EnumCombo([(SupportHpMode.끄기, "끄기"), (SupportHpMode.켜기, "켜기"), (SupportHpMode.자동, "자동 (레이드에서만)")], mode, v => { h.SetMode(key, v); Again(); });
         show.ToolTip = help;
         Report?.Invoke("표시", help, show, null);   // not in a row: 설정 검색 and ★ find it all the same
-        System.Windows.Automation.AutomationProperties.SetName(show, "서포터 창 표시");
+        System.Windows.Automation.AutomationProperties.SetName(show, "체력 창 표시");
         bool on = mode != SupportHpMode.끄기;
         _secSupportHp.SetHeaderSwitch(show, () => on);
         _secSupportLook.SetHeaderSwitch(null, () => on);
-        if (!on) q.Children.Add(Note("서포터 창이 끄기라 이 설정은 쓰이지 않습니다."));
+        if (!on) q.Children.Add(Note("체력 창이 끄기라 이 설정은 쓰이지 않습니다."));
         p.Children.Add(Note("게임의 내 파티 창이 보여야 읽습니다. HUD를 숨기면 흐려지고 마지막 값에 멈춥니다."));
 
         FillSupportLook(q, h, Again);
@@ -49,7 +49,7 @@ public partial class SettingsWindow
             s => s.SupportHp.Width, (s, v) => s.SupportHp.Width = v));
         p.Children.Add(Defaulted(SliderRow("두께", SupportHpSettings.MinScale, ClassProfiles.MaxScale, h.Height, 0.05, Percent100,
             v => h.Height = Math.Round(v, 2), Changed), s => s.SupportHp.Height, (s, v) => s.SupportHp.Height = v));
-        p.Children.Add(Note("위치는 편집 모드나 전투 캔버스에서 서포터 창을 끌어 바꿉니다. 편집 중에는 예시 파티원이 보입니다."));
+        p.Children.Add(Note("위치는 편집 모드나 전투 캔버스에서 체력 창을 끌어 바꿉니다. 편집 중에는 예시 파티원이 보입니다."));
     }
 
     /// <summary>표시 방식, 막대 방향, 배치, 직업 아이콘, 파티 번호 and its place, 체력 숫자.</summary>

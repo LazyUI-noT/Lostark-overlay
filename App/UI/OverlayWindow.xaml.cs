@@ -30,7 +30,7 @@ public partial class OverlayWindow : Window
     readonly bool _raid;   // the 줄 수 창 (설정 → 레이드)
     readonly bool _meter;   // the DPS 미터기
     readonly bool _ring;   // the 기력·충격 창 (브레이커)
-    readonly bool _support;   // the 서포터 창 (my party's HP)
+    readonly bool _support;   // the 체력 창 (my party's HP)
     Player? _player, _shown;   // live data; what is drawn (sample data in edit mode)
     bool _editMode;
     enum Drag { None, Move, Scale }
@@ -74,7 +74,7 @@ public partial class OverlayWindow : Window
         if (raid) Title = "GaugeOverlay - 레이드";
         if (meter) Title = "GaugeOverlay - DPS 미터기";
         if (ring) Title = "GaugeOverlay - 전투자원";
-        if (support) Title = "GaugeOverlay - 서포터";
+        if (support) Title = "GaugeOverlay - 체력 창";
         if (noncombat) Title = "GaugeOverlay - 캐릭 정보 오버레이";
         Renderer.Settings = settings;
         Renderer.Peer = peer;
@@ -209,7 +209,7 @@ public partial class OverlayWindow : Window
     void ShowLabel()
     {
         EditLabel.Visibility = _editMode ? Visibility.Visible : Visibility.Collapsed;
-        string who = _noncombat ? " (캐릭 정보 오버레이)" : _support ? " (서포터)" : _ring ? " (전투자원)" : _amsu ? " (암수)" : _meter ? " (DPS 미터기)" : _raid ? " (레이드 줄 수)" : _judgment ? " (단심)" : _debuffs ? " (디버프)" : _buffs ? " (버프 막대)" : _gauge ? " (아덴 게이지)" : _peer < 0 ? "" : $" (파티원 {PartySlots.Label(_peer, _settings.Party.EffectiveNumber)} · {ShownClass ?? "기본"} 파티원 설정)";
+        string who = _noncombat ? " (캐릭 정보 오버레이)" : _support ? " (체력 창)" : _ring ? " (전투자원)" : _amsu ? " (암수)" : _meter ? " (DPS 미터기)" : _raid ? " (레이드 줄 수)" : _judgment ? " (단심)" : _debuffs ? " (디버프)" : _buffs ? " (버프 막대)" : _gauge ? " (아덴 게이지)" : _peer < 0 ? "" : $" (파티원 {PartySlots.Label(_peer, _settings.Party.EffectiveNumber)} · {ShownClass ?? "기본"} 파티원 설정)";
         string end = _settings.Hotkeys.EditMode == "" ? $"단축키 ({KeyNames.Unset}) · 트레이 → 전투 → 편집 모드로 끝내기" : $"{KeyNames.Display(_settings.Hotkeys.EditMode)}로 끝내기";
         EditLabelText.Text = $"편집 중{who} · {end} · Shift: 자석 끄기";
         EditLabel.ToolTip = EditLabelText.Text;
@@ -365,6 +365,32 @@ public partial class OverlayWindow : Window
                 break;
         }
     }
+
+    /// <summary>편집 모드: a right-click on this window or one of its boxes asks for its quick menu (canvas-quick-menu.plan.md 3).</summary>
+    public event Action<string, Part?>? QuickMenuRequested;
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseRightButtonUp(e);
+        if (!_editMode || _drag != Drag.None || QuickKind(Renderer.PartAt(e.GetPosition(Renderer))?.Part) is not { } kind) return;
+        QuickMenuRequested?.Invoke(kind.Kind, kind.Part);
+        e.Handled = true;
+    }
+
+    /// <summary>The quick menu's kind for this window, as the canvas names its boxes (OverlayCanvas.Box); null: none.</summary>
+    (string Kind, Part? Part)? QuickKind(Part? part) =>
+        _noncombat || _meter || _ring ? null
+        : _support ? ("Support", null)
+        : _gauge ? ("Gauge", Part.게이지)
+        : _amsu ? ("Amsu", part)
+        : _raid ? ("Raid", part)
+        : _judgment ? ("Judgment", part)
+        : _debuffs ? ("Debuff", null)
+        : _peer >= 0 ? ("Party", part)
+        : _buffs || part >= FreeLayout.FirstBuff ? ("BuffBar", part)
+        : part is null ? ("Plate", null)
+        : part == Part.게이지 ? ("Gauge", part)
+        : ("Skills", part);
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {

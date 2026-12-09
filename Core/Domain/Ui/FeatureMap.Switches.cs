@@ -87,7 +87,7 @@ public static partial class FeatureMap
         "boss" or "count" or "debuff" or "shadow" => "레이드",
         "amsu" => "암수",
         "party" or "peers" => "파티 공유",
-        "partypanel" or "supporthp" => "서포터",
+        "partypanel" or "supporthp" => "서포터 보조",
         "noncombat" => "캐릭 정보 오버레이",
         "hw" or "char" or "rec" or "icons" or "amsuline" or "zone" or "dungeon" => "원정대 · 타임라인",
         _ => "인게임 설정",

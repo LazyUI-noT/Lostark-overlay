@@ -80,8 +80,21 @@ internal static class PartyPanelFinder
     {
         if (g.Count < 6 * sc) return null;
         // The start most rows share, not the top row's: a corner row can start late (1440p native.mp4, 925.5 s: 2626, the other 34 at 2622).
-        int x0 = Median(g.Starts!), x1 = g.E, w = x1 - x0, cy = (g.Y0 + g.Y1) / 2;
-        // Height: the median vertical run through the middle row, over the columns that have the colour there (the
+        int x0 = Median(g.Starts!), x1 = g.E, mid = (g.Y0 + g.Y1) / 2;
+        if (HeaderAt(m, flag, x0, x1, mid, sc) is { } hit) return hit;
+        // A scene in the header's colour above or below it merges into the group and moves its midpoint off the header
+        // (belgardin 214 s, 512 s: purple mist above 2번 파티): retry through the group's densest row.
+        int bestY = mid;
+        double best = -1;
+        for (int y = g.Y0; y <= g.Y1; y++)
+            if (m.Share(x0, y, x1, y + 1, flag) is var sh && sh > best) (best, bestY) = (sh, y);
+        return bestY != mid ? HeaderAt(m, flag, x0, x1, bestY, sc) : null;
+    }
+
+    static PixelRect? HeaderAt(PanelMask m, ushort flag, int x0, int x1, int cy, double sc)
+    {
+        int w = x1 - x0;
+        // Height: the median vertical run through cy, over the columns that have the colour there (the
         // title's letters and the buttons on a purple bar break any one row or column).
         var tops = new List<int>();
         var bottoms = new List<int>();

@@ -63,6 +63,11 @@ public sealed partial class Settings
         SyncClass();
     }
 
+    /// <summary>What an undo never brings back: <see cref="AppWritten"/>, the pictures' areas (files, kept or removed at once)
+    /// and which character's places the live values hold. <see cref="CanvasHistory"/> leaves them out of its steps.</summary>
+    internal static IEnumerable<string> KeptByUndo =>
+        AppWritten.Concat([nameof(SlotAreas), nameof(PictureAreas), nameof(PicturesCleared), nameof(PlaceKey)]).Concat(SavedForms);
+
     /// <summary>Properties that only spell another one out for the file (<see cref="SavedTheme"/>, <see cref="Palette"/>:
     /// <see cref="Theme"/>): copied through it.</summary>
     static readonly HashSet<string> SavedForms = [nameof(SavedTheme), nameof(Palette)];

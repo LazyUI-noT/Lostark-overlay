@@ -131,6 +131,7 @@ public partial class SettingsWindow : Window
         (Width, Height) = (Math.Min(Width, work.Width), Math.Min(Height, work.Height));
         BuildShell();
         BuildUndo();
+        BuildQuickMenuKeys();
         (GaugeBox.Visibility, GaugeBox.Margin) = (Visibility.Visible, new());   // the inspector pads it
         BuildCanvasPage();
         IsVisibleChanged += (_, _) =>
@@ -361,8 +362,8 @@ public partial class SettingsWindow : Window
             s => s.DrawsPerSecond, (s, v) => s.DrawsPerSecond = v), DrawSteps.Default));
         void Edited() { _perfEdited = true; Changed(); }
         // The 서포터 창's HP read (user, 2026-11-29): the same setting as 서포터 → 읽기 빈도.
-        p.Children.Add(SupportRateRow("파티창 체력 인식", v => $"{v:0}회", "게임 파티 창에서 파티원 체력을 1초에 몇 번 읽을지 정합니다. 높을수록 체력이 빨리 바뀌지만 CPU를 더 씁니다. 서포터 창이 꺼져 있으면 읽지 않습니다. 서포터 → 읽기 빈도와 같은 값입니다. 기본 5.", Edited));
-        p.Children.Add(GoLink("서포터 › 서포터 창", AreaSupportHp, "서포터 창"));
+        p.Children.Add(SupportRateRow("파티창 체력 인식", v => $"{v:0}회", "게임 파티 창에서 파티원 체력을 1초에 몇 번 읽을지 정합니다. 높을수록 체력이 빨리 바뀌지만 CPU를 더 씁니다. 체력 창이 꺼져 있으면 읽지 않습니다. 서포터 보조 → 읽기 빈도와 같은 값입니다. 기본 5.", Edited));
+        p.Children.Add(GoLink("서포터 보조 › 체력 창", AreaSupportHp, "체력 창"));
         // 보스 체력 인식: DPS 미터기 › 미터기 읽기's row.
         p.Children.Add(BossHpRow("보스 체력을 1초에 몇 번 읽을지 정합니다. 많을수록 보스가 처치된 순간을 빨리 알아채지만 CPU를 조금 더 씁니다. DPS 미터기 → 보스 체력 인식과 같은 값입니다. 기본 2.", Edited));
         p.Children.Add(GoLink("DPS 미터기 › 미터기 읽기", AreaMeter, "미터기 읽기"));
@@ -567,7 +568,7 @@ public partial class SettingsWindow : Window
         p.Children.Add(Clearable("즉시 화면 캡처", nameof(h.CaptureNow), () => h.CaptureNow, v => h.CaptureNow = v));
         p.Children.Add(Clearable("스킬 정보", nameof(h.SkillInfo), () => h.SkillInfo, v => h.SkillInfo = v));
         p.Children.Add(Clearable("앱 설정 오버레이 보기", nameof(h.SettingsCard), () => h.SettingsCard, v => h.SettingsCard = v));
-        p.Children.Add(HelpRow("테스트 모드 (맨 앞 창)", "로스트아크 대신 맨 앞 창(게임 영상 등)을 읽어 오버레이를 테스트합니다. 다시 누르면 꺼집니다. 트레이 → 전투 → 테스트 모드에서 창을 고를 수도 있습니다. 테스트 모드에서 맞춘 스킬창은 저장되지 않습니다.", Key(nameof(h.TestMode), () => h.TestMode, v => h.TestMode = v)));
+        p.Children.Add(HelpRow("테스트 모드 (맨 앞 창)", "로스트아크 대신 맨 앞 창(게임 영상 등)을 읽어 오버레이를 테스트합니다. 다시 누르면 꺼집니다. 트레이 → 동영상 (테스트 모드)에서 창을 고를 수도 있습니다. 테스트 모드에서 맞춘 스킬창은 저장되지 않습니다.", Key(nameof(h.TestMode), () => h.TestMode, v => h.TestMode = v)));
         // 오버레이 프로필 1–5 (위치, 크기, 판 색; set up in the 레이아웃 편집기): unset by default, so each can be cleared again.
         (Func<string>, Action<string>)[] profiles = [(() => h.Profile1, v => h.Profile1 = v), (() => h.Profile2, v => h.Profile2 = v),
             (() => h.Profile3, v => h.Profile3 = v), (() => h.Profile4, v => h.Profile4 = v), (() => h.Profile5, v => h.Profile5 = v)];
@@ -590,7 +591,7 @@ public partial class SettingsWindow : Window
             if (!timer.IsEnabled) { b.Content = "정말 " + idle; timer.Start(); return; }
             timer.Stop();
             b.Content = idle;
-            RecordStep();   // BuildAll moves the baseline past the reset: the state before it must be a step now
+            RecordStep();   // a canvas step still open is taken before the reset (a reset is no canvas step)
             reset();
             KeepCopy();   // a reset of 편집 중's copy, before BuildAll takes a new one
             BuildAll();

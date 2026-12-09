@@ -314,6 +314,17 @@ public static class Homework
         return left.Count == 1 ? left[0].Name : null;
     }
 
+    /// <summary>The character played by the right panel's header (larger type, read well where the portrait's OCR fails; user
+    /// 2026-12-08): at the menu's opening the header names the one played, until a card is clicked. <paramref name="openingPick"/>
+    /// is the header's first sure read of this opening; it counts when listed and, with the portrait's item level read, when that
+    /// level fits its own (<see cref="Fit"/>: the same, or up to <see cref="MaxLevelStep"/> above): another level is a card
+    /// clicked already. Null otherwise.</summary>
+    public static string? HeaderPlayed(string? openingPick, int? portraitLevel, IReadOnlyList<HomeworkCharacter> characters)
+    {
+        if (openingPick is null || characters.FirstOrDefault(c => c.Name == openingPick) is not { } c) return null;
+        return portraitLevel is null || Fit(c.ItemLevel, portraitLevel) < NoFit ? c.Name : null;
+    }
+
     /// <summary>Those that fit, when two or more are left and any fits; else all of them.</summary>
     static List<HomeworkCharacter> Narrow(List<HomeworkCharacter> left, Func<HomeworkCharacter, bool> fits) =>
         left.Count > 1 && left.Where(fits).ToList() is { Count: > 0 } fit ? fit : left;

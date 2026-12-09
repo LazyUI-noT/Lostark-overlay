@@ -19,7 +19,8 @@ public partial class SettingsWindow
     readonly List<UIElement> _foldable = [];   // the checks, 1:1 and the help line; the 인게임 설정 row (_screenRow)
     Border? _screenRow;
     Button? _foldButton;
-    CheckBox? _freeCheck, _resizeCheck, _syncCheck;
+    StackPanel? _freeGroup;
+    CheckBox? _freeCheck, _linkCheck, _resizeCheck, _snapCheck, _syncCheck;
     DispatcherTimer? _syncTimer;
     (int Profile, string Class)? _syncFor;   // what the pending sync was asked for
 
@@ -101,8 +102,9 @@ public partial class SettingsWindow
         _canvas.InfoOnly = info;
         DrawCardOnCanvas();
         CanvasTools.Visibility = CanvasBadgeHost.Visibility = Shown(!info);
-        if (_freeCheck is not null) _freeCheck.Visibility = Shown(!info);
+        if (_freeGroup is not null) _freeGroup.Visibility = Shown(!info);
         if (_syncCheck is not null) _syncCheck.Visibility = Shown(!info);
+        if (_snapCheck is not null) _snapCheck.Visibility = Shown(!info);   // 자석 was in the tools row, hidden on 정보 캔버스
         ShowFold();
         var box = !info ? (_inspected?.Kind is "NonCombat" or "AppCard" or "Notices" ? null : _inspected)
             : _inspected?.Kind switch { "AppCard" => AppCardBox, "Notices" => NoticesBox, _ => NonCombatBox };
@@ -129,12 +131,21 @@ public partial class SettingsWindow
     {
         _freeCheck = ToolCheck("칸 개별 이동", canvas.Free, SetFree,
             "켜면 칸을 끌어 하나씩 옮깁니다 (배치: 자유 배치). 끄면 칸을 끌어 자리를 바꿉니다 (칸 맞춤). 창 전체는 창 이름을 끌어 옮깁니다.");
-        _resizeCheck = ToolCheck("크기 조절", canvas.Resizable, v => { canvas.Resizable = v; RecordChange(); SettingsChanged?.Invoke(); },
+        _linkCheck = ToolCheck("크기 연동", canvas.LinkSizes, v => CanvasEdit(() => { canvas.LinkSizes = v; SettingsChanged?.Invoke(); }),
+            "모서리로 칸 크기를 바꾸면 같은 줄의 칸도 같이 바뀝니다. 칸 개별 이동을 켰을 때만 씁니다.");
+        _linkCheck.Margin = new(Tokens.Space.Section, Tokens.Space.Hair, Tokens.Space.Block, Tokens.Space.Hair);
+        ToolTipService.SetShowOnDisabled(_linkCheck, true);
+        _freeGroup = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { _freeCheck, _linkCheck } };
+        _resizeCheck = ToolCheck("크기 조절", canvas.Resizable, v => CanvasEdit(() => { canvas.Resizable = v; SettingsChanged?.Invoke(); }),
             "켜면 고른 칸이나 창에 흰 네모가 생깁니다. 그 네모를 끌어 크기를 바꾸세요. 끄면 흰 네모가 없어 끌면 옮기기만 합니다. 끈 뒤에도 Ctrl+화살표로는 크기를 바꿀 수 있습니다.");
-        _syncCheck = new CheckBox { Content = new TextBlock { Text = "프로필 모두 적용" }, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };
+        _resizeCheck.VerticalAlignment = VerticalAlignment.Top;
+        _snapCheck = ToolCheck("자석", canvas.Snap, v => CanvasEdit(() => { canvas.Snap = v; SettingsChanged?.Invoke(); }),
+            "창이나 칸을 끌 때 다른 창·칸의 가장자리나 가운데에 맞춰 붙습니다. Shift를 누르고 끌면 붙지 않습니다.");
+        _snapCheck.VerticalAlignment = VerticalAlignment.Top;
+        _syncCheck = new CheckBox { Content = new TextBlock { Text = "프로필 모두 적용" }, MinWidth = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };
         _syncCheck.Click += (_, _) => ToggleSync(_syncCheck.IsChecked == true);
         RefreshCanvasCard();
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { _freeCheck, _resizeCheck, _syncCheck } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { _freeGroup, _resizeCheck, _snapCheck, _syncCheck } };
         var card = new Border { Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight), CornerRadius = new(Tokens.Radius.Card), BorderThickness = new(1), Child = row, Margin = new(0, 0, 0, Tokens.Space.Tight) };
         card.SetResourceReference(Border.BackgroundProperty, NavBrushKey);
         card.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
@@ -144,8 +155,7 @@ public partial class SettingsWindow
     /// <summary>칸 개별 이동 is 배치 (자유 배치 / 칸 맞춤), as the inspector's 배치 row sets it.</summary>
     void SetFree(bool free)
     {
-        _s.Overlay.FreePlacement = free;
-        Changed();
+        CanvasEdit(() => { _s.Overlay.FreePlacement = free; Changed(); });
         ShowCanvasShot();   // the note, unless a picture's note shows
         Dispatcher.BeginInvoke(() => { FillClassSections(); RefreshInspector(); });   // 배치 in the inspector follows
     }
@@ -153,8 +163,11 @@ public partial class SettingsWindow
     /// <summary>The card's ticks as the settings now say: on every change, a profile switch and an undo.</summary>
     void RefreshCanvasCard()
     {
-        if (_freeCheck is not null) _freeCheck.IsChecked = _canvas?.Free == true;
+        bool free = _canvas?.Free == true;
+        if (_freeCheck is not null) _freeCheck.IsChecked = free;
+        if (_linkCheck is not null) { _linkCheck.IsChecked = _canvas?.LinkSizes == true; _linkCheck.IsEnabled = free; }
         if (_resizeCheck is not null) _resizeCheck.IsChecked = _canvas?.Resizable != false;
+        if (_snapCheck is not null) _snapCheck.IsChecked = _canvas?.Snap != false;
         _canvas?.RefreshPick();   // the grips as 크기 조절 now says (an undo, a profile switch)
         if (_syncCheck is null) return;
         var sync = ActiveSync;
@@ -172,16 +185,16 @@ public partial class SettingsWindow
         var profile = _s.Profiles[_s.ActiveProfile];
         if (!on)
         {
-            if (profile.Sync is { } sync) sync.On = false;
-            Changed();
+            CanvasEdit(() => { if (profile.Sync is { } sync) sync.On = false; Changed(); });
             return;
         }
         if (AskSync(profile.Sync) is not { } picked) { RefreshCanvasCard(); return; }
         KeepCopy();
-        RecordStep();
-        profile.Sync = picked;
-        _s.SyncProfile(ShownClass, _chars.Classes);
-        Recorder.Separate();   // the next edit is a step of its own
+        CanvasEdit(() =>   // a card switch: one canvas step with the copy it made
+        {
+            profile.Sync = picked;
+            _s.SyncProfile(ShownClass, _chars.Classes);
+        });
         BuildAll();   // every 직업각인's sections and the canvas as copied
         SettingsChanged?.Invoke();
         LayoutChanged?.Invoke();
@@ -268,12 +281,15 @@ public partial class SettingsWindow
         if (_syncFor is not var (profile, cls) || profile != _s.ActiveProfile || cls != ShownClass) return;   // switched since: not this one's
         _syncFor = null;
         KeepCopy();
+        FlushCanvas();   // a drag released just now: its step first, then the copy joins it
+        bool joins = _history.CanAmend;
         if (_s.SyncProfile(cls, _chars.Classes) is null) return;
         _copy = _s.EditTarget(ShownClass);   // the live values were put back: draw and edit the fresh ones
         _canvas?.SetEdit(Target);
         _canvas?.Relayout();
         RefreshInspector();
-        ResetBaseline();   // part of the change's step: one 되돌리기 takes both back
+        if (joins) _history.Amend(_s);   // part of a canvas change's step: one 되돌리기 takes both back
+        RefreshUndoBars();
         SettingsChanged?.Invoke();
         LayoutChanged?.Invoke();
     }

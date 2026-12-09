@@ -58,6 +58,9 @@ internal sealed partial class FeatureMapView : Canvas
 
     string Cpu(string id) => "CPU " + _cpuLabels.GetValueOrDefault(id, _cpuLabels.Count == 0 ? "…" : "없음");
 
+    const string CpuHelp = "이 기능이 실행되는 동안의 평균입니다. 앱 전체 CPU는 검사하는 내내의 평균이라 이 값보다 낮을 수 있습니다. "
+        + "CPU 한 스레드를 100%로 보고, 괄호 안은 전체 스레드로 나눈 값입니다. 이 PC에서만 재고, 어디에도 보내거나 기록하지 않습니다.";
+
     /// <summary>A 게임 설정 box's folded text (해상도 · 비율, a size in %) and, while it is open, its settings; null for any other box.</summary>
     public Func<string, string?>? Value { get; init; }
     public Func<string, UIElement?>? Body { get; init; }
@@ -271,7 +274,15 @@ internal sealed partial class FeatureMapView : Canvas
         }
         if (Value?.Invoke(box.Id) is { } value) body.Children.Add(UiBuild.Muted(new TextBlock { Text = value, FontSize = Tokens.Font.Hint, Margin = new(Tokens.Space.Block, -2, 0, Tokens.Space.Hair) }));
         if (ShowResources && ResourceCheck.PartRows.Values.Contains(box.Id))
-            body.Children.Add(_cpu[box.Id] = UiBuild.Muted(new TextBlock { Text = Cpu(box.Id), FontSize = Tokens.Font.Hint, Margin = new(Tokens.Space.Block, 0, 0, 0), ToolTip = "CPU 한 스레드를 100%로 본 값 (전체 스레드로 나눈 값). 이 PC에서만 재고, 어디에도 보내거나 기록하지 않습니다." }));
+        {
+            // A box's figure is over the time it ran (ResourceCheck.Build), so it can be above the app's total (user, 2026-12-08: label it).
+            var cpu = new DockPanel { Margin = new(Tokens.Space.Block, 0, 0, 0) };   // a narrow box wraps the line; the ? stays at its end
+            var help = UiBuild.HelpMark(CpuHelp);
+            DockPanel.SetDock(help, Dock.Right);
+            cpu.Children.Add(help);
+            cpu.Children.Add(_cpu[box.Id] = UiBuild.Muted(new TextBlock { Text = Cpu(box.Id), FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }));
+            body.Children.Add(cpu);
+        }
         if (box.Note is { } note) body.Children.Add(UiBuild.Muted(new TextBlock { Text = note, FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap, Margin = new(0, -2, 0, Tokens.Space.Hair) }));
         if (open)
         {

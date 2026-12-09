@@ -17,7 +17,6 @@ public partial class SettingsWindow
 {
     OverlayCanvas? _canvas;
     CheckBox? _offCheck;   // 꺼진 창
-    CheckBox? _snapCheck, _linkCheck;   // 자석, 크기 연동: 자유 배치 only
     CanvasBox? _inspected;
     readonly StackPanel _contextNotes = new();   // what 편집 중's pick means: over the inspector's rows
 
@@ -26,11 +25,12 @@ public partial class SettingsWindow
 
     void BuildCanvasPage()
     {
-        var canvas = _canvas = new OverlayCanvas(_s, _chars) { IsOn = CanvasWindowOn, Reads = part => TrayToggles.Reads(_s, part) };   // 꺼진 창 are drawn faint
+        var canvas = _canvas = new OverlayCanvas(_s, _chars) { IsOn = CanvasWindowOn, Reads = part => TrayToggles.Reads(_s, part), QuickMenus = true };   // 꺼진 창 are drawn faint
+        WireQuickMenu(canvas, editor: true);
         canvas.Play.Auto = () => PreviewPlayer.Gauge(_s, _chars, PreviewTarget);   // ▶ plays a fight on its own; a click still uses a box
         canvas.Selected += ShowInspector;
-        canvas.GestureStarted += RecordStep;
-        canvas.Changed += () => { KeepCopy(); ResetBaseline(); SettingsChanged?.Invoke(); LayoutChanged?.Invoke(); QueueSync(); };
+        WireCanvasUndo(canvas);
+        canvas.Changed += () => { KeepCopy(); QueueCanvasStep(); SettingsChanged?.Invoke(); LayoutChanged?.Invoke(); QueueSync(); };   // one undo step at the release
         canvas.Note += text => { if (text is not null) _canvasNote.Text = text; else ShowCanvasNote(); };
         CanvasHost.Child = WithScreenBox(canvas);
         InspectorHost.SetResourceReference(Border.BorderBrushProperty, StrokeBrushKey);
@@ -42,11 +42,6 @@ public partial class SettingsWindow
         CanvasTools.Children.Add(ShotButtons());
         CanvasTools.Children.Add(RunButtons(canvas, out _run));
         CanvasTools.Children.Add(ToolCheck("키 표시", canvas.ShowKeys, v => canvas.ShowKeys = v, "칸 위에 마우스를 올리면 그 칸의 키(키 설정)를, 막대는 이름을 보여 줍니다. 미리보기에서만 보입니다."));
-        // 자유 배치 only (slot-layout.plan.md §5): greyed under 칸 맞춤, whose blocks fit on their own (ShowCanvasNote).
-        CanvasTools.Children.Add(_snapCheck = ToolCheck("자석", canvas.Snap, v => canvas.Snap = v, "끌 때 다른 칸에 맞춰 붙습니다. Shift를 누르고 끌면 붙지 않습니다. 배치가 자유 배치일 때만 씁니다."));
-        CanvasTools.Children.Add(_linkCheck = ToolCheck("크기 연동", canvas.LinkSizes, v => canvas.LinkSizes = v, "모서리로 크기를 바꾸면 같은 줄의 칸도 같이 바뀝니다. 배치가 자유 배치일 때만 씁니다."));
-        ToolTipService.SetShowOnDisabled(_snapCheck, true);
-        ToolTipService.SetShowOnDisabled(_linkCheck, true);
         CanvasTools.Children.Add(ToolCheck("나", canvas.ShowMine, v => canvas.ShowMine = v, "내 창을 미리보기에 표시합니다."));
         CanvasTools.Children.Add(ToolCheck("파티원", canvas.ShowParty, v => canvas.ShowParty = v, "파티원 창을 미리보기에 표시합니다."));
         var offCheck = _offCheck = ToolCheck("꺼진 창", canvas.ShowOff, v => canvas.ShowOff = v, "설정에서 꺼 둔 창도 흐리게 보여 줍니다. 끄면 켜 둔 창만 보여서 자리를 잡기 쉽습니다.");
@@ -89,15 +84,8 @@ public partial class SettingsWindow
 
     readonly TextBlock _canvasNote = UiBuild.Muted(new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new(Tokens.Space.Gap, 0, 0, 0) });
 
-    /// <summary>자석 and 크기 연동 work in 자유 배치 only. Called on every change: a reset, a 복사 or another class can flip the
-    /// 배치 while <see cref="OverlaySettings.FreePlacement"/> is unset.</summary>
-    void RefreshPlacement()
-    {
-        bool free = _canvas?.Free == true;
-        if (_snapCheck is not null) _snapCheck.IsEnabled = free;
-        if (_linkCheck is not null) _linkCheck.IsEnabled = free;
-        RefreshCanvasCard();
-    }
+    /// <summary>Refreshes the canvas card (칸 개별 이동, 크기 연동, 자석, 크기 조절, 프로필 모두 적용) on every change.</summary>
+    void RefreshPlacement() => RefreshCanvasCard();
 
     void ShowCanvasNote()
     {
@@ -207,7 +195,7 @@ public partial class SettingsWindow
             ("게이지", new("Gauge", Part.게이지, null)), ("버프 막대", new("BuffBar", FreeLayout.FirstBuff, null)), ("디버프", new("Debuff", null, 0)),
         };
         if (_s.Party.ShowOthersBySlot.Count > 0) chips.Add(("파티원", new("Party", null, null)));
-        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("서포터", new("Support", null, null)), ("줄 수", new("Raid", null, null)), ("복사", new("Copy", null, null))]);
+        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("체력 창", new("Support", null, null)), ("줄 수", new("Raid", null, null)), ("복사", new("Copy", null, null))]);
         var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
         foreach (var (text, target) in chips)
         {
@@ -273,7 +261,7 @@ public partial class SettingsWindow
             case { Kind: "NonCombat" }:
                 return ("캐릭 정보 오버레이", "전투력과 변경점, 스킬 정보 값입니다. 트레이 메뉴의 스킬 정보로도 켭니다. 편집 중에는 예시가 보입니다.", [_secNonCombat]);
             case { Kind: "Support" }:
-                return ("서포터 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
+                return ("체력 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
             case { Kind: "Party" }:
                 return ("파티원 창", "파티원 칸의 모양입니다. 프로필과 클래스마다 따로 저장됩니다.", [_secMembers]);
             case { Kind: "Plate" }:

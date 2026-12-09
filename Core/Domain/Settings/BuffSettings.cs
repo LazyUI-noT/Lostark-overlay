@@ -85,12 +85,12 @@ public sealed class BuffSettings : IWindowPlace
 
     /// <summary>A file from before 0.26: 뎀증 still on the old default turns lavender, here and in <paramref name="looks"/>
     /// (each profile entry's); a colour the user picked stays.</summary>
-    [SettingsMigration("0.26", "old damage-buff default colour to lavender")]
+    [SettingsMigration("0.26", "old damage-buff default colour to lavender", Pivot = "0.31")]
     public void MoveDemColor(IEnumerable<BuffLooks?> looks)
     {
         if (Indicators.GetValueOrDefault(BuffKind.뎀증) is { Color: OldDemColor } bar) bar.Color = DemColor;
         foreach (var look in looks)
-            if (look?.Bars.GetValueOrDefault(BuffKind.뎀증) is { Color: OldDemColor } old) look.Bars[BuffKind.뎀증] = old with { Color = DemColor };
+            if (look?.Bars?.GetValueOrDefault(BuffKind.뎀증) is { Color: OldDemColor } old) look.Bars[BuffKind.뎀증] = old with { Color = DemColor };
     }
 }
 

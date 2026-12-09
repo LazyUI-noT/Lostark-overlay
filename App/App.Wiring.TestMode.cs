@@ -42,7 +42,7 @@ public partial class App
             _app._tray.TestWindowPicked += hwnd =>
             {
                 if (GameWindow.Exists(hwnd)) SetTest(true, hwnd);
-                else _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 이미 닫혔습니다. 트레이 → 전투 → 테스트 모드에서 다른 창을 고르세요.", kind: NoticeKind.Problem);
+                else _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 이미 닫혔습니다. 트레이 → 동영상 (테스트 모드)에서 다른 창을 고르세요.", kind: NoticeKind.Problem);
             };
             _app._tray.TestOff += () => SetTest(false, 0);
             _app._settingsWindow.TestOffRequested += () => SetTest(false, 0);
@@ -72,7 +72,7 @@ public partial class App
             {
                 if (_closedTold == hwnd || !GameWindow.TestMode || GameWindow.Picked != hwnd || GameWindow.Exists(hwnd)) return;
                 _closedTold = hwnd;
-                _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 닫혔습니다. 트레이 → 전투 → 테스트 모드에서 다른 창을 고르거나 테스트 모드를 끄세요.", kind: NoticeKind.Problem);
+                _app.Tell(NoticeTopic.App, "테스트 모드: 고른 창이 닫혔습니다. 트레이 → 동영상 (테스트 모드)에서 다른 창을 고르거나 테스트 모드를 끄세요.", kind: NoticeKind.Problem);
             });
         }
     }

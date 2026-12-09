@@ -129,9 +129,13 @@ public sealed partial class OverlayRenderer
                 case MeterLook.파티비교: MeterTug(dc, body, view); break;
                 default: MeterRowsDraw(dc, body, view, row); break;
             }
-        // Lost for now: the last figures stay, marked; else the line graph drew a 비교 line (known only once the body is drawn).
-        string? note = view is { Waiting: true } ? null : view is { PanelFound: false, Rows.Count: > 0 } ? "전분 가려짐" : _ghostShown is { } how ? MeterCompare.Label(how) : null;
-        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note);
+        // Finished fight outcome takes priority over 전분 가려짐 / 비교; else lost-panel note or 비교 line.
+        string? note = view is { Waiting: true } ? null
+            : view is { Running: false, OutcomeText: { } outcome } ? outcome
+            : view is { PanelFound: false, Rows.Count: > 0 } ? "전분 가려짐"
+            : _ghostShown is { } how ? MeterCompare.Label(how) : null;
+        Color? noteColor = view is { Waiting: false, Running: false, Outcome: { } o } ? OutcomeColor(o) : null;
+        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note, noteColor);
         if (bars <= 0 || view is { Waiting: true }) return;   // waiting: the buff shares held are an earlier fight's too
         // Their own 투명도 (profile-looks.plan.md), outside the panel's; on the panel's background, under none of the body.
         dc.Section(MeterSettings.ClampOpacity(m.BarOpacity ?? m.Opacity));
@@ -155,26 +159,56 @@ public sealed partial class OverlayRenderer
         double y = body.Y + note * 1.6;
         // A line that would run past the body (a short window, a big 글자 크기) is left out, the class first.
         if (y + big * 1.2 > body.Bottom) return;
-        MeterTextFit(dc, new(body.X, y), prep.Raid, big, body.Width, prep.Raid.StartsWith(MeterPrep.Reading, StringComparison.Ordinal) || prep.GateGuess ? 0.6 : 1);   // a guessed gate: dimmed
+        DrawPrepRow(dc, body, y, prep.Raid, big, prep.DungeonState == PrepState.Detected ? 1 : 0.65, prep.DungeonState);
         y += big * 1.3;
-        // The difficulty on its own row in its capsule colour, as the game's dungeon panel ("[나메]" in purple; user, 2026-12-02).
-        if (prep.DifficultyText is { } level)
+        // The difficulty on its own row in its capsule colour, as the game's dungeon panel ("[나메]" in purple; user, 2026-12-02);
+        // when unread in a raid, still show its 미인식 status so the user knows before the pull.
+        if (prep.Raid != MeterPrep.Guardian)
         {
             double small = big * 0.75;
             if (y + small * 1.2 > body.Bottom) return;
             if (small >= MinTimerFont)
             {
-                var t = Text(level, small);
-                t.SetForegroundBrush(RaidBadgeView.Fill(RaidBadge.Tier(prep.Difficulty)));
-                (t.MaxTextWidth, t.MaxLineCount, t.Trimming) = (body.Width, 1, TextTrimming.CharacterEllipsis);
-                dc.DrawText(t, new(body.X, y));
+                if (prep.DifficultyText is { } level)
+                    DrawPrepRow(dc, body, y, level, small, 1, prep.DifficultyState, RaidBadgeView.Fill(RaidBadge.Tier(prep.Difficulty)));
+                else
+                    DrawPrepRow(dc, body, y, "난이도", small, 0.55, prep.DifficultyState);
                 y += small * 1.45;
             }
             else y += big * 0.15;
         }
         else y += big * 0.15;
         if (y + big * 0.85 * 1.2 > body.Bottom) return;
-        MeterTextFit(dc, new(body.X, y), prep.Character, big * 0.85, body.Width, prep.Guess ? 0.55 : 0.85);   // a guess or unknown: dimmed
+        DrawPrepRow(dc, body, y, prep.Character, big * 0.85, prep.CharacterState == PrepState.Detected ? 0.85 : 0.6, prep.CharacterState);
+    }
+
+    static Color PrepStateColor(PrepState state) => state switch
+    {
+        PrepState.Detected => Color.FromRgb(0x4A, 0xDE, 0x80),
+        PrepState.Estimated => Color.FromRgb(0xFB, 0xBF, 0x24),
+        _ => Color.FromRgb(0x9C, 0xA3, 0xAF),
+    };
+
+    static Color? OutcomeColor(MeterOutcome outcome) => outcome switch
+    {
+        MeterOutcome.Cleared => Color.FromRgb(0x4A, 0xDE, 0x80),
+        MeterOutcome.Failed => Color.FromRgb(0xF8, 0x71, 0x71),
+        _ => null,
+    };
+
+    void DrawPrepRow(MeterScene dc, Rect body, double y, string text, double size, double opacity, PrepState state, Brush? textBrush = null)
+    {
+        double badgeSize = Math.Max(MinTimerFont, size * 0.72);
+        var badge = Text(MeterPrep.StateLabel(state), badgeSize);
+        badge.SetForegroundBrush(Solid(PrepStateColor(state)));
+        double gap = size * 0.4, room = Math.Max(1, body.Width - badge.Width - gap);
+        var t = Text(text, size);
+        if (textBrush is not null) t.SetForegroundBrush(textBrush);
+        (t.MaxTextWidth, t.MaxLineCount, t.Trimming) = (room, 1, TextTrimming.CharacterEllipsis);
+        dc.PushOpacity(opacity);
+        dc.DrawText(t, new(body.X, y));
+        dc.Pop();
+        dc.DrawText(badge, new(body.Right - badge.Width, y + Math.Max(0, (t.Height - badge.Height) * 0.5)));
     }
 
     /// <summary>How the 비교 line drawn this frame was picked; null when none was drawn.</summary>
@@ -183,7 +217,7 @@ public sealed partial class OverlayRenderer
     /// <summary>Two rows (user, 2026-12-03): the boss · gate and its difficulty ("[나메]" in its capsule colour, as on the waiting
     /// screen), the note (전분 가려짐, 비교) at the right; under them the timer, my character and my share (else the boss damage). The
     /// boss and the character are cut with "…" so the difficulty and the figure stay whole. <paramref name="r"/> is both rows.</summary>
-    void MeterHeader(MeterScene dc, Rect r, MeterView? v, string? note)
+    void MeterHeader(MeterScene dc, Rect r, MeterView? v, string? note, Color? noteColor = null)
     {
         double row = r.Height / (1 + MeterNameRow), top = r.Y + row * MeterNameRow;
         string timer = v?.Timer is { } t ? $"{t / 60:00}:{t % 60:00}" : "--:--";
@@ -193,7 +227,7 @@ public sealed partial class OverlayRenderer
         MeterText(dc, new(r.X, y), left, timerSize, 1);
         if (v is null) return;
         double small = row * MeterNameRow * 0.66 * FontHeader, y1 = r.Y + row * MeterNameRow * 0.12;
-        if (small >= MinTimerFont) MeterTitle(dc, new Rect(r.X, y1, r.Width, small * 1.3), v, note, small);
+        if (small >= MinTimerFont) MeterTitle(dc, new Rect(r.X, y1, r.Width, small * 1.3), v, note, small, noteColor);
         if (v.Header(MeterMe, d => AmountText.Damage(d)) is not var (_, after) || size < MinTimerFont) return;
         double afterWidth = Text(after, size).Width;
         MeterTextRight(dc, new(r.Right, y), after, size, 1);
@@ -202,14 +236,21 @@ public sealed partial class OverlayRenderer
     }
 
     /// <summary>The header's title row: the boss · gate (dimmed a little), its difficulty in colour, the note at the right.</summary>
-    void MeterTitle(MeterScene dc, Rect r, MeterView v, string? note, double size)
+    void MeterTitle(MeterScene dc, Rect r, MeterView v, string? note, double size, Color? noteColor = null)
     {
-        // user, 2026-12-03: the boss, gate and difficulty sit at the right; the note (비교 · 자동, 전분 가려짐) at the left
+        // user, 2026-12-03: the boss, gate and difficulty sit at the right; the note (클리어/실패, 비교 · 자동, 전분 가려짐) at the left
         double gap = size * 0.5, left = r.X;
         if (note is not null)   // never dropped: 전분 가려짐 says the figures are stale; a wide one is cut to half the row
         {
             double nw = Math.Min(Text(note, size).Width, r.Width / 2 - gap);
-            MeterTextFit(dc, new(r.X, r.Y), note, size, nw, 0.7);
+            if (noteColor is { } nc)
+            {
+                var nt = Text(note, size);
+                nt.SetForegroundBrush(Solid(nc));
+                (nt.MaxTextWidth, nt.MaxLineCount, nt.Trimming) = (Math.Max(1, nw), 1, TextTrimming.CharacterEllipsis);
+                dc.DrawText(nt, new(r.X, r.Y));
+            }
+            else MeterTextFit(dc, new(r.X, r.Y), note, size, nw, 0.7);
             left += nw + gap;
         }
         var level = v.LevelText is { } lt ? Text(lt, size) : null;

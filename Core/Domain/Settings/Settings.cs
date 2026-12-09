@@ -8,9 +8,14 @@ namespace GaugeOverlay.Core.Domain;
 /// loading fills missing properties with defaults.</summary>
 public sealed partial class Settings : IJsonOnDeserializing
 {
-    /// <summary>2 = 2.0: the effects moved into each class, and a class follows 기본 unless 개별 (<see cref="ClassSettings.Own"/>).</summary>
-    public const int CurrentVersion = 4;
+    /// <summary>The file's format. 4: every beta release up to 0.30. 5: brought to the 0.31 shape, the pivot (settings-pivot.plan.md):
+    /// an older file goes through the frozen steps (<see cref="SettingsMigrationAttribute.Pivot"/>) first, later steps after.</summary>
+    public const int CurrentVersion = 5;
     public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>The format the loaded file said (0: none), before the load stamps <see cref="CurrentVersion"/>. Not saved.</summary>
+    [JsonIgnore]
+    public int FileVersion { get; set; } = CurrentVersion;
 
     /// <summary>False until the first-start flow is completed.</summary>
     public bool FirstRunDone { get; set; }
@@ -121,6 +126,9 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// versions ignore it).</summary>
     public bool Animations { get; set; } = true;
 
+    /// <summary>UI display language (<see cref="UiLanguage.Ko"/> or <see cref="UiLanguage.En"/>), toggled from the top bar's KO | EN switch.</summary>
+    public UiLanguage Language { get; set; } = UiLanguage.Ko;
+
     /// <summary>읽는 자리 → 자리 맞추기 → 스킬창과 함께 움직임 (<see cref="Vision.FitAdjust.BuffFollowsBar"/>); default on, local only.</summary>
     public bool BuffFollowsBar { get; set; } = true;
 
@@ -130,7 +138,7 @@ public sealed partial class Settings : IJsonOnDeserializing
 
     /// <summary>Before a file's values are read: what a missing value means in a saved file, where it differs from a new install's.</summary>
     void IJsonOnDeserializing.OnDeserializing() =>
-        (Theme, HomeworkWithoutKey, ShownMigrated, DemColorMoved, SlotsMigrated, PicturesMigrated, ReadsShared) = (UiTheme.DeepTeal, true, false, false, false, false, false);
+        (Theme, HomeworkWithoutKey, ShownMigrated, DemColorMoved, SlotsMigrated, PicturesMigrated, ReadsShared, Version) = (UiTheme.DeepTeal, true, false, false, false, false, false, 0);
 
     /// <summary>The global 쿨 진행 표시 & co. (<see cref="OverlaySettings.CooldownStyle"/>) have moved into 기본 and every 개별
     /// class (the 0.21 migration, since removed); false in an older file.</summary>

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using GaugeOverlay.App.Platform;
+using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.App.UI;
 
@@ -74,7 +75,7 @@ internal static class UiBuild
         static string Held() => KeyNames.Combo(Keyboard.Modifiers.HasFlag(ModifierKeys.Control),
             Keyboard.Modifiers.HasFlag(ModifierKeys.Alt), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), "");
 
-        f.Click += (_, _) => { capturing = true; f.Tag = Capturing; modifierDown = false; f.Content = "키를 누르세요…"; f.Focus(); };
+        f.Click += (_, _) => { capturing = true; f.Tag = Capturing; modifierDown = false; f.Content = Strings.T("키를 누르세요…", "Press a key…"); f.Focus(); };
         f.PreviewKeyDown += (_, e) =>
         {
             if (!capturing) return;
@@ -130,7 +131,7 @@ internal static class UiBuild
         {
             Width = 16, Height = 16, CornerRadius = new(8), BorderThickness = new(1), Margin = new(Tokens.Space.Tight, 0, 0, 0),
             Background = Brushes.Transparent, Child = glyph, Focusable = true, Cursor = Cursors.Help, VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = new TextBlock { Text = help, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 },
+            ToolTip = new TextBlock { Text = Strings.T(help), TextWrapping = TextWrapping.Wrap, MaxWidth = 380 },
         };
         mark.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = glyph });
         KeyboardNavigation.SetIsTabStop(mark, true);
@@ -140,8 +141,8 @@ internal static class UiBuild
         ToolTipService.SetShowOnDisabled(mark, true);   // rows greyed while a class follows 기본 still explain themselves
         // Inside a check box's label: clicking the ? doesn't tick the box.
         mark.PreviewMouseLeftButtonDown += (_, e) => { mark.Focus(); e.Handled = true; };
-        System.Windows.Automation.AutomationProperties.SetName(mark, "도움말");
-        System.Windows.Automation.AutomationProperties.SetHelpText(mark, help);
+        System.Windows.Automation.AutomationProperties.SetName(mark, Strings.T("도움말", "Help"));
+        System.Windows.Automation.AutomationProperties.SetHelpText(mark, Strings.T(help));
         return mark;
     }
 
@@ -149,8 +150,9 @@ internal static class UiBuild
     /// follows the last word when the text wraps.</summary>
     internal static TextBlock Helped(TextBlock t, string text, string? help)
     {
-        if (help is null) { t.Text = text; return t; }
-        t.Inlines.Add(new System.Windows.Documents.Run(text));
+        var shown = Strings.T(text);
+        if (help is null) { t.Text = shown; return t; }
+        t.Inlines.Add(new System.Windows.Documents.Run(shown));
         t.Inlines.Add(new System.Windows.Documents.InlineUIContainer(HelpMark(help)) { BaselineAlignment = BaselineAlignment.Center });
         System.Windows.Automation.AutomationProperties.SetName(t, text);   // read as the name, without the ?
         return t;
@@ -185,7 +187,7 @@ internal static class UiBuild
 
     internal static TextBlock Note(string text)
     {
-        var note = Muted(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, Tokens.Space.Block) });
+        var note = Muted(new TextBlock { Text = Strings.T(text), TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, Tokens.Space.Block) });
         CardStack.SetBreak(note, true);   // a status line, not a setting: it stands between the cards
         return note;
     }
@@ -232,7 +234,8 @@ internal static class UiBuild
     /// <summary>A row label; an <paramref name="opacity"/> below 1 means secondary text (<see cref="Muted"/>).</summary>
     internal static TextBlock Label(string text, double opacity = 1)
     {
-        var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var label = new TextBlock { Text = Strings.T(text), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        if (Strings.IsEn) System.Windows.Automation.AutomationProperties.SetName(label, text);   // keeps SettingsRegistry / favorites IDs stable
         return Greys(opacity < 1 ? Muted(label) : label);
     }
 
@@ -240,14 +243,14 @@ internal static class UiBuild
     /// caller updates <see cref="Visibility"/> when the control's state changes.</summary>
     internal static TextBlock Why(string reason, bool off) => Muted(new TextBlock
     {
-        Text = reason, FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap,
+        Text = Strings.T(reason), FontSize = Tokens.Font.Hint, TextWrapping = TextWrapping.Wrap,
         Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Tight), Visibility = off ? Visibility.Visible : Visibility.Collapsed,
     });
 
     /// <summary>A reason on hover while the control is off (it shows on a disabled control too); gone once it is enabled.</summary>
     internal static T WhyTip<T>(T c, string reason) where T : FrameworkElement
     {
-        void Follow() => c.ToolTip = c.IsEnabled ? null : reason;
+        void Follow() => c.ToolTip = c.IsEnabled ? null : Strings.T(reason);
         ToolTipService.SetShowOnDisabled(c, true);
         Follow();
         c.IsEnabledChanged += (_, _) => Follow();
@@ -257,7 +260,7 @@ internal static class UiBuild
     /// <summary>What a row reports (system.md "Type", Value tier): SemiBold in the Text colour, so a state is told from a name and
     /// stays dark in 밝게 where Muted is pale.</summary>
     internal static TextBlock Value(string text) =>
-        Greys(new() { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        Greys(new() { Text = Strings.T(text), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
 
     /// <summary>A row label with its ? saying what the row does.</summary>
     internal static TextBlock Described(string label, string description) => HelpLabel(label, description);

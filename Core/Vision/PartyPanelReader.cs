@@ -192,13 +192,10 @@ public static class PartyPanelReader
         bool wideOther = !mine && layout == PanelLayout.IconBarBuffs;
         // The digit (or the crown in its place): inside the bar's left end, or left of the icon on the other panel.
         var numberBox = wideOther ? R(b.X0 - 2.6 * h, b.Y0 + 0.05 * h, 1.05 * h, 0.9 * h) : MarkBox(b);
-        // An away bar draws its digit dim (88,72,1), mostly under the gold's red 80: read bright only, it is lost, a broken 4 reads
-        // as 1 or a 2's bottom stroke as a crown, and the numbering then fills slots by place (partypanel_ingame_test 686 s:
-        // 1, 2, 3 for 1, 2, 4). The away check reads the bar only, not the mark.
+        // An away or dead bar draws its digit dim (88,72,1), mostly under the gold's red 80: read bright only, it is lost or
+        // sparse bright pixels match the wrong digit (partypanel_ingame_test 686 s: 1, 2, 3 for 1, 2, 4; belgardin 433 s: dead
+        // dim 3 read as 2). The away and dead checks read the bar and icon only, not the mark.
         var fill = Hp(m, b, end, out bool away);
-        var (number, leader) = PanelGlyphs.ReadMark(m, numberBox, dim: away && !wideOther && BarGround(m, numberBox));
-        if (leader == PartyLeader.None && layout is PanelLayout.IconBarBuffs or PanelLayout.Row && mine)
-            leader = PanelGlyphs.ReadMark(m, R(b.X0, b.Y0 - 0.85 * h, 1.3 * h, 0.75 * h)).Crown;   // A, D: above the bar
         PixelRect? icon = layout switch
         {
             PanelLayout.Bar => null,
@@ -206,15 +203,19 @@ public static class PartyPanelReader
             _ when wideOther => R(b.X0 - 1.58 * h, b.Y0 - 0.45 * h, 1.58 * h, 1.58 * h),
             _ => R(b.X0 - 2.1 * h, b.Y0 - 0.73 * h, 2.1 * h, 2.1 * h),
         };
-        var (y1, y2) = FillRows(b);
-        var bar = end - b.X0 >= 2 * b.H ? new HpBar(b.X0, end, y1, y2, b.H) : (HpBar?)null;
         // The emblem: nothing of the icon or bar to read. Not in Narrow, whose icon lies on the red bar (the cross would read
         // the bar's red, ex3_other); that is the other panel only, which the 서포터 window does not show.
         // A dead member's bar holds no HP: an emblem-red cross over a bar with HP is a red scene behind the icon (세르카's fire:
         // 4 false deaths in 180 s), not the emblem.
-        if (icon is { } d && layout != PanelLayout.Narrow && !(fill is { Hp: > DeadMaxHp }) && DeadCheck.IsDead(m.Img, d))
-            return new PanelSlotRead(number ?? (!wideOther && BarGround(m, numberBox) ? PanelGlyphs.ReadMark(m, numberBox, dim: true).Digit : null), leader,
-                null, null, null, false, numberBox, icon, null, bar, Dead: true);   // a dead bar's digit is drawn dim too
+        bool dead = icon is { } d && layout != PanelLayout.Narrow && !(fill is { Hp: > DeadMaxHp }) && DeadCheck.IsDead(m.Img, d);
+        var (number, leader) = PanelGlyphs.ReadMark(m, numberBox, dim: (away || dead) && !wideOther && BarGround(m, numberBox));
+        if (leader == PartyLeader.None && layout is PanelLayout.IconBarBuffs or PanelLayout.Row && mine)
+            leader = PanelGlyphs.ReadMark(m, R(b.X0, b.Y0 - 0.85 * h, 1.3 * h, 0.75 * h)).Crown;   // A, D: above the bar
+        var (y1, y2) = FillRows(b);
+        var bar = end - b.X0 >= 2 * b.H ? new HpBar(b.X0, end, y1, y2, b.H) : (HpBar?)null;
+        if (dead)
+            return new PanelSlotRead(number, leader,
+                null, null, null, false, numberBox, icon, null, bar, Dead: true);
         return new PanelSlotRead(number, leader, icon is { } s ? Support(m, s, b.Y1) : null,
             icon is { } w && classes?.Invoke(mine, index, count) == true && !away ? PartyIcons.Read(m.Img, w, Fill(m, b, w), icons?.For(mine, index), icons).Class : null, fill?.Hp, away, numberBox,
             icon, fill, bar);

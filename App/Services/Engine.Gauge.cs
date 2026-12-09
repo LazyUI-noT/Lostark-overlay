@@ -76,6 +76,21 @@ public sealed partial class Engine
 
     bool Cued(Config config) => !_previewing && !_ringWaits && config.Ring is not null && RingCue.For(config.Character);   // a fit being moved: no casts
 
+    // Two value-type fields (0 heap allocations) to lock 수라의길's 초각스 side from its ready icon colour before first cast.
+    RingSide? _chogakVote;
+    int _chogakVotes;
+
+    void StepChogakIcon(Image crop, Config config, TimeSpan t)
+    {
+        if (!Cued(config) || _cue.Learned(SlotId.초각스) is not null) return;
+        if (BreakerChogak.Read(crop) is not { } side) { (_chogakVote, _chogakVotes) = (null, 0); return; }
+        _chogakVotes = side == _chogakVote ? _chogakVotes + 1 : 1;
+        _chogakVote = side;
+        if (_chogakVotes < 2) return;
+        _cue.Seed(SlotId.초각스, side);
+        LogCue($"chogak icon -> {side}", t);
+    }
+
     /// <summary>수라의길's cue after <paramref name="slot"/> was cast (a 아덴 slot is Z): RingTrack. Returns whether the cue changed.</summary>
     bool StepCue(SlotId slot, Config config, TimeSpan t)
     {

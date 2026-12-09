@@ -11,7 +11,7 @@ public enum Scope { Profile, Class, Global, Character }
 public static class ScopeMarks
 {
     public const string Skills = "스킬창", Gauge = "아덴 게이지", Judgment = "단심", Buffs = "버프 줄", Amsu = "암수", Meter = "DPS 미터기",
-        Raid = "레이드", Support = "서포터", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이";
+        Raid = "레이드", Support = "서포터 보조", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이";
 
     /// <summary>A checkbox's label is keyed with this in front, so a checkbox and a row sharing a label (기타) get their own marks.</summary>
     const string CheckPrefix = "[v] ";
@@ -39,7 +39,7 @@ public static class ScopeMarks
         [(Meter, "미터기 창")] = Scope.Class,
         [(Raid, "보스 인식")] = Scope.Global,
         [(Raid, "관문별 창")] = Scope.Global,
-        [(Support, "서포터 창")] = Scope.Global,
+        [(Support, "체력 창")] = Scope.Global,
         [(Support, "막대·상자 모양")] = Scope.Global,
         [(Party, PartyMembers)] = Scope.Class,
         [(Party, "연결")] = Scope.Global,
@@ -92,7 +92,7 @@ public static class ScopeMarks
             // 인식 방식 (Settings.ClassDetect) is one for all.
             [(Character, Character)] = new Dictionary<string, Scope> { ["인식 방식"] = Scope.Global },
             // 표시 is per 직업각인 inside each profile (OverlayProfile.SupportModes); the window's place, size, look and thresholds are one for all.
-            [(Support, "서포터 창")] = new Dictionary<string, Scope> { ["표시"] = Scope.Class },
+            [(Support, "체력 창")] = new Dictionary<string, Scope> { ["표시"] = Scope.Class },
             // 암수 is a 직업각인 look, its 읽기 빈도 and 암흑수류탄 읽기 one for all (user, 2026-12-02; ProfileEntry.ApplyTo keeps the live ones).
             [(Amsu, Amsu)] = new Dictionary<string, Scope> { [CheckPrefix + "암흑수류탄 읽기"] = Scope.Global, ["읽기 빈도"] = Scope.Global, ["폭탄 찾기"] = Scope.Global },
         };

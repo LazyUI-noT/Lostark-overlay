@@ -61,7 +61,8 @@ public sealed class SettingsStore(string path, string? screensDir = null)
             {
                 if (JsonSerializer.Deserialize<Settings>(text, Json) is { } s)
                 {
-                    s.Version = Settings.CurrentVersion;
+                    (s.FileVersion, s.Version) = (s.Version, Settings.CurrentVersion);
+                    if (s.FileVersion >= 5) (s.DemColorMoved, s.SlotsMigrated, s.ReadsShared) = (true, true, true);   // format 5 is past the frozen 0.31 steps, whatever a hand edit left of their flags
                     var loaded = Normalize(s);
                     MovePictures(loaded);
                     return loaded;
@@ -111,7 +112,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
 
     /// <summary>스킬창 읽기 and 암흑수류탄 읽기 were kept per 직업각인 in each profile, 줄 수 읽기 per profile; now each is one for all:
     /// on unless every entry (and the live value) had it off, so a read nobody turned off keeps working.</summary>
-    [SettingsMigration("0.29", "per-profile 스킬창 읽기, 암흑수류탄 읽기 and 줄 수 읽기 into one value for all")]
+    [SettingsMigration("0.29", "per-profile 스킬창 읽기, 암흑수류탄 읽기 and 줄 수 읽기 into one value for all", Pivot = "0.31")]
     static void ShareReads(Settings s)
     {
         if (s.ReadsShared) return;
@@ -127,8 +128,9 @@ public sealed class SettingsStore(string path, string? screensDir = null)
     static Dictionary<string, List<string>> SeenRows(Dictionary<string, List<string>> seen) =>
         seen.ToDictionary(kv => kv.Key, kv => Distinct([.. (kv.Value ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? ""))]));
 
-    /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), pure. Files from
-    /// before the beta (settings version below 4) are no longer migrated: every beta release saved version 4.</summary>
+    /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), and the frozen steps that bring
+    /// a format-4 file to the 0.31 shape (settings-pivot.plan.md; each runs once, by its flag, except MoveMeterHiding, which
+    /// runs at every load and does nothing once moved), pure.</summary>
     internal static Settings Normalize(Settings s)
     {
         RepairClasses(s);
@@ -219,7 +221,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
     /// <summary>Upgrades a file from before the image slots once (profile N's area → slot N, shown by profile N), then repairs:
     /// an area a hand edit would make throw where the editor lays the picture out, a pick outside 1–5, a picture file as
     /// 배경화면.</summary>
-    [SettingsMigration("0.26", "profile areas into image slots (when it expires, drop the SlotsMigrated branch; the repairs stay)")]
+    [SettingsMigration("0.26", "profile areas into image slots", Pivot = "0.31")]
     static void ImageSlots(Settings s)
     {
         var areas = new PixelRect?[OverlayProfile.Count];

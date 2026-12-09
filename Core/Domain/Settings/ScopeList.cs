@@ -125,6 +125,8 @@ public static class ScopeList
         new("암수", "암수", "폭탄 찾기", false, D.GameToApp, G),   // user, 2026-12-07
         new("암수", "암수", "표시 방식", false, D.AppToUser, C),
         new("암수", "암수", "줄어드는 쪽", false, D.AppToUser, C),
+        new("암수", "암수", "남은 초 표시", true, D.AppToUser, C),   // under 세로 막대 only
+        new("암수", "암수", "아이콘 옆에", true, D.AppToUser, C),   // under 숫자 only (canvas-quick-menu.plan.md 1 found it missing)
         new("암수", "암수", "색", false, D.AppToUser, C),
         new("암수", "암수", "경고", false, D.AppToUser, C),
         new("암수", "암수", "경고 색", false, D.AppToUser, C),
@@ -170,31 +172,31 @@ public static class ScopeList
         new("알림 오버레이", "알림 오버레이", "즉시 화면 캡처", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "아이콘 · 직업각인 다시 읽기", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "크기", false, D.AppToUser, G),
-        // 서포터 › 서포터 창
-        new("서포터", "서포터 창", "표시", false, D.AppToUser, C),
-        new("서포터", "서포터 창", "읽기 빈도", false, D.GameToApp, G),
-        new("서포터", "서포터 창", "길이", false, D.AppToUser, G),
-        new("서포터", "서포터 창", "두께", false, D.AppToUser, G),
-        // 서포터 › 막대·상자 모양
-        new("서포터", "막대·상자 모양", "표시 방식", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "막대 방향", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "배치", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "간격", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "직업 아이콘", true, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "아이콘 위치", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "아이콘 크기", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "파티 번호", true, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "번호 위치", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "체력 숫자", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "노랑", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "빨강", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "깜빡임", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "초록 색", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "노랑 색", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "빨강 색", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "깜빡임 색", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "빈 칸 색", false, D.AppToUser, G),
-        new("서포터", "막대·상자 모양", "글자 색", false, D.AppToUser, G),
+        // 서포터 보조 › 체력 창
+        new("서포터 보조", "체력 창", "표시", false, D.AppToUser, C),
+        new("서포터 보조", "체력 창", "읽기 빈도", false, D.GameToApp, G),
+        new("서포터 보조", "체력 창", "길이", false, D.AppToUser, G),
+        new("서포터 보조", "체력 창", "두께", false, D.AppToUser, G),
+        // 서포터 보조 › 막대·상자 모양
+        new("서포터 보조", "막대·상자 모양", "표시 방식", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "막대 방향", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "배치", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "간격", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "직업 아이콘", true, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "아이콘 위치", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "아이콘 크기", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "파티 번호", true, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "번호 위치", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "체력 숫자", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "노랑", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "빨강", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "깜빡임", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "초록 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "노랑 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "빨강 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "깜빡임 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "빈 칸 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "글자 색", false, D.AppToUser, G),
         // 스킬창 › 창 구성
         new("스킬창", "창 구성", "합쳐서 / 따로", false, D.AppToUser, P),
         new("스킬창", "창 구성", "빈 칸 줄이기", true, D.AppToUser, C),
@@ -443,7 +445,7 @@ public static class ScopeList
         ("캐릭 정보 오버레이", "캐릭 정보 오버레이", null),   // 정보 캔버스 and its windows are one for all (user, 2026-12-06)
         ("앱 설정 오버레이", "앱 설정 오버레이", "크기"),
         ("알림 오버레이", "알림 오버레이", "크기"),   // as 앱 설정 오버레이's (user, 2026-12-07: one for all)   // the card on 정보 캔버스: one for all, like its place (user, 2026-12-06)
-        ("서포터", "서포터 창", "길이"), ("서포터", "서포터 창", "두께"), ("서포터", "막대·상자 모양", null),   // the 서포터 창's place and look (user)
+        ("서포터 보조", "체력 창", "길이"), ("서포터 보조", "체력 창", "두께"), ("서포터 보조", "막대·상자 모양", null),   // the 체력 창's place and look (user)
         ("DPS 미터기", "미터기 창", "범위"), ("DPS 미터기", "미터기 창", "수치"), ("DPS 미터기", "미터기 창", "그래프 범위"),   // what the meter counts (user, 2026-12-02)
         ("DPS 미터기", "미터기 창", "서포터 · 찬조"), ("DPS 미터기", "미터기 창", "기타"), ("DPS 미터기", "미터기 창", "% 로 비교"),
         ("DPS 미터기", "미터기 창", "헤더"), ("DPS 미터기", "미터기 창", "행"), ("DPS 미터기", "미터기 창", "그래프"),   // 글자 크기 (user, 2026-11-28)

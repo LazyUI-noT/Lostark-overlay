@@ -68,7 +68,8 @@ public partial class App
             SaveHeldFights();
             // 숙제 and who is being played (homework.plan.md): the game menu names the character; the game's fights count, 테스트 모드's don't.
             _homework = new HomeworkService(_settings, _raidGates, HomeworkData.Load(CharacterService.DefaultProfilesDir), [.. _characters.Classes.Select(c => c.Name)],
-                new HomeworkStore(HomeworkStore.DefaultPath), _records, _app.Dispatcher, () => Save(now: false), () => _app._settingsWindow.RefreshRecords(), () => CredentialVault.Saved);
+                new HomeworkStore(HomeworkStore.DefaultPath), _records, _app.Dispatcher, () => Save(now: false), () => _app._settingsWindow.RefreshRecords(), () => CredentialVault.Saved,
+                new PortraitNameStore(Path.GetDirectoryName(SettingsStore.DefaultPath)!));
             // 로아 API (lostark-api.plan.md): the 원정대 looked up on a 게임 메뉴 read (ApiPace) or on 새로고침; before the fights it stamps (Named).
             _api = new ApiService(_settings, _homework, _app.Dispatcher, () => Save(now: false));
             StartRecorderTimer();

@@ -24,6 +24,7 @@ public static class SettingsSearch
         ("감지", "읽는"), ("공유방", "파티공유"), ("편집중", "편집할직업각인"), ("초기화", "기본값으로"), ("되돌리기", "복원"), ("test", "테스트"),
         ("보스디버프크기", "타겟ui버프크기"), ("스킬창맞추기", "인게임설정"), ("스킬창다시맞추기", "자동맞추기"), ("표시할화면", "인게임설정"),
         ("레이드숙제", "원정대"), ("읽는자리", "화면인식설정"), ("화면·인식", "인게임설정"),   // rail-split.plan.md   // reading-place.plan.md A: both are 화면·인식 → 인게임 설정 now
+        ("서포터창", "체력창"),   // canvas-quick-menu.plan.md 5
     ];
 
     /// <summary>The query as typed, and with each old word swapped for its new one.</summary>

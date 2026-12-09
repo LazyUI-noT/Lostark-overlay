@@ -91,6 +91,7 @@ public partial class App
             settings.SeenSupport = [.. ClassSupport.Keys(new CharacterService(settings, CharacterService.DefaultProfilesDir).Support(s => s.ToString()))
                 .Where(k => !k.StartsWith(unseen + "/", StringComparison.Ordinal))];
         if (Enum.TryParse(Flag("theme"), out UiTheme theme)) settings.Theme = theme;
+        if (Flag("lang") is { } lang) settings.Language = lang.Equals("en", StringComparison.OrdinalIgnoreCase) ? UiLanguage.En : UiLanguage.Ko;
         if (args.Contains("--side-buffs")) settings.Buffs.Side = true;
         if (args.Contains("--detach-buffs") || args.Contains("--apart")) settings.Apart = true;   // 따로
         if (args.Contains("--gauge-upright")) settings.Gauge.Upright = true;
@@ -325,6 +326,7 @@ public partial class App
         else if (Flag("pick") == "plate") _settingsWindow.Inspect(new("Plate", null, null));
         else if (Flag("pick") is "Judgment" or "Amsu" or "Raid") _settingsWindow.Inspect(new(Flag("pick")!, null, null));   // a window picked whole: its outline handles
         else if (Flag("pick") == "copy") { _settingsWindow.ShowCopy(); if (Flag("copy-demo") is { } copyDemo) _settingsWindow.DemoCopy(copyDemo); }   // the 복사 page
+        if (Flag("quick-menu") is { } quick) _settingsWindow.DemoQuickMenu(quick);   // <kind>[,<Part>]: drawn on the canvas, where PrintWindow sees it
         if (Flag("motion") is { } motion)
             _ = RecordMotion(motion, Flag("motion-out") ?? Path.Combine(Path.GetTempPath(), "GaugeOverlay-motion", motion), settings,
                 double.TryParse(Flag("motion-slow"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var slow) ? slow : 4);
@@ -338,6 +340,23 @@ public partial class App
         // --render-frames=N (1) every --render-every=ms (100) from --render-at=s (4.5); --render-hide=<text>: leave out windows
         // whose title has it (e.g. 디버프). frames.txt lists each frame's time in seconds.
         if (Flag("render-to") is { } renderDir) RenderFrames(renderDir, Flag, Flag("render-sim") is null ? null : PreviewPlayer.SampleFor(demoCharacters), settings.Meter.Scope, PreviewPlayer.Gauge(settings, demoCharacters));
+        if (Flag("shot-settings") is { } shotPath)
+        {
+            var t = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = TimeSpan.FromSeconds(1.8) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                _settingsWindow.UpdateLayout();
+                int w = Math.Max(1, (int)Math.Ceiling(_settingsWindow.ActualWidth));
+                int h = Math.Max(1, (int)Math.Ceiling(_settingsWindow.ActualHeight));
+                var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bmp.Render(_settingsWindow);
+                Directory.CreateDirectory(Path.GetDirectoryName(shotPath)!);
+                Platform.Png.Save(shotPath, bmp);
+                Shutdown(0);
+            };
+            t.Start();
+        }
     }
 
     /// <param name="sim">--render-sim=on: frames from the 설정 previews' script (<see cref="PreviewSim"/>, 자동), each drawn as at
@@ -442,6 +461,10 @@ public partial class App
             store.Add(new HomeworkClear("데모", picks[0].Raid, picks[0].Difficulty, now), now);
             store.Add(new HomeworkClear("데모", picks[1].Raid, picks[1].Difficulty, now, Unsure: true), now);
         }
-        _settingsWindow.Homework = new HomeworkService(settings, gates, shipped, [], store, new RecordStore(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-records")), Dispatcher, () => { }, () => { }, () => true);
+        var homework = new HomeworkService(settings, gates, shipped, [], store, new RecordStore(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-records")), Dispatcher, () => { }, () => { }, () => true);
+        var args = Environment.GetCommandLineArgs();   // the question on 원정대 · 타임라인, or =known its 다시 고르기 line (name-ask.plan.md)
+        if (args.Contains("--name-ask")) homework.AskForDemo();
+        else if (args.Contains("--name-ask=known")) homework.AskForDemo(settings.Homework.Characters.FirstOrDefault()?.Name);
+        _settingsWindow.Homework = homework;
     }
 }

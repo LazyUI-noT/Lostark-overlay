@@ -6,8 +6,8 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>The 되돌리기 / 다시 실행 buttons (preview-images.plan.md 1): pinned at the canvas's bottom right with the zoom %, and
-/// under every 전투 오버레이 tab's preview. All call <see cref="Step"/>, so they share one history and one count.</summary>
+/// <summary>The 되돌리기 / 다시 실행 buttons (preview-images.plan.md 1): pinned at the canvas's bottom right with the zoom %. Only
+/// the canvas has them (canvas-quick-menu.plan.md 2: other pages' changes make no undo step).</summary>
 public partial class SettingsWindow
 {
     readonly List<(Button Undo, Button Redo)> _undoBars = [];

@@ -2,6 +2,9 @@ using GaugeOverlay.Core.Data;
 
 namespace GaugeOverlay.Core.Domain;
 
+/// <summary>How sure a prep-phase field is: not detected yet, estimated from history/class, or directly detected.</summary>
+public enum PrepState { Unread, Estimated, Detected }
+
 /// <summary>What the meter shows before the first hit (전분 at --:--, user 2026-11-28): the raid and difficulty the dungeon panel
 /// read, and the class · 직업각인 played, so a wrong one can be seen before the pull. Display only: a wrong read is fixed in
 /// 전투 기록 편집. Pure.</summary>
@@ -14,6 +17,17 @@ namespace GaugeOverlay.Core.Domain;
 public sealed record MeterPrep(string Raid, string Character, bool Guess = false, string? Difficulty = null, bool GateGuess = false)
 {
     public const string Reading = "인식 중…", Guardian = "가디언 토벌";
+
+    public PrepState DungeonState => Raid == Reading ? PrepState.Unread : GateGuess ? PrepState.Estimated : PrepState.Detected;
+    public PrepState DifficultyState => DifficultyText is not null || Raid == Guardian ? PrepState.Detected : PrepState.Unread;
+    public PrepState CharacterState => Character == PrepCharacter.CheckNeeded ? PrepState.Unread : Guess ? PrepState.Estimated : PrepState.Detected;
+
+    public static string StateLabel(PrepState state) => state switch
+    {
+        PrepState.Detected => "인식",
+        PrepState.Estimated => "추정",
+        _ => "미인식",
+    };
 
     /// <summary>From the panel as settled (<see cref="DungeonPanel.Next"/>; null: not read yet) and the character played.</summary>
     public static MeterPrep Of(DungeonInfo? dungeon, string? className, string? subclass) =>

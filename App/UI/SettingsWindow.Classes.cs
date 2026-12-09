@@ -47,19 +47,19 @@ public partial class SettingsWindow
         _contextNotes.Children.Clear();
         var pick = _pickCombo = PickCombo(ClassPicker.FavoritesFirst(PickerEntries, _s.FavoriteClasses), cls, PickEntry, _s.FavoriteClasses);
         pick.MinWidth = 220;
-        AutomationProperties.SetName(pick, "편집할 직업각인");
-        _context.Children.Add(Muted(new TextBlock { Text = "편집할 직업각인", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) }));
+        AutomationProperties.SetName(pick, Strings.T("편집할 직업각인"));
+        _context.Children.Add(Muted(new TextBlock { Text = Strings.T("편집할 직업각인"), VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) }));
         _context.Children.Add(pick);
-        _context.Children.Add(PickSearch(pick, "편집할 직업각인"));
+        _context.Children.Add(PickSearch(pick, Strings.T("편집할 직업각인")));
         if (cls == ActiveOrTemplate && cls != ClassProfiles.Template)
-            _context.Children.Add(Muted(new TextBlock { Text = "지금 캐릭터", VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) }));
+            _context.Children.Add(Muted(new TextBlock { Text = Strings.T("지금 캐릭터"), VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) }));
         if (cls != ClassProfiles.Template)
         {
             bool starred = _s.FavoriteClasses.Contains(cls);
             var star = new Button
             {
                 Content = starred ? "★" : "☆", MinWidth = 0, Padding = new(Tokens.Space.Gap, Tokens.Space.Hair, Tokens.Space.Gap, Tokens.Space.Hair), Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = starred ? "즐겨찾기에서 빼기" : "즐겨찾는 직업각인: 목록과 트레이 메뉴의 맨 위에 둡니다"
+                ToolTip = starred ? Strings.T("즐겨찾기에서 빼기") : Strings.T("즐겨찾는 직업각인: 목록과 트레이 메뉴의 맨 위에 둡니다", "Favorite engraving: pins to the top of the list and tray menu")
             };
             star.Click += (_, _) => { if (!_s.FavoriteClasses.Remove(cls)) _s.FavoriteClasses.Add(cls); Changed(); FillContext(); FillCharacter(); };   // 직업 인식's ★ too
             _context.Children.Add(star);
@@ -86,6 +86,7 @@ public partial class SettingsWindow
     public void SetEditMode(bool on)
     {
         _editModeOn = on;
+        if (!on && _quickInGame) CloseQuickMenu();   // the in-game menu ends with 편집 모드
         if (_editModeButton is { } b) b.IsChecked = on;
     }
 
@@ -101,8 +102,7 @@ public partial class SettingsWindow
         p.Children.Add(HelpRow("배치", "칸 맞춤에서는 칸을 끌어 자리를 바꾸거나 끼워 넣습니다. 자유 배치에서는 칸마다 위치와 크기를 따로 정합니다.",
             EnumCombo([(Placement.Fit, "칸 맞춤"), (Placement.Free, "자유 배치")], ClassProfiles.IsFree(_s) ? Placement.Free : Placement.Fit, v =>
             {
-                _s.Overlay.FreePlacement = v == Placement.Free;
-                Changed();
+                CanvasEdit(() => { _s.Overlay.FreePlacement = v == Placement.Free; Changed(); });
                 ShowCanvasShot();   // the note, unless a picture's note shows
                 Dispatcher.BeginInvoke(FillClassSections);   // 칸 배치 says whether the saved cells are in use
             })));
@@ -298,7 +298,7 @@ public partial class SettingsWindow
             shown => { box.Clear(); pick.SelectedItem = items.First(i => (string)i.Content == shown); },
             enterTakesTop: true);
         // The hint while empty: the box says what it is without a label.
-        var hint = Muted(new TextBlock { Text = "직업 검색", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) });
+        var hint = Muted(new TextBlock { Text = Strings.T("직업 검색"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) });
         box.TextChanged += (_, _) => hint.Visibility = Shown(box.Text.Length == 0);
         return new Grid { Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { box, hint } };
     }

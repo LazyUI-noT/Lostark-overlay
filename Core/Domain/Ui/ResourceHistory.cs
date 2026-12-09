@@ -11,10 +11,10 @@ public sealed record ResourceBand(string Id, string Title);
 /// <see cref="Keep"/> seconds kept in memory while the check is on (never written or sent).</summary>
 public sealed class ResourceHistory
 {
-    /// <summary>The ranges the graph offers, in seconds: 10초, 30초, 1분, 5분.</summary>
-    public static readonly IReadOnlyList<double> Ranges = [10, 30, 60, 300];
+    /// <summary>The ranges the graph offers, in seconds: 30초, 1분, 5분, 10분 (user 2026-12-08: 10초 out, 10분 in).</summary>
+    public static readonly IReadOnlyList<double> Ranges = [30, 60, 300, 600];
 
-    public const double Keep = 300;
+    public const double Keep = 600;
     public const string Rest = "rest";
     const string RestTitle = "그 밖";
 
@@ -38,6 +38,16 @@ public sealed class ResourceHistory
             _points.RemoveAll(p => p.T < t - Keep);
         }
         _last = (t, new Dictionary<string, double>(parts), processCpu);
+    }
+
+    /// <summary>The graph's scale top for <paramref name="max"/>: the next of 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10ⁿ at or above it, at least 1.</summary>
+    public static double NiceTop(double max)
+    {
+        if (!(max > 1)) return 1;
+        double tens = Math.Pow(10, Math.Floor(Math.Log10(max)));
+        foreach (double step in new[] { 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 })
+            if (max <= step * tens + 1e-9) return step * tens;
+        return 10 * tens;
     }
 
     /// <summary>The points of the last <paramref name="range"/> seconds.</summary>

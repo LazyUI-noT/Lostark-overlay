@@ -45,7 +45,7 @@ public sealed class MeterSettings : IWindowPlace
     public int? RangeMinutes { get; set; }
 
     /// <summary>The minutes that apply: <see cref="RangeMinutes"/>, or a file from before it read from the old range.</summary>
-    [SettingsMigration("0.29", "graph range minutes from the old two-value range")]
+    [SettingsMigration("0.29", "graph range minutes from the old two-value range", Pivot = "0.31")]
     static int MinutesOf(int? minutes, MeterRange range) => minutes ?? (range == MeterRange.최근1분 ? 1 : 0);
 
     /// <summary>The span the graph draws (and 스킬 사용 횟수 counts over, when it follows): null = the whole record.</summary>

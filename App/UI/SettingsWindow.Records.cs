@@ -250,14 +250,8 @@ public partial class SettingsWindow
             Content = column, MaxHeight = FightsBoxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly, Padding = new(0, 0, Tokens.Space.Tight, 0),
         };
-        // At an end, the wheel goes on to the page.
-        view.PreviewMouseWheel += (_, e) =>
-        {
-            bool atEnd = e.Delta > 0 ? view.VerticalOffset <= 0 : view.VerticalOffset >= view.ScrollableHeight;
-            if (!atEnd) return;
-            e.Handled = true;
-            view.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = view });
-        };
+        // At an end, after a 0.2 s pause (or a fresh scroll at the end), the wheel goes on to the page.
+        ChainScrollWheel(view);
         return view;
     }
 

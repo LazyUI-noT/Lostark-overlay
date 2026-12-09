@@ -34,6 +34,7 @@ public partial class SettingsWindow
         var listed = CardOrder.TabOrder(_s.Homework.Characters, _s.Homework.Order, _s.Homework.FollowGameOrder);
         var split = RosterSections.Of(listed, _s.RecordPins, _rosterShowHidden, fights);
         var box = new StackPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
+        if (NameAskBox(hw) is { } ask) box.Children.Add(ask);   // the game menu's name couldn't be read (name-ask.plan.md)
         box.Children.Add(RosterOptions(listed.Count(c => c.Hidden)));
         var pinned = split.Pinned.Select(c => RosterCard(hw, c, fights.GetValueOrDefault(c.Name), clears, c.Name == picked, true)).ToList();
         box.Children.Add(RosterSection($"고정 {split.Pinned.Count}/{RecordBar.MaxPins}", true, _s.RosterPinsFolded, v => _s.RosterPinsFolded = v,
@@ -135,20 +136,51 @@ public partial class SettingsWindow
             Content = grid, MaxHeight = RosterRows * (RosterCardHeight + Tokens.Space.Gap), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly,
         };
-        // A wheel step moves one row (the page itself scrolls once the list is at an end).
-        view.PreviewMouseWheel += (_, e) =>
-        {
-            double row = RosterCardHeight + Tokens.Space.Gap;
-            double to = Math.Clamp(Math.Round(view.VerticalOffset / row) * row - Math.Sign(e.Delta) * row, 0, view.ScrollableHeight);
-            if (to == view.VerticalOffset) return;
-            view.ScrollToVerticalOffset(to);
-            e.Handled = true;
-        };
+        // A wheel step moves one row; at an end, a continuous gesture stays held until a 0.2 s pause, then a new scroll chains to the page.
+        ChainScrollWheel(view, RosterCardHeight + Tokens.Space.Gap);
         panel.Children.Add(view);
         int pickedAt = names.ToList().IndexOf(picked ?? "");
         if (pickedAt >= RosterColumns * RosterRows)   // the picked card in view
             view.Loaded += (_, _) => view.ScrollToVerticalOffset(pickedAt / RosterColumns * (RosterCardHeight + Tokens.Space.Gap));
         return panel;
+    }
+
+    const long ScrollChainPauseMs = 200;
+
+    /// <summary>Chains wheel scrolling from a nested <see cref="ScrollViewer"/> to its parent page once at top/bottom end,
+    /// with a <see cref="ScrollChainPauseMs"/> idle-gap guard so a continuous scroll inside the box never overscrolls the page.</summary>
+    internal static void ChainScrollWheel(ScrollViewer view, double? rowStep = null)
+    {
+        int lockedDir = 0;
+        long lastWheelAt = 0;
+        view.PreviewMouseWheel += (_, e) =>
+        {
+            if (e.Delta == 0) return;
+            int dir = e.Delta > 0 ? -1 : 1;   // -1: up, +1: down
+            bool atEnd = dir < 0 ? view.VerticalOffset <= 0.5 : view.VerticalOffset >= view.ScrollableHeight - 0.5;
+            long now = Environment.TickCount64;
+            if (!atEnd)
+            {
+                lockedDir = dir;
+                lastWheelAt = now;
+                if (rowStep is { } row)
+                {
+                    double to = Math.Clamp(Math.Round(view.VerticalOffset / row) * row + dir * row, 0, view.ScrollableHeight);
+                    view.ScrollToVerticalOffset(to);
+                    e.Handled = true;
+                }
+                return;
+            }
+            e.Handled = true;
+            if (lockedDir == dir && now - lastWheelAt < ScrollChainPauseMs)
+            {
+                lastWheelAt = now;
+                return;
+            }
+            lockedDir = 0;
+            if (view.Parent is UIElement parent)
+                parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = view });
+        };
     }
 
     void PickCharacter(string name)

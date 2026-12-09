@@ -123,6 +123,7 @@ public sealed partial class Engine
             || CooldownTracker.SpentCharge(prev, next)) Cast(slot, config, t);
         if (_copyIcons && SkillIcon.Due(slot, reading, _iconFresh[(int)slot], config.AdenSlots)) pass.Icons.Add(i);
         if (reading.Kind == ReadKind.Ready && SkillWanted?.Invoke(slot, t) == true) pass.SkillCrops.Add(i);
+        if (slot == SlotId.초각스 && next.Phase == SlotPhase.Ready) StepChogakIcon(crop, config, t);
         if (slot == SlotId.초각스 && next.Phase == SlotPhase.Ready && _subclassPending) pass.SubclassCrop = crop.Copy();
         if (config.Debug) Debug?.Invoke(new DebugRow(slot, crop.Copy(), reading, next));
     }

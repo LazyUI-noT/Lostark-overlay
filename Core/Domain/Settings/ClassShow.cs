@@ -37,7 +37,7 @@ public sealed class ClassShow
 
     /// <summary>An older file kept the 아덴스킬 group and 아덴1 / 아덴2 per profile (<see cref="AdenShow"/>) and the rest once for all:
     /// today's values (<paramref name="classes"/>) with each entry's 아덴 part from <paramref name="aden"/>. Null: today's as they are.</summary>
-    [SettingsMigration("0.29", "pre-0.29 shared class looks into each profile's shown set")]
+    [SettingsMigration("0.29", "pre-0.29 shared class looks into each profile's shown set", Pivot = "0.31")]
     public static Dictionary<string, ClassShow> FromOlder(IReadOnlyDictionary<string, ClassSettings> classes, IReadOnlyDictionary<string, AdenShow>? aden)
     {
         var shown = Snapshot(classes);

@@ -35,7 +35,7 @@ public partial class SettingsWindow
         AddSummary(AreaMeter, "미터기 창", () => !_s.Meter.On ? "미터기 꺼짐" : !Target.Meter.Show ? "표시 안 함 (기록만)" : $"{_s.Meter.Scope} · {_s.Meter.Value} · {Target.Meter.Look}");
         AddSummary(AreaRaid, "보스 인식", () => $"{(_s.Raids.Auto ? "자동 인식" : "관문 직접 고름")} · 보스 체력 읽기 {(_s.Raids.BossHpRead ? "켬" : "끔")}");
         AddSummary(AreaRaid, "관문별 창", () => $"줄 수 창 {(_s.Raids.CountShown() ? "켜짐" : _s.Raids.CountRead ? "표시 안 함" : "꺼짐")} · 디버프 창 {(_s.Raids.DebuffsAuto ? "자동" : "끔")}");
-        AddSummary(AreaSupportHp, "서포터 창", () =>
+        AddSummary(AreaSupportHp, "체력 창", () =>
         {
             string? key = ShownSubclass is { } shown ? Settings.CharacterKey(shown.Class.Name, shown.Sub) : null;
             bool support = ShownSubclass is { } sh && sh.Class.RoleOf(sh.Sub) == Role.서포터;
@@ -47,7 +47,7 @@ public partial class SettingsWindow
             var h = _s.SupportHp;
             string? key = ShownSubclass is { } shown ? Settings.CharacterKey(shown.Class.Name, shown.Sub) : null;
             bool support = ShownSubclass is { } sh && sh.Class.RoleOf(sh.Sub) == Role.서포터;
-            return h.ModeOf(key, support) == SupportHpMode.끄기 ? "서포터 창 꺼짐" : $"{h.View} · 노랑 {h.Yellow}% · 빨강 {h.Red}%";
+            return h.ModeOf(key, support) == SupportHpMode.끄기 ? "체력 창 꺼짐" : $"{h.View} · 노랑 {h.Yellow}% · 빨강 {h.Red}%";
         });
         AddSummary(AreaParty, "연결", () => _partyStatus ?? "연결 안 됨");
         AddSummary(AreaParty, SecMembers, () => $"{ClassName(ShownClass)} · 아이콘 {Target.PeerLook.IconScale * 100:0}%");

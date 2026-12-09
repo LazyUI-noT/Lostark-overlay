@@ -65,7 +65,9 @@ public sealed partial class OverlayCanvas
     public event Action<OverlayPart?>? SceneHover;
 
     /// <summary>The outlines and names of windows that are off, over every window (added last to the world).</summary>
-    readonly Canvas _faint = new() { IsHitTestVisible = false };
+    // Hit-testable (user, 2026-12-08): with it off, no name or arrow could take a click and the box under it was picked instead.
+    // It has no background, so only its handles take clicks; the outlines are off one by one.
+    readonly Canvas _faint = new();
 
     /// <summary>The window's part; the 기력·충격 창 counts as the gauge (the 아덴 게이지 page sets it).</summary>
     OverlayPart WindowPart(OverlayRenderer r) =>
@@ -224,33 +226,64 @@ public sealed partial class OverlayCanvas
     bool Named(OverlayRenderer r) => r.Peer <= 0 || !_s.Party.Together;
 
     string NameOf(OverlayRenderer r) =>
-        r == _mine ? "스킬창" : r == _support ? "서포터 창"
+        r == _mine ? "스킬창" : r == _support ? "체력 창"
         : Tray.PartNames.First(n => n.Part == WindowPart(r)).Name + (r.Peer >= 0 && !_s.Party.Together ? $" {r.Peer + 1}" : "");
 
-    /// <summary>A name's place (its window's top) and, on the editor, the window a drag on it moves (null: not a handle).</summary>
-    sealed record NameTag(double Top, OverlayRenderer? R);
+    /// <summary>A name's place (its window's top and left) and, on the editor, the window a drag on it moves (null: not a handle).</summary>
+    sealed record NameTag(double Top, OverlayRenderer? R, double Left = 0);
 
-    /// <summary>A window's name just above its top-left corner (<see cref="ZoomFaint"/> keeps it there).</summary>
+    /// <summary>A window's name just above its top-left corner (<see cref="ZoomFaint"/> keeps it there). On the editor the
+    /// four-way arrow stands apart in a white box before it (user, 2026-12-08): a drag on it moves the whole window.</summary>
     void AddName(string text, double l, double t, double perView, OverlayRenderer? handle)
     {
         var name = new TextBlock
         {
             Foreground = Brushes.White, FontSize = FaintFont * perView, FontWeight = FontWeights.SemiBold,
             IsHitTestVisible = handle is { IsHitTestVisible: true }, ToolTip = handle is null ? null : "끌어서 창 전체를 옮깁니다.",
-            Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), Tag = new NameTag(t, handle),
+            Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), Tag = new NameTag(t, handle, l),
         };
-        // A handle starts with the four-way arrow (user, 2026-12-07): it reads as "grab here"; over it the window lights up and comes forward.
-        if (handle is not null) name.Inlines.Add(new System.Windows.Documents.Run(" " + MoveGlyph) { FontFamily = IconFont, BaselineAlignment = BaselineAlignment.Center });
         name.Inlines.Add(new System.Windows.Documents.Run(text));
-        Add(name, l, t - FaintFont * perView * 1.4);
+        if (handle is not null)
+        {
+            var grip = new Border
+            {
+                BorderBrush = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), Tag = new NameTag(t, handle, l),
+                IsHitTestVisible = handle.IsHitTestVisible, ToolTip = "끌어서 창 전체를 옮깁니다.", Cursor = System.Windows.Input.Cursors.SizeAll,
+                Child = new TextBlock
+                {
+                    Text = MoveGlyph, FontFamily = IconFont, Foreground = Brushes.White, IsHitTestVisible = false,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            SizeGrip(grip, perView);
+            Add(grip, l, NameTop(t, perView));
+        }
+        Add(name, NameLeft(l, handle, perView), NameTop(t, perView));
+    }
+
+    // The arrow's box: taller than the name, so it is easy to grab; the name starts a gap after it.
+    static double GripSide(double perView) => FaintFont * perView * 1.9;
+    static double NameTop(double t, double perView) => t - FaintFont * perView * 1.6;
+    static double NameLeft(double l, OverlayRenderer? handle, double perView) => handle is null ? l : l + GripSide(perView) * 1.3;
+
+    static void SizeGrip(Border grip, double perView)
+    {
+        grip.Width = grip.Height = GripSide(perView);
+        grip.BorderThickness = new(1.5 * perView);
+        grip.CornerRadius = new(2 * perView);
+        if (grip.Child is TextBlock arrow) arrow.FontSize = FaintFont * perView;
     }
 
     const string MoveGlyph = "\uE7C2";   // Segoe Fluent Icons / MDL2 "Move": the four-way arrow
     static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    /// <summary>The name tag under the pointer: its text is runs (the arrow, the name), so a click can come from a run.</summary>
-    static NameTag? TagAt(object source) =>
-        (source as TextBlock ?? (source as System.Windows.Documents.Run)?.Parent as TextBlock)?.Tag as NameTag;
+    /// <summary>The name tag under the pointer: the arrow's box, or the name (its text is runs, so a click can come from a run).</summary>
+    static NameTag? TagAt(object source) => source switch
+    {
+        FrameworkElement { Tag: NameTag tag } => tag,
+        System.Windows.Documents.Run run => (run.Parent as TextBlock)?.Tag as NameTag,
+        _ => null,
+    };
 
     /// <summary>The faint outlines and names at a new zoom: only their stroke, font and the name's lift change, so a wheel
     /// tick doesn't rebuild them (<see cref="ShowFaint"/>).</summary>
@@ -260,12 +293,19 @@ public sealed partial class OverlayCanvas
         foreach (var e in _faint.Children)
         {
             if (e is Rectangle outline) outline.StrokeThickness = FaintStroke * perView;
-            else if (e is TextBlock { Tag: NameTag { Top: var t } } name)
+            else if (e is TextBlock { Tag: NameTag tag } name)
             {
                 name.FontSize = FaintFont * perView;
-                Canvas.SetTop(name, t - FaintFont * perView * 1.4);
+                Canvas.SetTop(name, NameTop(tag.Top, perView));
+                Canvas.SetLeft(name, NameLeft(tag.Left, tag.R, perView));
+            }
+            else if (e is Border { Tag: NameTag gripTag } grip)
+            {
+                SizeGrip(grip, perView);
+                Canvas.SetTop(grip, NameTop(gripTag.Top, perView));
             }
         }
+        foreach (var line in _guides) line.StrokeThickness = perView;
     }
 
     void Add(UIElement e, double left, double top)

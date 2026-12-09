@@ -10,11 +10,13 @@ namespace GaugeOverlay.App.Services;
 /// <see cref="CharacterWatch"/>, the grid's cards fill the character list, saved fights are named after the character and their
 /// clears kept (<see cref="HomeworkStore"/>), and 불명 fights are given the character once it is known. The decisions are
 /// Core's; this holds the state. Settings change on the UI thread only.</summary>
-public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> gates, IReadOnlyList<HomeworkRaid> shipped, IReadOnlyList<string> classNames,
-    HomeworkStore clears, RecordStore records, Dispatcher ui, Action settingsChanged, Action recordsChanged, Func<bool> hasKey)
+public sealed partial class HomeworkService(Settings settings, IReadOnlyList<RaidGate> gates, IReadOnlyList<HomeworkRaid> shipped, IReadOnlyList<string> classNames,
+    HomeworkStore clears, RecordStore records, Dispatcher ui, Action settingsChanged, Action recordsChanged, Func<bool> hasKey,
+    PortraitNameStore? portraits = null)
 {
     volatile IReadOnlyList<string> _fightNames = [];   // the names on saved fights: known without a key too (settings-access.plan.md B)
     bool _menuOpen;
+    OpeningPick _openingPick = OpeningPick.None;   // the header since the menu opened: the one played, until a card is clicked
     volatile CharacterWatch _watch = CharacterWatch.Start(DateTime.Now);
     (string? Class, string? Sub) _playing;
     NameVote _currentVote = NameVote.None, _pickedVote = NameVote.None;   // the portrait's and the header's names, twice alike
@@ -40,6 +42,14 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
 
     IReadOnlyList<string> Known => [.. settings.Homework.Characters.Select(c => c.Name)];
 
+    volatile int _apiCount;   // the last 원정대 from the API (its played server), 0: none this run
+
+    /// <summary>How many characters the game menu's grid holds (user, 2026-12-08): the API's 원정대 first (a character deleted in 숙제
+    /// is still in it), else 숙제's list, hidden ones included; null when neither has any. Any thread.</summary>
+    /// <remarks>The API's count stays until the next 원정대 lookup, like the roster it came from.</remarks>
+    public (int Count, bool Exact)? MenuCount => _apiCount > 0 ? (_apiCount, true) : settings.Homework.Characters.Count is > 0 and int n ? (n, false) : null;
+    string? _apiGapLogged;
+
     /// <summary>A game menu read (UI thread). The big names (under the portrait: who is played; the right panel's header: the card
     /// clicked) are listed characters, read alike twice: a read never lists a new one (user, 2026-11-13; only a hand or the API
     /// roster does). A name snaps to the nearest listed one (<see cref="Homework.NameOwner"/>, names as near go by class, then item
@@ -50,10 +60,18 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
         bool key = hasKey();
         if (read.Open && !_menuOpen && !key) LoadFightNames();
         _menuOpen = read.Open;
-        if (!read.Open) { (_currentVote, _pickedVote, _orderMismatch) = (NameVote.None, NameVote.None, null); return; }
+        if (!read.Open) { (_currentVote, _pickedVote, _orderMismatch, _openingPick) = (NameVote.None, NameVote.None, null, OpeningPick.None); return; }
         var fightNames = key ? [] : _fightNames;
-        (_currentVote, var voted) = _currentVote.Read(Resolve(read.Current, _playing.Class, read.CurrentLevel, fightNames));
-        (_pickedVote, var votedPick) = _pickedVote.Read(Resolve(read.Picked, null, null, fightNames));
+        if (Remembered(read, out bool held) is { } given) read = read with { Current = given };   // a name the user gave this ink: no OCR needed
+        var pickRead = Resolve(read.Picked, null, null, fightNames);
+        (_pickedVote, var votedPick) = _pickedVote.Read(pickRead);
+        _openingPick = _openingPick.Read(pickRead, pickRead is not null && settings.Homework.Find(pickRead) is { FromCard: false });
+        var resolved = Resolve(read.Current, _playing.Class, read.CurrentLevel, fightNames);
+        if (resolved is null || !Known.Contains(resolved) && !fightNames.Contains(resolved))
+            // Named by the header, StepAsk asks nothing: the header read the name itself, as the portrait would have.
+            resolved = Homework.HeaderPlayed(_openingPick.Played, read.CurrentLevel, [.. settings.Homework.Characters.Where(c => !c.FromCard)]) ?? resolved;
+        bool asks = !held && StepAsk(read, resolved is not null && (Known.Contains(resolved) || fightNames.Contains(resolved)));
+        (_currentVote, var voted) = _currentVote.Read(resolved);
         bool listed = false;
         // A character listed from its card under a misread (older versions) takes the big name first (Homework.ConfirmedBy).
         // Without a key only a known name may (no key lists no one, so no FromCard character to rename then either).
@@ -79,6 +97,7 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
         if (listed) settingsChanged();
         Apply(change);
         if (listed && change is null) Updated?.Invoke();
+        if (asks) RaiseAsk();   // after the read's own change, which may have dropped the question
     }
 
     /// <summary>The listed character (or saved fight's name) a big name is: itself when listed exactly, else the nearest confirmed
@@ -88,7 +107,8 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
         if (read is null || settings.Homework.Find(read) is not null || fightNames.Contains(read)) return read;
         IReadOnlyList<HomeworkCharacter> targets = [.. settings.Homework.Characters.Where(c => !c.FromCard),
             .. fightNames.Where(n => settings.Homework.Find(n) is null).Select(n => new HomeworkCharacter { Name = n })];
-        return Homework.NameOwner(read, targets, className, level) ?? read;
+        // A read past every name's reach is tried once more with the OCR's vowel misreads undone (the portrait's 너무0t표t용살살).
+        return Homework.NameOwner(read, targets, className, level) ?? Homework.NameOwner(CharacterName.Repaired(read), targets, className, level) ?? read;
     }
 
     /// <summary>The names on saved fights (in the background, at each menu opening without a key): a name typed in 기록 수정 counts.</summary>
@@ -307,6 +327,7 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
     void Apply(CharacterChange? change)
     {
         if (change is null) return;
+        if (change.Name is not null) _ask = _ask.Drop();   // a named character now: the question is answered by the read (불명 keeps it)
         Trace.WriteLine($"[character] {change.Name ?? "캐릭터 불명"}{(change.BackfillFrom is { } from ? $" (불명 fights since {from:HH:mm} are its)" : "")}");
         // No Learn() here: the class shown is still the last character's, and a same-class alt would take its 직업각인.
         // Playing learns once the class follows (NameSwitch, the skill bar).
@@ -417,6 +438,15 @@ public sealed class HomeworkService(Settings settings, IReadOnlyList<RaidGate> g
     public void FromApi(IReadOnlyList<ApiCharacter> roster, IReadOnlyList<ApiProfile> profiles)
     {
         bool changed = false;
+        _apiCount = roster.Count;
+        var listed = Known;
+        int missing = roster.Count(a => !listed.Contains(a.Name));
+        string gap = $"{roster.Count}/{listed.Count}";
+        if (missing > 0 && gap != _apiGapLogged)   // once per gap, not every lookup
+        {
+            _apiGapLogged = gap;
+            Trace.WriteLine($"[homework] API {roster.Count}, 숙제 {listed.Count}: {missing} not listed (deleted or new), listed again");
+        }
         foreach (var (from, to) in ApiRoster.Renames(settings.Homework.Characters, [.. roster.Select(c => c.Name)]))
             changed |= Move(from, to);
         foreach (var a in roster)

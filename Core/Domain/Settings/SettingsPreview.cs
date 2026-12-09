@@ -17,7 +17,7 @@ public static class SettingsPreview
         "버프 줄" => [OverlayPart.Buffs],
         "단심" => [OverlayPart.Judgment],
         "암수" => [OverlayPart.Amsu],
-        "서포터" => [OverlayPart.Support],
+        "서포터 보조" => [OverlayPart.Support],
         "캐릭 정보 오버레이" => [OverlayPart.NonCombat],
         "DPS 미터기" => [OverlayPart.Meter],
         "레이드" => [OverlayPart.BarCount, OverlayPart.Debuffs],

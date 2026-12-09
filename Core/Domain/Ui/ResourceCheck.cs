@@ -63,15 +63,21 @@ public static class ResourceCheck
         IReadOnlyDictionary<string, double>? active = null)
     {
         var bare = seconds.Keys.Select(k => k.EndsWith(CpuTag) ? k[..^CpuTag.Length] : k).Where(k => !Inside.Contains(k)).Distinct().ToList();
+        var parts = bare.Select(part => seconds.TryGetValue(part + CpuTag, out var c) ? (Part: part, S: c, Cpu: true) : (Part: part, S: seconds.GetValueOrDefault(part), Cpu: false)).ToList();
+        // The parts fit inside the process total (user, 2026-12-08: the graph's 부분별 must reach 전체, not pass it). A clock-timed part
+        // counts its waits (an OCR call mostly waits on Windows), so those shrink first, in proportion; CPU-timed parts only when they
+        // alone pass the total (timer edges). 렌더링 · 런타임 is what is left.
+        double cpuSum = parts.Where(p => p.Cpu).Sum(p => p.S), clockSum = parts.Where(p => !p.Cpu).Sum(p => p.S);
+        double cpuFit = cpuSum > processCpu ? Math.Max(0, processCpu) / cpuSum : 1;
+        double clockFit = clockSum > 0 ? Math.Clamp((processCpu - cpuSum * cpuFit) / clockSum, 0, 1) : 1;
         var rows = new Dictionary<string, (double Seconds, bool Approx)>();
-        double measured = 0;   // CPU seconds that the process total already holds as these parts
-        foreach (var part in bare)
+        double measured = 0;   // CPU seconds of the process total these parts hold
+        foreach (var (part, s, cpu) in parts)
         {
-            bool cpu = seconds.TryGetValue(part + CpuTag, out var c);
-            double s = cpu ? c : seconds.GetValueOrDefault(part);
-            if (cpu) measured += s;
+            double fitted = s * (cpu ? cpuFit : clockFit);
+            measured += fitted;
             var (was, approx) = rows.GetValueOrDefault(RowOf(part));
-            rows[RowOf(part)] = (was + s, approx || !cpu);
+            rows[RowOf(part)] = (was + fitted, approx || !cpu);
         }
         double Pct(double s, double over) => over > 0 ? s * 100 / over : 0;
         // A box's own time; a row with no record (or none longer than zero) keeps the window, and never more than the window.

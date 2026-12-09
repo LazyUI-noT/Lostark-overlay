@@ -15,11 +15,27 @@ namespace GaugeOverlay.App;
 /// <summary>Composition root: builds the few services by hand and wires them (integration step).</summary>
 public partial class App : Application
 {
+    /// <summary>The Store copy's folders, before anything reads AppPaths: a static constructor runs before the instance
+    /// fields (<c>_newShots</c> reads <see cref="ScreenShots.Dir"/>), which run before OnStartup (App.Store.cs). A static field
+    /// of App that reads AppPaths would still run first: keep such fields out of App. A failure here comes before
+    /// <see cref="OnUnhandled"/> is hooked, so it is shown here; never the zip copy's folders as a fallback.</summary>
+    static App()
+    {
+        if (!PackageIdentity.IsPackaged) return;
+        try { UsePackageFolders(); }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[store] package folders: {ex}");
+            MessageBox.Show($"GaugeOverlay를 시작하지 못했습니다: 앱 데이터 폴더를 열지 못했습니다.\n\n{ex.Message}", "GaugeOverlay",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Environment.Exit(1);
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        if (PackageIdentity.IsPackaged) UsePackageFolders();   // before anything reads AppPaths (the Store copy, App.Store.cs)
 
         if (e.Args.Contains("--demo")) { StartDemo(e.Args); return; }   // it checks its flags itself, after its log is open
         if (DevModes.Any(e.Args.Contains) && CommandLine.Unknown(e.Args) is { Count: > 0 } unknown)   // a typo is an error, not a silent default (user, 2026-11-29)
@@ -36,7 +52,7 @@ public partial class App : Application
         if (e.Args.Contains("--read-menu")) { ReadMenu(e.Args); Shutdown(); return; }
 
         // --updated: started by the old version after an update, which may still be exiting: wait for its lock.
-        if (!AcquireSingleInstance(e.Args.Contains("--updated") ? UpdateHandover : TimeSpan.Zero)) { Shutdown(); return; }
+        if (!AcquireSingleInstance(e.Args.Contains("--updated") ? UpdateHandover : TimeSpan.Zero)) { TellAlreadyRunning(); Shutdown(); return; }
         if (PackageIdentity.IsPackaged) OfferImport();
         StartApp();
     }
@@ -58,6 +74,11 @@ public partial class App : Application
     readonly List<IDisposable> _owned = [];
     Action? _flush;   // final save on exit
     bool _errorShown;
+
+    /// <summary>A second start, of this copy or the other one (zip and Store share the lock): said, not a silent exit.</summary>
+    static void TellAlreadyRunning() =>
+        MessageBox.Show("GaugeOverlay가 이미 켜져 있습니다: 트레이 아이콘을 더블클릭하면 설정이 열립니다.\n\nzip으로 받은 판과 Microsoft Store 판은 함께 켤 수 없습니다.",
+            "GaugeOverlay", MessageBoxButton.OK, MessageBoxImage.Information);
 
     bool AcquireSingleInstance(TimeSpan wait)
     {
@@ -113,7 +134,7 @@ public partial class App : Application
     OverlayWindow _amsu = null!;   // 암수 창: the bomb on the boss
     OverlayWindow _raid = null!;   // 설정 → 레이드: the boss bar count
     OverlayWindow _meter = null!;   // DPS 미터기
-    OverlayWindow _support = null!;   // 서포터 창: my party's HP
+    OverlayWindow _support = null!;   // 체력 창: my party's HP
     OverlayWindow _ring = null!;   // 기력·충격 창: 브레이커's ring
     OverlayWindow _noncombat = null!;   // 비전투 오버레이: the chosen skills' numbers outside dungeons
     bool _noncombatShows;   // NonCombatVisibility's answer now (AppSession steps it with each snapshot)
@@ -161,6 +182,7 @@ public partial class App : Application
     void BuildUi(Settings settings, CharacterService characters, Action changed)
     {
         (_settings, _characters) = (settings, characters);
+        Strings.Current = settings.Language;
         _changed = changed;
         _overlay = new OverlayWindow(settings);
         OverlayWindow.GameAreaNow = FollowedArea;   // window-anchor.plan.md: placed windows keep their share of the game area
@@ -185,6 +207,7 @@ public partial class App : Application
         _settingsWindow = new SettingsWindow(settings, characters);
         _layer = new AdjustLayer();
         _tray = new Tray();
+        _settingsWindow.LanguageChanged += () => _tray.RefreshLanguage();
         _hotkeys = new Hotkeys();
         _owned.AddRange([_tray, _hotkeys]);
 
@@ -192,7 +215,13 @@ public partial class App : Application
         _settingsWindow.EditModeRequested += () => SetEditMode(!_overlay.EditMode);
         _settingsWindow.IsVisibleChanged += (_, _) => UpdateVisibility();   // 설정 acts as in front or closed, no 미리보기
         _settingsWindow.CanvasShownChanged += UpdateVisibility;             // the canvas draws the windows: the real ones hide
-        foreach (var w in Others.Prepend(_overlay)) w.Closed += (_, _) => _quitting = true;   // they close only when the app quits
+        foreach (var w in Others.Prepend(_overlay))
+        {
+            w.Closed += (_, _) => _quitting = true;   // they close only when the app quits
+            var shown = w;
+            w.QuickMenuRequested += (kind, part) => _settingsWindow.OpenGameQuickMenu(kind, part, shown);   // 편집 모드's right-click
+            w.PreviewMouseLeftButtonDown += (_, _) => _settingsWindow.CloseQuickMenu();
+        }
         SessionEnding += (_, _) => _quitting = true;
         _hotkeys.Pressed += action => Dispatcher.BeginInvoke(() =>
         {
