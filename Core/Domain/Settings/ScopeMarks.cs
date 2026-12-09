@@ -10,7 +10,7 @@ public enum Scope { Profile, Class, Global, Character }
 /// (a single-section area repeats its own name as the section).</summary>
 public static class ScopeMarks
 {
-    public const string Skills = "스킬창", Gauge = "아덴 게이지", Judgment = "단심", Buffs = "버프 줄", Amsu = "암수", Meter = "DPS 미터기",
+    public const string Skills = "스킬창", Gauge = "아덴 게이지", Judgment = "단심", Buffs = "버프 줄", Amsu = "암수", Durability = "내구도", Meter = "DPS 미터기",
         Raid = "레이드", Support = "서포터 보조", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이";
 
     /// <summary>A checkbox's label is keyed with this in front, so a checkbox and a row sharing a label (기타) get their own marks.</summary>
@@ -32,6 +32,7 @@ public static class ScopeMarks
         [(Buffs, "버프 막대")] = Scope.Profile,
         [(Buffs, "디버프 창")] = Scope.Profile,
         [(Amsu, Amsu)] = Scope.Class,
+        [(Durability, Durability)] = Scope.Profile,
         [(NonCombat, NonCombat)] = Scope.Global,   // app → user, but one for all (user, 2026-12-06: 정보 캔버스 is global): ScopeList.UserExceptions
         [(AppCard, AppCard)] = Scope.Global,
         [(Notices, Notices)] = Scope.Global,   // 알림 오버레이 (notice-overlay.plan.md, user 2026-12-07): one for all   // 앱 설정 오버레이 자동 표시 is Settings.StatusCard, one for all (was tray-only)
@@ -95,6 +96,7 @@ public static class ScopeMarks
             [(Support, "체력 창")] = new Dictionary<string, Scope> { ["표시"] = Scope.Class },
             // 암수 is a 직업각인 look, its 읽기 빈도 and 암흑수류탄 읽기 one for all (user, 2026-12-02; ProfileEntry.ApplyTo keeps the live ones).
             [(Amsu, Amsu)] = new Dictionary<string, Scope> { [CheckPrefix + "암흑수류탄 읽기"] = Scope.Global, ["읽기 빈도"] = Scope.Global, ["폭탄 찾기"] = Scope.Global },
+            [(Durability, Durability)] = new Dictionary<string, Scope> { ["내구도 인식"] = Scope.Global },
         };
 
     /// <summary>The scope of the section's header; null: the section carries no mark yet.</summary>

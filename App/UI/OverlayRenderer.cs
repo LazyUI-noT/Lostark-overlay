@@ -175,7 +175,7 @@ public sealed partial class OverlayRenderer : FrameworkElement
     bool SameDrawn(Snapshot a, Snapshot b) =>
         DrawnCheck.Same(MeterOnly ? DrawnWindow.Meter : SupportOnly ? DrawnWindow.Support : DebuffsOnly ? DrawnWindow.Debuffs
             : JudgmentOnly ? DrawnWindow.Judgment : AmsuOnly ? DrawnWindow.Amsu : RingOnly ? DrawnWindow.Ring
-            : RaidOnly ? DrawnWindow.Raid : NonCombatOnly ? DrawnWindow.NonCombat : DrawnWindow.Always, a, b, Settings.Judgment.RaidOnly, Settings.Ring.RaidOnly);
+            : RaidOnly ? DrawnWindow.Raid : NonCombatOnly ? DrawnWindow.NonCombat : DurabilityOnly ? DrawnWindow.Durability : DrawnWindow.Always, a, b, Settings.Judgment.RaidOnly, Settings.Ring.RaidOnly);
 
     /// <summary>Call after <see cref="Settings"/> changed.</summary>
     public void Refresh()
@@ -212,6 +212,17 @@ public sealed partial class OverlayRenderer : FrameworkElement
     public static (double W, double H) Resized((double W, double H) start, (double W, double H) plate, double dx, double dy, double min = MinScale) =>
         (Math.Round(Math.Clamp(start.W * (plate.W + dx) / plate.W, min, MaxScale), 2),
          Math.Round(Math.Clamp(start.H * (plate.H + dy) / plate.H, min, MaxScale), 2));
+
+    /// <summary>Uniform square scaling (e.g. 내구도): picks the dominant axis delta (or <paramref name="dy"/> when
+    /// <paramref name="dx"/> is 0, such as Ctrl+Up/Down) and keeps Width == Height clamped to [<paramref name="min"/>, <paramref name="max"/>].</summary>
+    public static (double W, double H) ResizedUniform((double W, double H) start, (double W, double H) plate, double dx, double dy, double min, double max = MaxScale)
+    {
+        double ratio = Math.Abs(dx) >= Math.Abs(dy) && dx != 0
+            ? (plate.W + dx) / plate.W
+            : (plate.H + dy) / plate.H;
+        double s = Math.Round(Math.Clamp(start.W * ratio, min, max), 2);
+        return (s, s);
+    }
 
     /// <summary>A box edge in DIPs for a Width/Height setting.</summary>
     /// <param name="min">Lowest scale drawn: a party member's received size or layout may be fitted below the setting's.</param>
@@ -320,11 +331,12 @@ public sealed partial class OverlayRenderer : FrameworkElement
         else if (RingOnly) DrawRing(dc, now, ms, reduced);
         else if (SupportOnly) DrawSupportHp(dc, now, reduced);
         else if (NonCombatOnly) DrawNonCombat(dc);
+        else if (DurabilityOnly) DrawDurability(dc, ms, reduced);
         else if (_layout is { } l) DrawPlayer(dc, l, now, ms, reduced);
         // 초당 그리기 횟수: one rate for every moving part; a slow fade alone at most 15 (DrawSteps).
         _frameMs = Math.Max(MinFrameMs, DrawSteps.FrameMs(Settings.DrawsPerSecond, fadeOnly: !_animating && !_moving));
         SetLoop(_moving || _animating || _blinking);
-        string part = SupportOnly ? "그리기: 체력 창" : RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창" : NonCombatOnly ? "그리기: 비전투 창"
+        string part = SupportOnly ? "그리기: 체력 창" : RingOnly ? "그리기: 전투자원 창" : DebuffsOnly ? "그리기: 디버프 창" : JudgmentOnly ? "그리기: 단심 창" : AmsuOnly ? "그리기: 암수 창" : DurabilityOnly ? "그리기: 내구도 창" : RaidOnly ? "그리기: 줄 수 창" : MeterOnly ? "그리기: 미터기 창" : NonCombatOnly ? "그리기: 비전투 창"
             : BuffsOnly ? "그리기: 버프 창" : GaugeOnly ? "그리기: 게이지 창" : Peer >= 0 ? "그리기: 파티 창" : "그리기: 스킬 창";
         Services.Perf.AddCpu(part, Stopwatch.GetTimestamp() - (long)(ms * Stopwatch.Frequency / 1000.0), Services.Perf.ThreadCpu() - cpu0);
         Services.Perf.Count(part);   // draws a second, per window (perf-trace)

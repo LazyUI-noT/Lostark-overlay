@@ -45,12 +45,17 @@ public sealed record ArkGem(int Index, string Kind, int Efficiency, int Points, 
 /// <summary>An 아크 그리드 core: its slot (0–5), full name ("질서의 해 코어 : 전술 제어"), the points its gems give, and the gems.</summary>
 public sealed record ArkCore(int Index, string Name, int Point, ArkGem[] Gems);
 
+/// <summary>Skill gem shape/tier kind: <see cref="Jak"/> (작, cooldown, circle), <see cref="Geop"/> (겁, damage, reverse triangle),
+/// and <see cref="Seonghwi"/> (성휘 1–2 above Lv. 10, square — reserved for a noted future game update).</summary>
+public enum SkillGemKind { Jak, Geop, Seonghwi }
+
 /// <summary>What the 스킬 정보 view needs from one armory answer: the skills, the cooldown gems by skill name (percent), 신속's
 /// cooldown percent, the ark passive nodes and the 각인, the 전투력 (null when the server gave none) and the 직업각인 (the ark
 /// passive's title, "빛의 기사") and the 아크 그리드 cores (empty without the arkgrid filter).</summary>
 public sealed record ApiBuild(string ClassName, IReadOnlyList<ApiSkill> Skills, IReadOnlyDictionary<string, double> GemCooldown,
     double SwiftCooldown, IReadOnlyList<ApiNode> Nodes, IReadOnlyList<ApiNode> Engravings, double? CombatPower = null, string? Subclass = null, IReadOnlyList<ArkCore>? Cores = null,
-    IReadOnlyDictionary<string, double>? GemDamage = null);
+    IReadOnlyDictionary<string, double>? GemDamage = null,
+    IReadOnlyDictionary<string, int>? GemCooldownLevel = null, IReadOnlyDictionary<string, int>? GemDamageLevel = null);
 
 /// <summary>Reading the skill part of an armory answer (filters combat-skills, gems, profiles, engravings, arkpassive). The
 /// tooltips are JSON in a string with HTML inside: only their text is read, by the Korean phrases the game writes.</summary>
@@ -85,8 +90,10 @@ public static partial class ApiBuildParse
             var cls = hasProfile ? Str(p, "CharacterClassName") ?? "" : "";
             double? power = hasProfile ? Number(p, "CombatPower") : null;
             string? subclass = root.TryGetProperty("ArkPassive", out var ark) && ark.ValueKind == JsonValueKind.Object && Str(ark, "Title") is { Length: > 0 } t ? t : null;
-            return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], Gems(root, GemCd()), Swift(root), Nodes(root), Engravings(root),
-                power is > 0 ? power : null, subclass, Cores(root), Gems(root, GemDmg()));
+            var (cdPct, cdLv) = Gems(root, GemCd());
+            var (dmgPct, dmgLv) = Gems(root, GemDmg());
+            return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], cdPct, Swift(root), Nodes(root), Engravings(root),
+                power is > 0 ? power : null, subclass, Cores(root), dmgPct, cdLv, dmgLv);
         }
     }
 
@@ -129,23 +136,41 @@ public static partial class ApiBuildParse
         return null;
     }
 
-    /// <summary>Per skill, the highest percent a gem line matching <paramref name="pattern"/> gives: 작 (재사용 대기시간 % 감소) or 겁
-    /// (피해 % 증가).</summary>
-    static Dictionary<string, double> Gems(JsonElement root, Regex pattern)
+    /// <summary>Per skill, the highest percent (and its gem's level from <c>ArmoryGem.Gems</c> via <c>GemSlot</c>) a gem line
+    /// matching <paramref name="pattern"/> gives: 작 (재사용 대기시간 % 감소) or 겁 (피해 % 증가).</summary>
+    static (Dictionary<string, double> Pct, Dictionary<string, int> Level) Gems(JsonElement root, Regex pattern)
     {
-        var gems = new Dictionary<string, double>();
+        var pcts = new Dictionary<string, double>();
+        var levels = new Dictionary<string, int>();
         if (!root.TryGetProperty("ArmoryGem", out var g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("Effects", out var e)
             || e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("Skills", out var skills) || skills.ValueKind != JsonValueKind.Array)
-            return gems;
+            return (pcts, levels);
+        var slotLevels = new Dictionary<int, int>();
+        if (g.TryGetProperty("Gems", out var equipped) && equipped.ValueKind == JsonValueKind.Array)
+            foreach (var gem in equipped.EnumerateArray())
+                if (gem.ValueKind == JsonValueKind.Object && gem.TryGetProperty("Slot", out var sl) && sl.ValueKind == JsonValueKind.Number && sl.TryGetInt32(out var slot))
+                {
+                    int lv = Int(gem, "Level");
+                    if (lv > 0) slotLevels[slot] = lv;
+                }
         foreach (var s in skills.EnumerateArray())
         {
             if (s.ValueKind != JsonValueKind.Object || Str(s, "Name") is not { Length: > 0 } name || !s.TryGetProperty("Description", out var d) || d.ValueKind != JsonValueKind.Array) continue;
+            int lv = s.TryGetProperty("GemSlot", out var gs) && gs.ValueKind == JsonValueKind.Number && gs.TryGetInt32(out var slot)
+                ? slotLevels.GetValueOrDefault(slot) : 0;
             foreach (var line in d.EnumerateArray())
                 if (line.ValueKind == JsonValueKind.String && pattern.Match(Plain(line.GetString())) is { Success: true } m
                     && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
-                    gems[name] = Math.Max(gems.GetValueOrDefault(name), pct);
+                {
+                    bool had = pcts.TryGetValue(name, out var prev);
+                    if (!had || pct > prev || (pct == prev && lv > levels.GetValueOrDefault(name)))
+                    {
+                        pcts[name] = pct;
+                        if (lv > 0) levels[name] = lv;
+                    }
+                }
         }
-        return gems;
+        return (pcts, levels);
     }
 
     /// <summary>The 아크 그리드 cores by slot; a gem whose tooltip doesn't name its 효율 and points is left out.</summary>

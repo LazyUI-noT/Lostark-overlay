@@ -72,7 +72,7 @@ public sealed partial class OverlayCanvas
     /// <summary>The window's part; the 기력·충격 창 counts as the gauge (the 아덴 게이지 page sets it).</summary>
     OverlayPart WindowPart(OverlayRenderer r) =>
         r == _buffs ? OverlayPart.Buffs : r == _gauge || r == _ring ? OverlayPart.Gauge : r == _debuffs ? OverlayPart.Debuffs : r == _judgment ? OverlayPart.Judgment : r == _amsu ? OverlayPart.Amsu
-        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r == _support ? OverlayPart.Support : r == _noncombat ? OverlayPart.NonCombat : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
+        : r == _raid ? OverlayPart.BarCount : r == _meter ? OverlayPart.Meter : r == _support ? OverlayPart.Support : r == _durability ? OverlayPart.Durability : r == _noncombat ? OverlayPart.NonCombat : r.Peer >= 0 ? OverlayPart.Party : OverlayPart.Skills;
 
     /// <summary>My window draws three parts: the gauge, the buff bars (not detached) and the skill boxes.</summary>
     OverlayPart ScenePart(OverlayRenderer r, Point at) => r != _mine ? WindowPart(r) : r.PartAt(at)?.Part switch
@@ -120,7 +120,7 @@ public sealed partial class OverlayCanvas
 
     /// <summary>What a click on <paramref name="r"/> does something to: my window and the buff window (their boxes) and the
     /// looping ones. The 미터기, 줄 수 창 and 파티원 창 only show the sample.</summary>
-    bool PlaysOnClick(OverlayRenderer r) => r == _mine || r == _buffs || r == _gauge || r == _debuffs || r == _judgment || r == _amsu;
+    bool PlaysOnClick(OverlayRenderer r) => r == _mine || r == _buffs || r == _gauge || r == _debuffs || r == _judgment || r == _amsu || r == _durability;
 
     /// <summary>Space or Enter on a focused preview: each of its windows moves on, as a click would (the first skill box, the
     /// gauge, the first buff bar, a loop's next phase).</summary>

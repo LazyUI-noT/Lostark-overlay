@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
 using static GaugeOverlay.App.UI.UiFreeze;
 
@@ -30,6 +31,21 @@ public sealed partial class OverlayRenderer
     ];
     static readonly string[] NonCombatHeads = ["재사용", "무력화", "소모"];
     const string NonCombatTripodHead = "트라이포드";
+    /// <summary>Unit reverse-triangle geometry for 겁 gem icons (drawn via Translate + Scale).</summary>
+    static readonly StreamGeometry NonCombatReverseTriangle = MakeReverseTriangle();
+
+    static StreamGeometry MakeReverseTriangle()
+    {
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(new Point(0.10, 0.18), isFilled: true, isClosed: true);
+            ctx.LineTo(new Point(0.90, 0.18), isStroked: false, isSmoothJoin: false);
+            ctx.LineTo(new Point(0.50, 0.88), isStroked: false, isSmoothJoin: false);
+        }
+        g.Freeze();
+        return g;
+    }
 
     /// <summary>The 비전투 오버레이 window: the chosen skills' numbers outside fights.</summary>
     public bool NonCombatOnly { get; set; }
@@ -41,9 +57,24 @@ public sealed partial class OverlayRenderer
 
     sealed record NonCombatLine(FormattedText Name, IReadOnlyList<int?>? Tripods, bool[] Changed, NonCombatCell?[] Values);
 
+    /// <summary>A skill gem change row with inline shape icon (circle 작, reverse triangle 겁, square 성휘).</summary>
+    sealed record NonCombatGemRow(FormattedText Skill, SkillGemKind Kind, Brush IconBrush, FormattedText Body,
+        FormattedText? Pct, FormattedText? Arrow, double IconSize, double Gap, double IconWordGap)
+    {
+        public double Width => Skill.Width + Gap + IconSize + IconWordGap + Body.Width
+            + (Pct is null ? 0 : Gap + Pct.Width) + (Arrow is null ? 0 : Gap + Arrow.Width);
+        public double Height => Math.Max(Skill.Height, Body.Height);
+    }
+
+    sealed record NonCombatChangeItem(FormattedText? Text, NonCombatGemRow? Gem)
+    {
+        public double Width => Gem?.Width ?? Text!.Width;
+        public double Height => Gem?.Height ?? Text!.Height;
+    }
+
     /// <summary>The top: the character and its 전투력 on one line, the note, the 변경점 head and lines (Ys from the panel's top).</summary>
     sealed record NonCombatTop(FormattedText? Title, FormattedText? Power, FormattedText? Note, FormattedText? ChangeHead,
-        IReadOnlyList<FormattedText> Changes, double ChangeH, double Height);
+        IReadOnlyList<NonCombatChangeItem> Changes, double ChangeH, double Height);
 
     /// <summary>Everything placed, from the panel's top left (inside the bleed).</summary>
     sealed record NonCombatPanel(double Font, double RowH, double Pad, double Gap, double NameW, double TripodW,
@@ -53,11 +84,21 @@ public sealed partial class OverlayRenderer
         new(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
     /// <summary>A 변경점 line as the 스킬 정보 popup drew it: red better, blue worse, gold a tripod, an arrow where a number moved;
-    /// an 아크 그리드 core line in its parts' colours (grey: the other role's effect).</summary>
-    FormattedText NonCombatChange(SkillInfoChangeLine c, double size)
+    /// an 아크 그리드 core line in its parts' colours (grey: the other role's effect); a skill gem line with its shape icon.</summary>
+    NonCombatChangeItem NonCombatChange(SkillInfoChangeLine c, double size)
     {
         static Brush Ink(int sign) => sign > 0 ? NonCombatBetter : sign < 0 ? NonCombatWorse : TextBrush;
-        if (c.Parts is not { } parts) return NonCombatText(c.Text + (c.Up is { } up ? up ? " ▲" : " ▼" : ""), size, c.Tripod ? NonCombatGold : Ink(c.Sign));
+        if (c.Gem is { } gem)
+        {
+            var ink = Ink(c.Sign);
+            string kindWord = SkillInfoChange.GemWord(gem.Kind);
+            string bodyText = gem.LevelText.Length > 0 ? $"{kindWord} {gem.LevelText}" : kindWord;
+            var pct = gem.PctText is { Length: > 0 } p ? NonCombatText(p, size, NonCombatDim) : null;
+            var arrow = c.Up is { } up ? NonCombatText(up ? "▲" : "▼", size * 0.92, ink) : null;
+            return new(null, new(NonCombatText(gem.Skill, size, ink), gem.Kind, ink, NonCombatText(bodyText, size, ink),
+                pct, arrow, Math.Round(size * 0.8), Math.Round(size * 0.35), Math.Round(size * 0.22)));
+        }
+        if (c.Parts is not { } parts) return new(NonCombatText(c.Text + (c.Up is { } u ? u ? " ▲" : " ▼" : ""), size, c.Tripod ? NonCombatGold : Ink(c.Sign)), null);
         var text = NonCombatText(string.Concat(parts.Select(p => p.Text)), size, TextBrush);
         int at = 0;
         foreach (var p in parts)
@@ -65,7 +106,7 @@ public sealed partial class OverlayRenderer
             if (p.Text.Length > 0) text.SetForegroundBrush(p.Off ? NonCombatDim : Ink(p.Sign), at, p.Text.Length);
             at += p.Text.Length;
         }
-        return text;
+        return new(text, null);
     }
 
     NonCombatPanel? LayNonCombat()
@@ -116,7 +157,7 @@ public sealed partial class OverlayRenderer
         var changeHead = changed && head!.Since is { } since ? NonCombatText($"변경점 ({since:MM-dd HH:mm} 이후)", font * NonCombatHead, NonCombatDim) : null;
         double wrap = Math.Max(tableW, font * 28);
         var changes = changed ? head!.Changes.Select(c => NonCombatChange(c, font * 0.92)).ToList() : [];
-        foreach (var c in changes) if (c.Width > wrap) c.MaxTextWidth = wrap;
+        foreach (var c in changes) if (c.Text is { } ft && ft.Width > wrap) ft.MaxTextWidth = wrap;
         double changeH = Math.Round(font * 1.45);
         double h = (title is null ? 0 : rowH) + (note is null ? 0 : rowH) + (changeHead is null ? 0 : Math.Round(changeHead.Height * 1.3))
             + changes.Sum(c => Math.Max(changeH, c.Height));
@@ -151,7 +192,8 @@ public sealed partial class OverlayRenderer
         foreach (var c in t.Changes)
         {
             double h = Math.Max(t.ChangeH, c.Height);
-            dc.DrawText(c, new Point(left, y + (h - c.Height) / 2));
+            if (c.Gem is { } gem) DrawNonCombatGem(dc, gem, left, y + h / 2);
+            else dc.DrawText(c.Text!, new Point(left, y + (h - c.Height) / 2));
             y += h;
         }
         if (p.Lines.Count == 0) return;
@@ -183,6 +225,46 @@ public sealed partial class OverlayRenderer
                 if (cell.Move is { } move) dc.DrawText(move, new Point(valueX[i] + cell.Text.Width + moveGap, mid - move.Height / 2));
             }
             y += p.RowH;
+        }
+    }
+
+    /// <summary>Draws a skill gem change row: skill name, shape icon (circle 작, reverse triangle 겁, square 성휘), kind + level,
+    /// dim (쿨/딜 %), and trailing ▲/▼.</summary>
+    static void DrawNonCombatGem(DrawingContext dc, NonCombatGemRow g, double x, double mid)
+    {
+        dc.DrawText(g.Skill, new Point(x, mid - g.Skill.Height / 2));
+        x += g.Skill.Width + g.Gap;
+        double s = g.IconSize;
+        switch (g.Kind)
+        {
+            case SkillGemKind.Jak:
+                dc.DrawEllipse(g.IconBrush, null, new Point(x + s / 2, mid), s * 0.42, s * 0.42);
+                break;
+            case SkillGemKind.Geop:
+                dc.PushTransform(new TranslateTransform(x, mid - s / 2));
+                dc.PushTransform(new ScaleTransform(s, s));
+                dc.DrawGeometry(g.IconBrush, null, NonCombatReverseTriangle);
+                dc.Pop();
+                dc.Pop();
+                break;
+            case SkillGemKind.Seonghwi:
+                double pad = s * 0.14;
+                dc.DrawRoundedRectangle(g.IconBrush, null, new Rect(x + pad, mid - s / 2 + pad, s - 2 * pad, s - 2 * pad), s * 0.12, s * 0.12);
+                break;
+        }
+        x += s + g.IconWordGap;
+        dc.DrawText(g.Body, new Point(x, mid - g.Body.Height / 2));
+        x += g.Body.Width;
+        if (g.Pct is { } pct)
+        {
+            x += g.Gap;
+            dc.DrawText(pct, new Point(x, mid - pct.Height / 2));
+            x += pct.Width;
+        }
+        if (g.Arrow is { } arrow)
+        {
+            x += g.Gap;
+            dc.DrawText(arrow, new Point(x, mid - arrow.Height / 2));
         }
     }
 

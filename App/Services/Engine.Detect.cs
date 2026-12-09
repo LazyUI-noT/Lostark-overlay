@@ -174,7 +174,7 @@ public sealed partial class Engine
         if (Ocr.Value is not null) on.Add("char");   // the game menu read has no switch: on wherever Windows OCR is
         // Without a fit the skill reader already fails at once and there is no strip, so 암수 isn't failed for size too.
         var inputs = new DetectInputs(Seen, _fit is not null, _hud.Visible, _buffs.Any(b => b.Active), _gauge is not null,
-            _presence.InDungeon(t), _presence.BossUp(t), _meter.PanelFound, _bossHp.View is not null, _dungeon is not null,
+            _presence.InDungeon(t), _presence.BossUp(t), _meter.PanelFound, _bossHp.View is not null, _dungeon is { Kind: DungeonKind.Raid or DungeonKind.Guardian },
             _fit is not { } fit || Amsu.Readable(_vp, fit, BossSizeRead(config)), _amsu.Up.Count > 0, _judgment.IconSeen,
             Interlocked.Read(ref _menuNamedTicks) is var named && named > 0 && t - TimeSpan.FromTicks(named) <= CharacterNamedFor,
             (_amsuOn && _amsuWatch.Filled > 0) || (_brandOn && _brand.Filled > 0), _panelSeen, _panelNoColumn, _partyPanel is { Stale: false });

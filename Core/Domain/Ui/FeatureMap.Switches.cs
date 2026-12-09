@@ -19,6 +19,7 @@ public static partial class FeatureMap
         ("boss", 1) => Shown(s.Raids.BossHpEasy),
         ("amsu", 0) => Bit(s.Amsu.On),
         ("amsu", 1) => Shown(s.Amsu.Show),
+        ("durability", 0) => Bit(s.Durability.On),
         ("ring", 0) => Bit(s.Ring.On),
         ("meter", 0) => Bit(s.Meter.On),
         ("meter", 1) => Shown(s.Meter.Show),
@@ -55,6 +56,7 @@ public static partial class FeatureMap
             case ("boss", 1): s.Raids.BossHpEasy = shown; break;
             case ("amsu", 0): s.Amsu.On = on; break;
             case ("amsu", 1): s.Amsu.Show = shown; break;
+            case ("durability", 0): s.Durability.On = on; break;
             case ("ring", 0): s.Ring.On = on; break;
             case ("meter", 0): s.Meter.On = on; break;   // 끄기 keeps 표시 for the way back
             case ("meter", 1): s.Meter.Show = shown; break;
@@ -86,6 +88,7 @@ public static partial class FeatureMap
         "g-jeonbun" or "meter" => "DPS 미터기",
         "boss" or "count" or "debuff" or "shadow" => "레이드",
         "amsu" => "암수",
+        "durability" => "내구도",
         "party" or "peers" => "파티 공유",
         "partypanel" or "supporthp" => "서포터 보조",
         "noncombat" => "캐릭 정보 오버레이",

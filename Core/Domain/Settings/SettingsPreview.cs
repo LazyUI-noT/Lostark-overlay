@@ -18,6 +18,7 @@ public static class SettingsPreview
         "단심" => [OverlayPart.Judgment],
         "암수" => [OverlayPart.Amsu],
         "서포터 보조" => [OverlayPart.Support],
+        "내구도" => [OverlayPart.Durability],
         "캐릭 정보 오버레이" => [OverlayPart.NonCombat],
         "DPS 미터기" => [OverlayPart.Meter],
         "레이드" => [OverlayPart.BarCount, OverlayPart.Debuffs],

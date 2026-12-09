@@ -101,7 +101,7 @@ public partial class App
             var wrong = NoticeSizes.Changes(_noticeMarks, s.Sizes, _sizesTold);
             _noticeMarks = s.Sizes;
             foreach (var (size, text) in wrong) _app.Tell(NoticeTopic.Sizes, text, NoticeKind.Problem, NoticeSizes.Key(size));
-            if (s.Dungeon is null) _dungeonTold = false;
+            if (s.Dungeon is null or { Kind: DungeonKind.NonRaid }) _dungeonTold = false;
             else if (!_dungeonTold && s.Dungeon.Title is { } title)
             {
                 _dungeonTold = true;

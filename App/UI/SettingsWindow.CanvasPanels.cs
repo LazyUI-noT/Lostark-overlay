@@ -106,17 +106,19 @@ public partial class SettingsWindow
         if (_syncCheck is not null) _syncCheck.Visibility = Shown(!info);
         if (_snapCheck is not null) _snapCheck.Visibility = Shown(!info);   // 자석 was in the tools row, hidden on 정보 캔버스
         ShowFold();
-        var box = !info ? (_inspected?.Kind is "NonCombat" or "AppCard" or "Notices" ? null : _inspected)
-            : _inspected?.Kind switch { "AppCard" => AppCardBox, "Notices" => NoticesBox, _ => NonCombatBox };
+        var box = !info ? (_inspected?.Kind is "NonCombat" or "AppCard" or "Notices" or "Durability" ? null : _inspected)
+            : _inspected?.Kind switch { "AppCard" => AppCardBox, "Notices" => NoticesBox, "Durability" => DurabilityBox, _ => NonCombatBox };
         _canvas.Select(box);
         ShowInspector(box);
     }
 
-    /// <summary>정보 캔버스's chips over the inspector: its two windows.</summary>
+    static readonly CanvasBox DurabilityBox = new("Durability", null, null);
+
+    /// <summary>정보 캔버스's chips over the inspector: its windows.</summary>
     WrapPanel InfoChips(CanvasBox? box)
     {
         var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
-        foreach (var (text, target) in new[] { ("캐릭 정보 오버레이", NonCombatBox), ("앱 설정 오버레이", AppCardBox), ("알림 오버레이", NoticesBox) })
+        foreach (var (text, target) in new[] { ("캐릭 정보 오버레이", NonCombatBox), ("앱 설정 오버레이", AppCardBox), ("알림 오버레이", NoticesBox), ("내구도", DurabilityBox) })
         {
             var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = text, IsChecked = target.Kind == box?.Kind, Padding = new(Tokens.Space.Gap, Tokens.Space.Hair, Tokens.Space.Gap, Tokens.Space.Hair), Margin = new(0, 0, Tokens.Space.Tight, Tokens.Space.Tight), FontSize = Tokens.Font.Hint };
             chip.Click += (_, _) => { _canvas?.Select(target); ShowInspector(target); };

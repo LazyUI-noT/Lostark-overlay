@@ -49,7 +49,7 @@ public sealed partial class Engine : IDisposable
         RingDefs? Ring = null, (string Below, string Above)? OrbPick = null, bool BrandOn = false, bool BuffsRaidOnly = false,
         bool RingRaidOnly = false, bool JudgmentRaidOnly = false, bool AutoAsAlways = false, Func<double, (int Count, int Shown)>? BuffRowAt = null, bool AutoFit = false,
         int SkillRate = FeatureRates.SkillDefault, int BuffRate = FeatureRates.BuffDefault, int DebuffRate = FeatureRates.DebuffDefault,
-        int AmsuSearches = AmsuPace.DefaultSearches)
+        int AmsuSearches = AmsuPace.DefaultSearches, bool DurabilityOn = false, int DurabilityRate = DurabilitySettings.DefaultRate)
     {
         /// <summary>직접 입력: the 해상도 and 21:9 given, or the game window's size while no 해상도 is picked; null when off.</summary>
         public (double Hud, ManualScreen Screen)? Manual(PixelRect client) =>
@@ -638,6 +638,8 @@ public sealed partial class Engine : IDisposable
             SupportBars = _supportBars,
             Amsu = _amsuOn ? _amsu : null,
             AmsuTimed = _amsuTimed,
+            Durability = _durabilityOn ? _durability.Level : DurabilityLevel.None,
+            DurabilityInBattle = _meterOn && FightClock.Running(_meter.Clock, t, bossUp: false),
             Daenantu = _shadow is { Dead: false },
             DaenantuKilled = _shadow is { Dead: true },
             Shadow = _shadow is { Dead: false } s && _shadowBar is { } bar && _shadowDealt is { } dealt && ShadowRead.Shown(_config.Raids, ShadowGate(_config))

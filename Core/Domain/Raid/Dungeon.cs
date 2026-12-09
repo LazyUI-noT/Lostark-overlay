@@ -4,10 +4,10 @@ using GaugeOverlay.Core.Vision;
 
 namespace GaugeOverlay.Core.Domain;
 
-public enum DungeonKind { Raid, Guardian }
+public enum DungeonKind { Raid, Guardian, NonRaid }
 
 /// <summary>What the top-left panel says: a raid (its gate name after "N막 :" and the difficulty line, either may be null when
-/// unread) or a guardian raid.</summary>
+/// unread), a guardian raid, or non-raid content with no 전분 panel (천상, 지옥, 나락, 카던).</summary>
 public sealed record DungeonInfo(DungeonKind Kind, string? Title, string? Difficulty);
 
 /// <summary>The dungeon as settled over several reads: what to show, and how often each name was read in this dungeon.</summary>
@@ -47,9 +47,21 @@ public static class DungeonPanel
     static readonly (string Name, string Letters)[] Difficulties =
         [("싱글", "싱글모드"), ("매칭", "매칭"), ("노말", "노말"), ("하드", "하드"), ("나이트메어", "나이트메어")];
 
+    // Non-raid contents with no in-game 전분 panel (천상, 지옥, 나락, 카던): matched with spaces removed so OCR spacing noise
+    // doesn't miss them, and checked before the raid heuristics so stray brackets or colons never trigger raid/전분 logic.
+    static readonly (string Label, string[] Cues)[] NonRaidCues =
+    [
+        ("천상", ["천상", "도전가능횟수", "현재단계자동반복"]),
+        ("지옥", ["지옥", "중단하고보상"]),
+        ("나락", ["나락"]),
+        ("낙원", ["낙원"]),   // shared button beside 천상 / 지옥 / 나락 panels
+        ("카던", ["심연의역류", "정화진행도", "안정화제한시간", "쿠르잔전선", "카오스던전", "혼돈의균열"]),
+    ];
+
     public static DungeonInfo? Parse(IReadOnlyList<string> lines)
     {
         if (lines.Any(l => l.Contains("가디언") || l.Contains("토벌"))) return new(DungeonKind.Guardian, null, null);
+        if (NonRaid(lines) is { } nonRaid) return new(DungeonKind.NonRaid, nonRaid, null);
         int bracket = lines.ToList().FindIndex(l => l.Contains('[') || l.Contains(']'));
         // Some raids (벨가르딘) show the name alone, without "N막 :": then it's the line just above the difficulty.
         string? title = lines.Select(Title).FirstOrDefault(t => t is not null)
@@ -57,6 +69,16 @@ public static class DungeonPanel
         string? difficulty = lines.Where(l => l.Contains('[') || l.Contains(']')).Select(Difficulty).FirstOrDefault(d => d is not null);
         return title is null && difficulty is null && !lines.Any(l => l.Contains("재시작")) ? null
             : new(DungeonKind.Raid, title, difficulty);
+    }
+
+    static string? NonRaid(IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0) return null;
+        string[] compact = [.. lines.Select(l => string.Concat(l.Where(c => !char.IsWhiteSpace(c))))];
+        foreach (var (label, cues) in NonRaidCues)
+            if (compact.Any(l => cues.Any(l.Contains))) return label;
+        if (compact.Any(l => (l.Contains("지하") && l.Contains('층')) || (l.Contains("강하") && l.Contains("가능")))) return "지옥";
+        return null;
     }
 
     /// <summary>Adds a read: the name read most in this dungeon wins over an odd misread ("질혹" for "칠흑"), a line a read

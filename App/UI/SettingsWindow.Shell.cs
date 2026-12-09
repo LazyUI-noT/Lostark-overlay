@@ -17,7 +17,7 @@ namespace GaugeOverlay.App.UI;
 public partial class SettingsWindow
 {
     internal const string AreaApi = "로아 API", AreaOverlay = "전투 캔버스", AreaCharacter = "직업 인식", AreaParty = "파티 공유", AreaFit = "인게임 설정", AreaDetect = "화면 인식 설정", AreaKeys = "키·단축키";   // 화면·인식's two sections are tabs (rail-split.plan.md)
-    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터 보조", AreaInfoCanvas = "정보 캔버스", AreaNonCombat = "캐릭 정보 오버레이", AreaAppCard = "앱 설정 오버레이", AreaNotices = "알림 오버레이", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
+    const string AreaApp = "테마·업데이트", AreaSkills = "스킬창", AreaGauge = "아덴 게이지", AreaJudgment = "단심", AreaBuffs = "버프 줄", AreaAmsu = "암수", AreaSupportHp = "서포터 보조", AreaDurability = "내구도", AreaInfoCanvas = "정보 캔버스", AreaNonCombat = "캐릭 정보 오버레이", AreaAppCard = "앱 설정 오버레이", AreaNotices = "알림 오버레이", AreaWarnings = "경고", AreaPerformance = "시스템 성능";
     /// <summary>A form's width at most: rows don't stretch across a wide window (user, 2026-11-05: long blocks sideways).</summary>
     const double FormMaxWidth = Tokens.Row.ContentWidth;
     internal const string SecFit = AreaFit;   // was 스킬창 맞추기; 표시할 화면's rows are here too (reading-place.plan.md A)
@@ -43,7 +43,7 @@ public partial class SettingsWindow
     // One panel per section, refilled by the Fill methods.
     // Each a CardStack: its rows in Windows 11 setting cards, headings between them.
     readonly CardStack _secCharacter = new(), _secFit = new();
-    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secSupportHp = new(), _secNonCombat = new(), _secPlace = new(), _secCopy = new();
+    readonly CardStack _secSkillLook = new(), _secDisplay = new(), _secBuffs = new(), _secOther = new(), _secAmsu = new(), _secSupportHp = new(), _secDurability = new(), _secNonCombat = new(), _secPlace = new(), _secCopy = new();
     readonly CardStack _secConnect = new(), _secMembers = new(), _secOrder = new(), _secSend = new();
     readonly CardStack _secKeys = new(), _secHotkeys = new(), _secApp = new(), _secApi = new(), _secWarnings = new(), _secPerformance = new();
     readonly StackPanel _context = new() { Orientation = Orientation.Horizontal };   // 편집 중 (top bar): the class the class sections edit
@@ -136,6 +136,7 @@ public partial class SettingsWindow
             new(AreaNonCombat, "전투력과 변경점, 스킬 정보 값을 한 창에 보여 줍니다.", (AreaNonCombat, _secNonCombat)),
             new(AreaAppCard, "게임 위에 지금 캐릭터, 게임 설정 값, 기능마다 읽고 있는지를 보여 줍니다.", (AreaAppCard, _secAppCard)),
             new(AreaNotices, "앱 알림을 게임 화면 위에 짧게 띄웁니다. 보일 시간과 보여 줄 알림을 고릅니다.", (AreaNotices, _secNotices)),
+            new(AreaDurability, "무기 내구도가 노랑(손상)이나 빨강(파손)일 때 캐릭터 위에 경고합니다.", (AreaDurability, _secDurability)),
             new(AreaMeter, "보스가 받은 피해 중 각자의 몫(딜지분, 찬조)을 보여 줍니다.", ("미터기 읽기", _secMeter), ("미터기 창", _secMeterLook)),
             new(AreaParty, "연결, 파티원 칸의 모양과 순서, 보내고 받을 것을 정합니다.",
                 ("연결", _secConnect), (SecMembers, _secMembers), ("순서", _secOrder), ("보내기·받기", _secSend)),
@@ -147,7 +148,7 @@ public partial class SettingsWindow
             new(AreaApi, "로스트아크 오픈 API 키를 넣으면 캐릭터 정보를 서버에서 직접 받아 옵니다.", (AreaApi, _secApi)),
             new(AreaPerformance, "화면을 읽고 오버레이를 그리는 횟수입니다. 프레임이 떨어지면 낮춰 보세요.", (AreaPerformance, _secPerformance)),
             new(AreaWarnings, "되돌리기 어려운 작업 전에 묻는 경고를 켜고 끕니다.", (AreaWarnings, _secWarnings)),
-            new(AreaApp, "화면 테마, 애니메이션, 업데이트, 전체 초기화입니다.", (AreaApp, _secApp)),
+            new(AreaApp, "화면 테마, 애니메이션, 업데이트, 저장 위치와 백업, 전체 초기화입니다.", (AreaApp, _secApp)),
         ];
         _area = _areas.First(a => a.Name == AreaShow);
 
@@ -190,6 +191,7 @@ public partial class SettingsWindow
         _secApp.Children.Add(_navNote);
         if (Platform.PackageIdentity.ShowsStore) _secApp.Children.Add(Row("업데이트", Value(StoreUpdateNote)));   // no update button, channel or check
         else BuildUpdates();
+        BuildData();
         BuildBuffLock();
         // Last on the page and the last tab stop: a destructive button never comes before the ones used often (ui-audit P2).
         _secApp.Children.Add(UiBuild.Danger(ResetButton("전체 초기화",
@@ -271,7 +273,7 @@ public partial class SettingsWindow
     /// <summary>Segoe icons (Fluent on Windows 11, MDL2 on 10) for the areas: 사람, 보기, 여러 사람, 키보드.</summary>
     static readonly Dictionary<string, string> AreaIcons = new()
     {
-        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaInfoCanvas] = "\uE81E", [AreaNonCombat] = "\uE946", [AreaAppCard] = "\uE9D9", [AreaNotices] = "\uEA8F", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
+        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaDurability] = "\uE90F", [AreaInfoCanvas] = "\uE81E", [AreaNonCombat] = "\uE946", [AreaAppCard] = "\uE9D9", [AreaNotices] = "\uEA8F", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
     };
 
     // Under Tokens.Font.Hint on purpose until the word list shortens 레이드's line: at 12 px it clips at the rail's edge,
@@ -390,7 +392,7 @@ public partial class SettingsWindow
         if (_area.Name == AreaRecords && _shownArea != AreaRecords) EnterRecords();   // the list, the current character's chip
         // 시스템 성능 shows rows of other pages (user, 2026-12-06): each side shows the other's edits once shown again.
         if (_area.Name == AreaPerformance) FillPerformance();
-        else if (_perfEdited && _area.Name is AreaSupportHp or AreaMeter or AreaAmsu or AreaSkills or AreaBuffs or AreaRaid)
+        else if (_perfEdited && _area.Name is AreaSupportHp or AreaMeter or AreaAmsu or AreaDurability or AreaSkills or AreaBuffs or AreaRaid)
         {
             _perfEdited = false;
             FillDisplay();   // 칸 모양 (스킬창 인식), 버프 막대, 암수 and 서포터

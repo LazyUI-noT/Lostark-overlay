@@ -34,10 +34,10 @@ public sealed partial class OverlayCanvas
 
     bool Snapping => Snap && !Keyboard.IsKeyDown(Key.LeftShift) && !Keyboard.IsKeyDown(Key.RightShift);
 
-    IWindowPlace SizeOf(OverlayRenderer r) => r == _buffs ? _s.Buffs : r == _gauge ? _s.Gauge : r == _debuffs ? _s.Debuffs : r == _judgment ? _s.Judgment : r == _amsu ? _s.Amsu : r == _support ? _s.SupportHp : r == _noncombat ? _s.NonCombat : r == _raid ? _s.Raids : r == _ring ? _s.Ring : _s.Overlay;
+    IWindowPlace SizeOf(OverlayRenderer r) => r == _buffs ? _s.Buffs : r == _gauge ? _s.Gauge : r == _debuffs ? _s.Debuffs : r == _judgment ? _s.Judgment : r == _amsu ? _s.Amsu : r == _support ? _s.SupportHp : r == _durability ? _s.Durability : r == _noncombat ? _s.NonCombat : r == _raid ? _s.Raids : r == _ring ? _s.Ring : _s.Overlay;
 
     /// <summary>The window sized by its outline here (null: its size is set elsewhere).</summary>
-    double MinScaleOf(OverlayRenderer r) => r == _support ? SupportHpSettings.MinScale : r == _noncombat ? NonCombatSettings.MinScale : OverlayRenderer.MinScale;
+    double MinScaleOf(OverlayRenderer r) => r == _support ? SupportHpSettings.MinScale : r == _durability ? DurabilitySettings.MinScale : r == _noncombat ? NonCombatSettings.MinScale : OverlayRenderer.MinScale;
 
     SizedWindow? Sizing(OverlayRenderer r) => r == _gauge ? SizedWindow.Gauge : r == _judgment ? SizedWindow.Judgment : r == _amsu ? SizedWindow.Amsu : r == _raid ? SizedWindow.Raid : r == _ring ? SizedWindow.Ring : null;
 
@@ -212,6 +212,7 @@ public sealed partial class OverlayCanvas
             case Drag.Scale:
                 var place = SizeOf(r);
                 (place.Width, place.Height) = Sizing(r) is { } sw ? WindowSizing.Resize(_s, sw, _handle, _startSize, _startPlate, dx, dy)
+                    : r == _durability ? OverlayRenderer.ResizedUniform(_startSize, _startPlate, dx, dy, DurabilitySettings.MinScale, DurabilitySettings.MaxScale)
                     : OverlayRenderer.Resized(_startSize, _startPlate, dx, dy, MinScaleOf(r));
                 break;
         }
@@ -429,7 +430,9 @@ public sealed partial class OverlayCanvas
         var place = SizeOf(r);
         var (start, plate) = ((place.Width, place.Height), (r.ActualWidth - 2 * Bleed, r.ActualHeight - 2 * Bleed));
         var (old, (l, t)) = (r.DesiredSize, Spot(r));   // the spot before: a default one moves with the size
-        (place.Width, place.Height) = Sizing(r) is { } w ? WindowSizing.ByKey(_s, w, start, plate, gx, gy) : OverlayRenderer.Resized(start, plate, gx, gy, MinScaleOf(r));
+        (place.Width, place.Height) = Sizing(r) is { } w ? WindowSizing.ByKey(_s, w, start, plate, gx, gy)
+            : r == _durability ? OverlayRenderer.ResizedUniform(start, plate, gx, gy, DurabilitySettings.MinScale, DurabilitySettings.MaxScale)
+            : OverlayRenderer.Resized(start, plate, gx, gy, MinScaleOf(r));
         Relayout();
         // the window grew from its top-left: move it back so its far edge stays
         SetSpot(r, l + (gx != 0 ? old.Width - r.DesiredSize.Width : 0), t + (gy != 0 ? old.Height - r.DesiredSize.Height : 0));
@@ -441,7 +444,7 @@ public sealed partial class OverlayCanvas
     /// <summary>A drag, nudge or grip on <paramref name="r"/> works on one box (not the whole window): 내 칸 and the 따로 buff
     /// window under 자유 배치 (<see cref="MovesBox"/>), never the one-size windows, a received layout or a preview.</summary>
     bool BoxDraggable(OverlayRenderer r) =>
-        MovesBox(r) && r != _gauge && r != _judgment && r != _amsu && r != _support && r != _noncombat && r != _raid && !r.ShowsReceivedLayout && !Previewing(r);
+        MovesBox(r) && r != _gauge && r != _judgment && r != _amsu && r != _support && r != _durability && r != _noncombat && r != _raid && !r.ShowsReceivedLayout && !Previewing(r);
 
     void KeepStill(OverlayRenderer r)
     {

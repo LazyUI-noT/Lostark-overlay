@@ -38,11 +38,12 @@ public sealed partial class SupportHpSettings : IWindowPlace
     /// <summary>The rate clamped to 1–20 (a hand-edited settings file may hold anything).</summary>
     public int SafeRate => Math.Clamp(Rate, MinRate, MaxRate);
 
-    public const double MinIconScale = 0.5, MaxIconScale = 2;
-    /// <summary>아이콘 크기 (user, 2026-11-29): the class icon against its default (0.75 × the bar thickness), 50–200 %. A
-    /// bigger icon is centred on its bar and the member's cell grows round it, so members never overlap. One for all.</summary>
+    public const double MinIconScale = 0.5, MaxIconScale = 1.2;
+    /// <summary>아이콘 크기 (user, 2026-12-09): the class icon against the bar thickness (1.1 units), 50–120 %. Above 100 %
+    /// it overhangs the bar symmetrically without increasing the spacing between bars (capped at 120 % so adjacent white
+    /// emblems stay clear). One for all.</summary>
     public double IconScale { get; set; } = 1;
-    /// <summary>The icon size clamped to 50–200 % (a hand-edited file: anything; NaN gives the default).</summary>
+    /// <summary>The icon size clamped to 50–120 % (a hand-edited file: anything; NaN gives the default).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public double SafeIconScale => double.IsFinite(IconScale) ? Math.Clamp(IconScale, MinIconScale, MaxIconScale) : 1;
 
     public const int MaxGap = 30;

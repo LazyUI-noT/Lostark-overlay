@@ -18,6 +18,7 @@ public static partial class FeatureMap
         [("g-hud", "aden", false)] = "HUD 크기에 맞춘 아덴 게이지 자리",
         [("g-hud", "ring", false)] = "HUD 크기에 맞춘 전투자원 자리",
         [("g-hud", "amsu", false)] = "HUD 크기에 맞춘 보스 디버프 줄 자리",
+        [("g-hud", "durability", false)] = "HUD 크기에 맞춘 우측 상단 무기 내구도 자리",
         [("g-hud", "partypanel", false)] = "HUD와 함께 보이는 게임 파티 창",
         [("partypanel", "supporthp", false)] = "파티원 체력 막대 · 보호막 · 사망 · 자리 비움",
         [("partypanel", "rec", false)] = "함께 싸운 내 파티원의 자리",

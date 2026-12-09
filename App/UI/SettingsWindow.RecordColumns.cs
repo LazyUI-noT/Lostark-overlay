@@ -24,7 +24,7 @@ public partial class SettingsWindow
     /// <summary>The page width from which 최근 and 보관 sit side by side; under it they stack.</summary>
     const double TwoColumnsMin = 1000;
     const string PinGlyph = "\uE718", NoteGlyph = "\uE70B", EditGlyph = "\uE70F", ExportGlyph = "\uE896", DeleteGlyph = "\uE74D",
-        StarGlyph = "\uE734", StarFullGlyph = "\uE735";
+        SaveGlyph = "\uE74E";
     bool _editorPlaced;   // a fight in both columns opens its 편집 once, in the first
 
     RecordOrder _order = RecordOrder.Date;
@@ -62,6 +62,39 @@ public partial class SettingsWindow
         }));
         HookDrop();
         return panel;
+    }
+
+    /// <summary>Compact strip above 최근 · 보관 showing the currently picked character: class emblem, name, class/subclass, item level and 전투력.</summary>
+    UIElement SelectedCharacterBar(string picked, IReadOnlyList<(string File, FightRecord Record)> fights)
+    {
+        var c = _s.Homework.Find(picked);
+        var latest = fights.FirstOrDefault().Record;
+        string? className = c?.ClassName ?? (latest is not null ? _chars.Classes.FirstOrDefault(x => x.Id == latest.MyClass)?.Name : null);
+        string? build = c?.Subclass ?? c?.ClassName ?? latest?.MySubclass ?? className;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (Emblems.For(className) is { } emblem)
+            row.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 20, Height = 20, Margin = new(0, 0, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = picked, FontWeight = FontWeights.SemiBold, FontSize = Tokens.Font.Body, VerticalAlignment = VerticalAlignment.Center });
+        if (!string.IsNullOrWhiteSpace(build))
+            row.Children.Add(Muted(new TextBlock { Text = build, FontSize = Tokens.Font.Body, Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }));
+        if (c?.ItemLevel is { } lv)
+            row.Children.Add(Muted(new TextBlock { Text = $"Lv.{lv}", FontSize = Tokens.Font.Body, Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }));
+        if (CombatPowerBook.Shown(_s.CombatPower, picked, k => MenuPower.RoleIn(_chars.Classes, k)) is { } power)
+        {
+            var powerLine = PowerLine(power.Value, power.Role, compact: false);
+            powerLine.Margin = new(Tokens.Space.Gap, 0, 0, 0);
+            row.Children.Add(powerLine);
+        }
+        var strip = new Border
+        {
+            Child = row, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new(Tokens.Radius.Control),
+            Padding = new(Tokens.Space.Block, Tokens.Space.Tight, Tokens.Space.Block, Tokens.Space.Tight),
+            Margin = new(0, 0, 0, Tokens.Space.Gap), BorderThickness = new(1),
+        };
+        strip.SetResourceReference(Border.BackgroundProperty, Themes.CardBrushKey);
+        strip.SetResourceReference(Border.BorderBrushProperty, Themes.StrokeBrushKey);
+        System.Windows.Automation.AutomationProperties.SetName(strip, $"선택한 캐릭터 {picked}");
+        return strip;
     }
 
     /// <summary>A 정렬 button. With two parts (a word or, null, the role's mark) it is two-state: the first click puts 딜러 first, the
@@ -182,6 +215,7 @@ public partial class SettingsWindow
     FrameworkElement Column(RecordColumn kind, string title, IReadOnlyList<(string File, FightRecord Record)> rows, IReadOnlyList<(string File, FightRecord Record)> all)
     {
         var col = new StackPanel();
+        Grid.SetIsSharedSizeScope(col, true);   // the rows' date · raid · difficulty · time line up (CompactText)
         col.Children.Add(ColumnHeader(kind, title, rows));
         if (rows.Count == 0)
         {
@@ -276,8 +310,9 @@ public partial class SettingsWindow
     static T IconButton<T>(T b, string glyph, string name) where T : ButtonBase
     {
         b.Content = Glyph(glyph);
-        b.MinWidth = 34;
-        b.Padding = new(Tokens.Space.Tight, Tokens.Space.Tight, Tokens.Space.Tight, Tokens.Space.Tight);
+        b.MinWidth = 28;   // smaller boxes (user, 2026-12-08)
+        b.MinHeight = 0;
+        b.Padding = new(Tokens.Space.Tight, Tokens.Space.Hair, Tokens.Space.Tight, Tokens.Space.Hair);
         b.Margin = new(Tokens.Space.Tight, 0, 0, 0);
         b.VerticalAlignment = VerticalAlignment.Center;
         System.Windows.Automation.AutomationProperties.SetName(b, name);
@@ -300,18 +335,18 @@ public partial class SettingsWindow
 
         var buttons = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         if (kind == RecordColumn.Recent && !imported) buttons.Children.Add(KeepIcon(file, r.Kept));
-        // 비교 only within one raid · gate · difficulty: once a fight is picked, only its raid's rows offer it.
-        bool comparable = _compare.Count == 0 || _compare.Contains(file) || _firstPick is { } first && Timeline.SameRaid(first, r);
-        // The fight ticked 비교 is also the DPS 미터기's 실시간 비교 for its raid (user, 2026-12-06). Not an imported fight, nor the held one.
+        // 실시간 비교: the DPS 미터기's pick for this raid (user, 2026-12-08: the meter only; timeline 비교 is on the timeline page).
+        // Not an imported fight, nor the held one.
         bool canPick = store is not null && !imported && !RecordStore.IsHeld(name) && MeterCompare.CanChoose(r);
         bool picked = canPick && MeterCompare.IsChosen(_s.MeterCompare, r, name);
         var compare = new CheckBox
         {
-            Content = "비교", IsChecked = _compare.Contains(file) || picked, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center, MinWidth = 0,
-            IsEnabled = comparable, Opacity = comparable ? 1 : 0.4,
-            ToolTip = picked ? "DPS 미터기가 이 전투와 실시간 비교합니다. 끄면 풀립니다." : "둘을 체크하면 타임라인에서 겹쳐 봅니다. 체크한 전투는 DPS 미터기의 실시간 비교에도 씁니다.",
+            Content = "실시간 비교", IsChecked = picked, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center, MinWidth = 0,
+            IsEnabled = canPick, Opacity = canPick ? 1 : 0.4,
+            ToolTip = picked ? "DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 끄면 풀립니다."
+                : "체크하면 DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다.",
         };
-        compare.Click += (_, _) => CompareClicked(file, r, canPick);
+        compare.Click += (_, _) => MeterPickClicked(r, name);
         buttons.Children.Add(compare);
         if (!imported)
         {
@@ -340,10 +375,10 @@ public partial class SettingsWindow
         return grid;
     }
 
-    /// <summary>★ 보관 in 최근: gold while kept; off on a fight past the newest N sends it to the 휴지통, after a warning.</summary>
+    /// <summary>보관 in 최근, a save icon (user, 2026-12-08): gold while kept; off on a fight past the newest N sends it to the 휴지통, after a warning.</summary>
     ToggleButton KeepIcon(string file, bool kept)
     {
-        var keep = IconButton(new ToggleButton { IsChecked = kept, Style = TryFindResource(typeof(ToggleButton)) as Style }, kept ? StarFullGlyph : StarGlyph, "보관");
+        var keep = IconButton(new ToggleButton { IsChecked = kept, Style = TryFindResource(typeof(ToggleButton)) as Style }, SaveGlyph, "보관");
         keep.ToolTip = kept ? "보관 중입니다. 누르면 보관을 풉니다." : "보관하면 최근 기록에서 밀려나도 보관 열에 남습니다.";
         HookKeep(keep, file);
         return keep;
@@ -394,27 +429,33 @@ public partial class SettingsWindow
         bool imported = IsImported(file);
         string held = (store == TestRecords ? "[테스트] " : "") + (imported ? $"[{RecordCharacter.ClassOf(r)}] " : "")
             + (RecordStore.IsHeld(name) ? "[저장 안 됨] " : "") + (r.Cleared switch { true => "클리어 ", false => "실패 ", _ => "" });
-        var top = new WrapPanel();
+        // One grid per row, its columns shared across the column (user, 2026-12-08: date, raid, difficulty and time line up).
+        var top = new Grid();
+        void Cell(UIElement e, string? group)
+        {
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = group });
+            Grid.SetColumn(e, top.ColumnDefinitions.Count - 1);
+            top.Children.Add(e);
+        }
+        var mark = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         if (_goesNext.Contains(file))   // warn before the next save deletes it
         {
-            var mark = new TextBlock
-            {
-                Text = "!", FontWeight = FontWeights.Bold, Margin = new(0, 0, Tokens.Space.Gap, 0),
-                VerticalAlignment = VerticalAlignment.Center, ToolTip = "다음 전투가 저장되면 휴지통으로 갑니다. 남기려면 보관을 누르세요.",
-            };
+            (mark.Text, mark.FontWeight, mark.Margin) = ("!", FontWeights.Bold, new(0, 0, Tokens.Space.Gap, 0));
+            mark.ToolTip = "다음 전투가 저장되면 휴지통으로 갑니다. 남기려면 보관을 누르세요.";
             mark.SetResourceReference(TextBlock.ForegroundProperty, GoesNextBrushKey);
-            top.Children.Add(mark);
         }
-        top.Children.Add(new TextBlock { Text = $"{held}{r.StartedAt:MM-dd HH:mm}", VerticalAlignment = VerticalAlignment.Center });
+        Cell(mark, "rMark");
+        Cell(new TextBlock { Text = $"{held}{r.StartedAt:MM-dd HH:mm}", VerticalAlignment = VerticalAlignment.Center }, "rDate");
         var logo = RaidBadgeView.Of(r.Gate, null);
         logo.Margin = new(Tokens.Space.Gap, 0, 0, 0);
-        top.Children.Add(logo);
-        top.Children.Add(new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center });
+        Cell(logo, "rLogo");
+        Cell(new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center }, "rGate");
         var difficulty = RaidBadgeView.Of(null, r.Difficulty);
         difficulty.Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Gap, 0);
-        top.Children.Add(difficulty);
-        top.Children.Add(new TextBlock { Text = $"{(int)r.Duration / 60}:{(int)r.Duration % 60:00}", VerticalAlignment = VerticalAlignment.Center });
-        if (r.Note is { } note) top.Children.Add(NoteIcon(note));
+        difficulty.HorizontalAlignment = HorizontalAlignment.Left;
+        Cell(difficulty, "rDiff");
+        Cell(new TextBlock { Text = $"{(int)r.Duration / 60}:{(int)r.Duration % 60:00}", VerticalAlignment = VerticalAlignment.Center }, "rTime");
+        if (r.Note is { } note) Cell(NoteIcon(note), null);
 
         var who = new WrapPanel { Margin = new(0, Tokens.Space.Hair, 0, 0) };   // wraps in a narrow column: 전투력 is never cut
         if (Emblems.For(r.MyClassName) is { } emblem)

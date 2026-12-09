@@ -8,8 +8,9 @@ GaugeOverlay는 로스트아크 화면을 읽어 PC 안에서 오버레이를 �
 - **게임 화면:** 앱은 게임 창의 픽셀을 메모리에서 읽고 바로 버립니다. 사용자가 화면 찍기를 누르거나 화면 인식 설정이
   그림을 남길 때만 그림 파일을 PC에 저장합니다.
 - **설정, 전투 기록, 로그:** PC의 앱 데이터 폴더에만 저장합니다. zip 판은 `%APPDATA%\GaugeOverlay`와
-  `%LOCALAPPDATA%\GaugeOverlay`, Microsoft Store 판은 앱 패키지의 데이터 폴더입니다. 앱을 지우면 Store 판의 폴더도
-  함께 지워집니다.
+  `%LOCALAPPDATA%\GaugeOverlay`, Microsoft Store 판은 앱 패키지의 데이터 폴더입니다. zip 판에서 **exe 폴더에 저장**을
+  켜면 GaugeOverlay.exe 옆 `data` 폴더에 저장합니다. 앱을 지우면 Store 판의 폴더도 함께 지워집니다. **백업 내보내기**는
+  사용자가 고른 곳에 zip 파일 하나를 만들 뿐, 어디로도 보내지 않습니다.
 
 ## 밖으로 연결하는 경우
 

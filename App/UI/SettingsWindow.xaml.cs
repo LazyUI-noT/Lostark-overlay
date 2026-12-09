@@ -377,6 +377,8 @@ public partial class SettingsWindow : Window
         p.Children.Add(GoLink("버프 줄 › 버프 막대", AreaBuffs, "버프 막대"));
         p.Children.Add(DebuffRateRow(Edited));
         p.Children.Add(GoLink("레이드 › 관문별 창", AreaRaid, "관문별 창"));
+        p.Children.Add(DurabilityRateRow("내구도 인식", "우측 상단 무기 내구도 아이콘을 1초에 몇 번 읽을지 정합니다. 내구도 → 내구도 인식과 같은 값입니다. 기본 1.", Edited));
+        p.Children.Add(GoLink("내구도", AreaDurability, AreaDurability));
     }
 
     /// <summary>A read's rate row under 인식 속도 상한 (user, 2026-12-06): the part over the 상한 greyed and out of reach
@@ -482,6 +484,7 @@ public partial class SettingsWindow : Window
         FillJudgment();
         FillAmsu();
         FillSupportHp();
+        FillDurability();
         FillNonCombat();
         FillAppCard();
         FillNotices();

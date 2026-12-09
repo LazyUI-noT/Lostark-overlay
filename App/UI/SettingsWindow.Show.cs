@@ -275,7 +275,7 @@ public partial class SettingsWindow
     Settings SceneSettings()
     {
         var copy = JsonSerializer.Deserialize<Settings>(JsonSerializer.SerializeToUtf8Bytes(_s, SettingsStore.Json), SettingsStore.Json)!;
-        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support, OverlayPart.NonCombat })
+        foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Durability, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support, OverlayPart.NonCombat })
             TrayToggles.Show(copy, part, true);
         // 자동 buff bars: the renderer draws them as in a raid in every preview (OverlayRenderer.ShowHidden).
         return copy;
@@ -289,6 +289,7 @@ public partial class SettingsWindow
         OverlayPart.Debuffs => "3막 모르둠의 디버프 창을 직접 켭니다. 레이드 안에서는 늘 보입니다. 끄면 레이드의 디버프 창 자동 설정대로 보스를 알아본 동안만 보입니다.",
         OverlayPart.Judgment => "지금 캐릭터의 단심 창입니다.",
         OverlayPart.Amsu => "보스에 걸린 암흑수류탄의 남은 시간입니다. 켜면 모든 보스에서 읽습니다.",
+        OverlayPart.Durability => "무기가 노랑(손상)이거나 빨강(파손)일 때 캐릭터 위에 경고합니다. 곡괭이는 무시합니다.",
         OverlayPart.Meter => "끄면 창만 숨깁니다. 전투 기록에 쓰려고 계속 읽습니다. 읽기까지 끄려면 DPS 미터기에서 끄세요.",
         OverlayPart.BarCount => "끄면 창만 숨기고 줄 수는 계속 읽습니다. 읽기까지 끄려면 전투 캔버스 → 줄 수 창에서 끄세요.",
         OverlayPart.Party => "파티원 창 전부입니다. 공유 연결은 그대로입니다.",
@@ -314,6 +315,7 @@ public partial class SettingsWindow
         OverlayPart.Meter => new(AreaMeter, "미터기 읽기", null),
         OverlayPart.BarCount => new(AreaOverlay, "줄 수 창", RaidCountBox),
         OverlayPart.Support => new(AreaOverlay, "체력 창", new("Support", null, null)),
+        OverlayPart.Durability => new(AreaInfoCanvas, "내구도", new("Durability", null, null)),
         OverlayPart.NonCombat => new(AreaInfoCanvas, "캐릭 정보 오버레이", new("NonCombat", null, null)),
         _ => new(AreaParty, SecMembers, null),
     };

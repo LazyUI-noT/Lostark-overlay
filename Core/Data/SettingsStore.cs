@@ -147,6 +147,8 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.FillSuraCore();   // after the repair: a broken saved entry was dropped and starts on 322 like a new one
         s.Amsu ??= new();
         s.Amsu.Clamp();
+        s.Durability ??= new();
+        s.Durability.Clamp();
         s.ReadsPerSecond = ReadSteps.Clamp(s.ReadsPerSecond);
         s.DrawsPerSecond = DrawSteps.Clamp(s.DrawsPerSecond);
         (s.SkillReadsPerSecond, s.BuffReadsPerSecond, s.DebuffReadsPerSecond) =

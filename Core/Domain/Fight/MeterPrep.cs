@@ -41,6 +41,7 @@ public sealed record MeterPrep(string Raid, string Character, bool Guess = false
     public static MeterPrep At(DungeonInfo? dungeon, PrepWho who, string? gate, RaidGate? guess = null)
     {
         if (dungeon is { Kind: DungeonKind.Guardian }) return new(Guardian, who.Text, who.Guess);
+        if (dungeon is { Kind: DungeonKind.NonRaid }) dungeon = null;
         if (gate is null && guess is not null) return new($"{RaidData.Label(guess)}?", who.Text, who.Guess, dungeon?.Difficulty, GateGuess: true);
         string raid = gate ?? dungeon?.Title ?? Reading;
         return new(raid, who.Text, who.Guess, dungeon?.Difficulty);

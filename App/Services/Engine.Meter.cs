@@ -56,7 +56,8 @@ public sealed partial class Engine
         var hp = MeterAreas.Hp(v, _meterFull, _lastBossHp, TimeSpan.FromSeconds(config.BossHpEvery));
         if (!_meterFull) return (hp, null, dungeon, null);
         var panel = PanelSpot(config);
-        return (hp, panel, dungeon, MeterAreas.Search(v, panel is not null, _panelMisses, _dungeon is not null, _lastSearch));
+        return (hp, panel, dungeon, MeterAreas.Search(v, panel is not null, _panelMisses,
+            _dungeon is { Kind: DungeonKind.Raid or DungeonKind.Guardian }, _lastSearch, noMeter: _dungeon?.Kind == DungeonKind.NonRaid));
     }
 
     /// <summary>The spot for this game-area size: one just found, else the saved one. A spot outside the game area would fail

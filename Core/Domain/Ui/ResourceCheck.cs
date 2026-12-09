@@ -26,14 +26,14 @@ public static class ResourceCheck
     public static readonly IReadOnlyDictionary<string, string> PartRows = new Dictionary<string, string>
     {
         ["스킬바 확인"] = "skill", ["스킬 쿨다운"] = "skill", ["각성기 표시"] = "skill", ["스킬 인식"] = "cls", ["아덴 게이지"] = "aden",
-        ["버프"] = "buff", ["디버프"] = "debuff", ["디버프 (시간)"] = "debuff", ["단심"] = "judg", ["암수"] = "amsu",
+        ["버프"] = "buff", ["디버프"] = "debuff", ["디버프 (시간)"] = "debuff", ["단심"] = "judg", ["암수"] = "amsu", ["내구도"] = "durability",
         ["DPS 미터기 (보스 HP · 전분)"] = "meter", ["전분 위치 찾기"] = "g-jeonbun",
         ["레이드 (보스 이름 · 줄 수)"] = "boss", ["보스 바 확인"] = "boss", ["보스 이름 (Windows OCR)"] = "boss",
         ["던전 이름 (Windows OCR)"] = "dungeon",
         ["게임 메뉴 (제목 비교)"] = "char", ["게임 메뉴 (칸 비교)"] = "char", ["게임 메뉴 (Windows OCR)"] = "char",
         ["그리기: 스킬 창"] = "skillview", ["그리기: 파티 창"] = "peers", ["그리기: 전투자원 창"] = "ring",
         ["그리기: 버프 창"] = "buff", ["그리기: 게이지 창"] = "aden", ["그리기: 디버프 창"] = "debuff", ["그리기: 단심 창"] = "judg",
-        ["그리기: 암수 창"] = "amsu", ["그리기: 줄 수 창"] = "count", ["그리기: 미터기 창"] = "meter",
+        ["그리기: 암수 창"] = "amsu", ["그리기: 내구도 창"] = "durability", ["그리기: 줄 수 창"] = "count", ["그리기: 미터기 창"] = "meter",
         ["그리기: 보스 체력 창"] = "boss", ["그리기: 대난투 체력 창"] = "shadow",   // OverlayTextWindow
         ["화면 캡처 (새 프레임 대기 포함)"] = Capture, ["앱 처리 (미터 · 기록 · 파티 보내기)"] = Shared,
         ["Live"] = Live, ["지도 선 강조"] = Map,

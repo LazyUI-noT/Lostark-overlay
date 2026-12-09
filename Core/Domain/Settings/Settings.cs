@@ -46,6 +46,8 @@ public sealed partial class Settings : IJsonOnDeserializing
     public JudgmentSettings Judgment { get; set; } = new();
     /// <summary>설정 → 암흑수류탄: the 암수 창 (amsu.design.md).</summary>
     public AmsuSettings Amsu { get; set; } = new();
+    /// <summary>설정 → 내구도: weapon durability warning overlay over the character.</summary>
+    public DurabilitySettings Durability { get; set; } = new();
     /// <summary>비전투 오버레이 (noncombat-overlay.plan.md); off in an older file.</summary>
     public NonCombatSettings NonCombat { get; set; } = new();
     /// <summary>알림 오버레이 (notice-overlay.plan.md); off in an older file. One for all.</summary>
@@ -230,7 +232,7 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// the record's file name. A raid not here, or whose file is gone, compares with its most recent fight (자동).</summary>
     public Dictionary<string, string> MeterCompare { get; set; } = [];
 
-    /// <summary>설정 → 타임라인 → 실시간 비교 (user, 2026-12-06: one switch for all): with no fight ticked 비교 for the raid, the
+    /// <summary>설정 → 원정대 · 타임라인 → 고른 기록이 없으면 최신과 비교 (user, 2026-12-06: one switch for all; renamed 2026-12-08): with no fight ticked 비교 for the raid, the
     /// meter compares with the newest one while on, and draws no 비교 line while off.</summary>
     public bool MeterCompareOn { get; set; } = true;
 

@@ -532,6 +532,30 @@ public static class Geometry
         return new(vp.X + vp.Width - w, vp.Y, w, (int)Math.Round(40 * s));
     }
 
+    // ── Weapon durability icon (top-right, left of the minimap) ────────────────────────────────────────────────────
+    // Measured on broken_hud80/100/110.png, 카던.png, 지옥and고장.png (3440×1440) and Other/무기 broken.jpg (1920×1080 HUD 110):
+    // Sword center X sits 467.7 * (hud/100) * (H/1080) from the viewport's right edge; blade top is (0.4125*hud - 31.5)*(H/1080)
+    // and height 39.2*(hud/100)*(H/1080). The pickaxe sits 15–27 px below this rect so reading this rect ignores the pickaxe.
+    const double DurabilitySwordFromRight = 467.7;
+    const double DurabilitySwordWidth = 18.0, DurabilitySwordHeight = 39.2;
+
+    /// <summary>The weapon (sword) durability icon's blade area at the top right (left of the minimap), excluding the
+    /// pickaxe below it. Follows the game area's resolution, aspect ratio (anchored to the right edge), and HUD 크기;
+    /// buff / target UI sizes do not move it.</summary>
+    public static PixelRect DurabilitySword(Viewport vp, Fit fit)
+    {
+        double hScale = vp.Height / ReferenceHeight;
+        double s = hScale * (fit.Hud / 100.0);
+        int bw = Math.Max(10, (int)Math.Round(DurabilitySwordWidth * s));
+        int bh = Math.Max(12, (int)Math.Round(DurabilitySwordHeight * s));
+        double cx = vp.X + vp.Width - DurabilitySwordFromRight * s;
+        int x0 = Math.Max(vp.X, (int)Math.Round(cx - bw / 2.0));
+        int y0 = vp.Y + Math.Max(0, (int)Math.Round((0.4125 * fit.Hud - 31.5) * hScale));
+        int w = Math.Max(0, Math.Min(vp.X + vp.Width, x0 + bw) - x0);
+        int h = Math.Max(0, Math.Min(vp.Y + vp.Height, y0 + bh) - y0);
+        return new(x0, y0, w, h);
+    }
+
     /// <summary>Where the loading bar is read. The loading art is 16:9 in the game area's middle (a forced 21:9 game shows it
     /// centred), so the strip follows the game area's height and centre only: not the HUD 크기 or the other in-game sizes.</summary>
     public static PixelRect LoadingBar(Viewport vp)

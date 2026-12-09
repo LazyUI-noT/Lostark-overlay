@@ -49,6 +49,7 @@ public sealed partial class Engine
         _loading = _loading.Read(LoadingScreen.Is(strip, _vp.Height / Geometry.ReferenceHeight), _presence, t);
         if (was || !_loading.Loading) return;
         Interlocked.Increment(ref _dungeonGen);   // maybe another gate: its name gets fresh votes
+        ClearNonRaid();
         Trace.WriteLine($"[presence] loading screen{(_presence.InDungeon(t) ? " (in a dungeon)" : "")}");
         LoadingStarted?.Invoke();
     }
@@ -121,6 +122,7 @@ public sealed partial class Engine
         if (_wasInDungeon && !inside)
         {
             (_amsuWatch, _bar, _raid, _bossHp, _lastBossMax) = (new AmsuWatch(), BarCountState.None, null, BossHpLabel.None, null);
+            ClearNonRaid();
             ShadowReset();
             _bossFight.Reset();
             ResetPartyPanel();

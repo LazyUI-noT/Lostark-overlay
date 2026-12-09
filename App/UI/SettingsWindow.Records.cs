@@ -16,7 +16,7 @@ using static GaugeOverlay.App.UI.UiFreeze;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>전투 기록 (spec § D, records-timeline.design.md): the saved fights of one character (a chip each), 자동 저장 and 보관
-/// apart, with 보관, 비교 and 삭제 per row. Opening a row, or two picked for 비교, swaps the page to its timeline
+/// apart, with 보관, 실시간 비교 (the meter's pick) and 삭제 per row. Opening a row swaps the page to its timeline
 /// (SettingsWindow.RecordView.cs).</summary>
 public partial class SettingsWindow
 {
@@ -37,7 +37,6 @@ public partial class SettingsWindow
     bool? _useIcons;   // 아이콘 / 키 as picked on this fight; null: icons when the fight has any
     double _listScroll;
     const double RecordTextWidth = 640;   // the fight's two lines; was 520 before the share moved beside the clear time
-    FightRecord? _firstPick;   // the list's first 비교 pick: only its raid's rows offer 비교
 
     /// <summary>Where the fights are saved; null: none (the area says so).</summary>
     public RecordStore? Records { get; set; }
@@ -159,7 +158,7 @@ public partial class SettingsWindow
         var all = AllRecords();
         if (_opened is not null && all.All(x => x.File != _opened)) _opened = null;
         _compare.RemoveAll(f => all.All(x => x.File != f));
-        if (_opened is null && _compare.Count < 2) FillList(all);
+        if (_opened is null) FillList(all);
         else FillTimeline(all);
     }
 
@@ -184,7 +183,7 @@ public partial class SettingsWindow
             v => $"{v:0}초", v => _s.RecordPauseSeconds = (int)v, Changed,
             "전멸 등으로 타이머가 멈추거나 컷신 · 인벤토리에 가려지면 이 시간만큼 기다렸다가 전투를 끝냅니다."));
         settings.Children.Add(KeepSlider());
-        settings.Children.Add(Check("실시간 비교", _s.MeterCompareOn, v => _s.MeterCompareOn = v, Changed, MeterCompareHelp));
+        settings.Children.Add(Check("고른 기록이 없으면 최신과 비교", _s.MeterCompareOn, v => _s.MeterCompareOn = v, Changed, MeterCompareHelp));
         settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
             "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
         settings.Children.Add(Note(RecordsLead));
@@ -222,19 +221,19 @@ public partial class SettingsWindow
         var raidChips = RecordFilter.Raids(pool, x => x.Record, RaidGates, raids, _s.RecordRaidOrder);
         if (_raidFilter is not null && raidChips.All(c => c.Key != _raidFilter)) _raidFilter = null;
         p.Children.Add(SortRow(raidChips, pool));
+        if (!everyone && !imported && !test) p.Children.Add(SelectedCharacterBar(picked, fights));
         recent = Sorted(RecordFilter.ByRaid(recent, x => x.Record, RaidGates, raids, _raidFilter));
         kept = Sorted(RecordFilter.ByRaid(kept, x => x.Record, RaidGates, raids, _raidFilter));
         bool prunes = !imported && !test;   // 테스트 mixes characters
         _goesNext = prunes ? [.. byCharacter.SelectMany(f => RecordStore.GoesNext(f, Held, x => x.Record.Kept, _s.RecordKeep)).Select(x => x.File)] : [];
         _allRows = all;
         _selected.IntersectWith(recent.Concat(kept).Select(x => x.File));
-        _firstPick = _compare.Count > 0 ? all.FirstOrDefault(x => x.File == _compare[0]).Record : null;   // read once, for every row's 비교
         _editorPlaced = false;
         int keep = Math.Clamp(_s.RecordKeep, RecordStore.MinKeep, RecordStore.MaxKeep);
-        if (imported) { p.Children.Add(Scrolling(Column(RecordColumn.Imported, $"가져온 기록 ({recent.Count})", recent, all))); return; }
+        if (imported) { p.Children.Add(Scrolling(Column(RecordColumn.Imported, $"가져온 기록 ({recent.Count})", recent, all), "imported")); return; }
         p.Children.Add(TwoColumns(
-            Scrolling(Column(RecordColumn.Recent, everyone ? $"최근 ({recentCount})" : $"최근 ({recentCount}/{keep})", recent, all)),
-            Scrolling(Column(RecordColumn.Kept, $"보관 ({kept.Count})", kept, all)), Body.ActualWidth));
+            Scrolling(Column(RecordColumn.Recent, everyone ? $"최근 ({recentCount})" : $"최근 ({recentCount}/{keep})", recent, all), "recent"),
+            Scrolling(Column(RecordColumn.Kept, $"보관 ({kept.Count})", kept, all), "kept"), Body.ActualWidth));
     }
 
     List<(string File, FightRecord Record)> Sorted(IEnumerable<(string File, FightRecord Record)> rows) =>
@@ -242,8 +241,9 @@ public partial class SettingsWindow
 
     bool IsSupport(FightRecord r) => MenuPower.RoleIn(_chars.Classes, CombatPowerBook.KeyOf(r.MySubclass)) == Role.서포터;
 
-    /// <summary>A column in its own box that scrolls (user, 2026-12-07: 최근 and 보관 scroll apart, not with the page).</summary>
-    static ScrollViewer Scrolling(FrameworkElement column)
+    /// <summary>A column in its own box that scrolls (user, 2026-12-07: 최근 and 보관 scroll apart, not with the page). Its
+    /// place is kept under <paramref name="key"/> while the list shows, so a redraw or ← 목록 brings it back (user, 2026-12-08).</summary>
+    ScrollViewer Scrolling(FrameworkElement column, string key)
     {
         var view = new ScrollViewer
         {
@@ -252,7 +252,33 @@ public partial class SettingsWindow
         };
         // At an end, after a 0.2 s pause (or a fresh scroll at the end), the wheel goes on to the page.
         ChainScrollWheel(view);
+        KeepScroll(view, key);
         return view;
+    }
+
+    readonly Dictionary<string, double> _boxScroll = [];   // each list box's scroll, by key, for the app's run
+
+    /// <summary>Keeps <paramref name="view"/>'s scroll under <paramref name="key"/> and puts it back when the box is built again.</summary>
+    void KeepScroll(ScrollViewer view, string key)
+    {
+        view.ScrollChanged += (_, _) => { if (_opened is null && view.IsLoaded) _boxScroll[key] = view.VerticalOffset; };
+        if (_boxScroll.TryGetValue(key, out double at)) view.Loaded += (_, _) => view.ScrollToVerticalOffset(at);
+    }
+
+    /// <summary>At an end, the wheel goes on to the page (user, 2026-12-08). A ScrollViewer takes the wheel even with nowhere to
+    /// go, so it is raised again on the box's parent.</summary>
+    static void PassWheelAtEnds(ScrollViewer view) => view.PreviewMouseWheel += (_, e) =>
+    {
+        bool atEnd = e.Delta > 0 ? view.VerticalOffset <= 0 : view.VerticalOffset >= view.ScrollableHeight;
+        if (atEnd) PassWheelOn(view, e);
+    };
+
+    /// <summary>The wheel <paramref name="e"/>, taken from <paramref name="from"/> and raised on its parent.</summary>
+    static void PassWheelOn(FrameworkElement from, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (VisualTreeHelper.GetParent(from) is UIElement parent)
+            parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = from });
     }
 
     const double FightsBoxHeight = 560;
@@ -431,15 +457,19 @@ public partial class SettingsWindow
         });
     }
 
-    /// <summary>Demo (--record-view): opens a fight (one with 암수 when there is), or compares the two newest.</summary>
+    /// <summary>Demo (--record-view): opens a fight (one with 암수 when there is), or one compared with another of its raid.</summary>
     public void DemoOpenRecord(bool compare, bool run = false)
     {
         var all = AllRecords();
         if (all.Count == 0) return;
         if (run && all.FirstOrDefault(x => FightRegions.Chain(x.Record, all.Select(a => a.Record)).Count > 1) is { File: { } joined }) { OpenRecord(joined); return; }
         if (!compare || all.Count < 2) { OpenRecord((all.FirstOrDefault(x => x.Record.AmsuOn) is { File: { } f } ? f : all[0].File)); return; }   // one with 암수 when there is
-        _compare.Clear();
-        _compare.AddRange(all.Take(2).Select(x => x.File));
+        // the newest fight with another of its raid and character, compared with that one
+        var pair = all.Select(x => (x, other: all.FirstOrDefault(y => y.File != x.File && ChipOf(y) == ChipOf(x) && Timeline.SameRaid(x.Record, y.Record))))
+            .FirstOrDefault(p => p.other.File is not null);
+        if (pair.other.File is not { } other) { OpenRecord(all[0].File); return; }
+        OpenRecord(pair.x.File);
+        _compare.Add(other);
         FillRecords();
     }
 
@@ -459,7 +489,8 @@ public partial class SettingsWindow
         _opened = null;
         _compare.Clear();
         FillRecords();
-        Dispatcher.BeginInvoke(() => Body.ScrollToVerticalOffset(_listScroll), DispatcherPriority.Loaded);
+        // After layout and focus have settled: an earlier restore was undone when focus went back into the list (user, 2026-12-08).
+        Dispatcher.BeginInvoke(() => Body.ScrollToVerticalOffset(_listScroll), DispatcherPriority.ContextIdle);
     }
 
     /// <summary>Demo `--records-open`: the newest fight's timeline, once `--tab` has opened the page (which closes any fight).</summary>

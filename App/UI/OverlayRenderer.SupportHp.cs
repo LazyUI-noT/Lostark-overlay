@@ -39,13 +39,24 @@ public sealed partial class OverlayRenderer
         bool upright = s.View == SupportView.막대 && s.Fill == SupportFill.세로;
         var (gw, gh) = s.View == SupportView.상자 ? (SupportUnits(s.Height, 1.7), SupportUnits(s.Height, 1.7))
             : upright ? (SupportUnits(s.Height, 1.1), SupportUnits(s.Width, 4)) : (SupportUnits(s.Width, 5), SupportUnits(s.Height, 1.1));
-        double chip = s.Icon ? SupportUnits(s.Height, 0.75) * s.SafeIconScale : 0, room = chip > 0 ? chip + SupportChipGap : 0;
+        double chip = s.Icon ? SupportUnits(s.Height, 1.1) * s.SafeIconScale : 0, room = chip > 0 ? chip + SupportChipGap : 0;
         bool sideways = s.IconSide is IconSide.왼쪽 or IconSide.오른쪽;
-        return sideways ? new(gw, gh, chip, gw + room, Math.Max(gh, chip), upright) : new(gw, gh, chip, Math.Max(gw, chip), gh + room, upright);
+        // Icon overhangs its bar without expanding the cell's cross-axis size, so member bar spacing never grows (user, 2026-12-09).
+        return sideways ? new(gw, gh, chip, gw + room, gh, upright) : new(gw, gh, chip, gw, gh + room, upright);
     }
 
-    /// <summary>Room round the members: a member number pushed off its gauge needs more than the window's bleed.</summary>
-    double SupportPad => Settings.SupportHp.Number && !Tiny(new Rect(0, 0, SupportCellSize().GaugeW, SupportCellSize().GaugeH)) ? Math.Max(Bleed, Math.Ceiling(18 * Math.Max(1, Settings.SupportHp.Height))) : Bleed;
+    /// <summary>Room round the members: a member number pushed off its gauge, or an icon overhanging the bar, needs more than the window's bleed.</summary>
+    double SupportPad
+    {
+        get
+        {
+            var c = SupportCellSize();
+            bool sideways = Settings.SupportHp.IconSide is IconSide.왼쪽 or IconSide.오른쪽;
+            double iconOverhang = c.Chip > 0 ? Math.Ceiling(Math.Max(0, (c.Chip - (sideways ? c.H : c.W)) / 2)) : 0;
+            double pad = Math.Max(Bleed, iconOverhang);
+            return Settings.SupportHp.Number && !Tiny(new Rect(0, 0, c.GaugeW, c.GaugeH)) ? Math.Max(pad, Math.Ceiling(18 * Math.Max(1, Settings.SupportHp.Height))) : pad;
+        }
+    }
 
     Point SupportOrigin(int i, SupportCell c) => Settings.SupportHp.Placement == SupportPlacement.나란히
         ? new(SupportPad + i * (c.W + SupportMemberGap), SupportPad) : new(SupportPad, SupportPad + i * (c.H + SupportMemberGap));

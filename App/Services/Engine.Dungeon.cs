@@ -52,6 +52,16 @@ public sealed partial class Engine
     /// <summary>The HUD is back after a loading screen: maybe another dungeon, so read fast again.</summary>
     void WakeDungeon() { lock (_paceLock) _dungeonPace = _dungeonPace.Wake(); }
 
+    /// <summary>Drops a non-raid panel (천상, 지옥, 나락, 카던) on loading or leaving so entering a real raid re-enables 전분 search immediately.</summary>
+    void ClearNonRaid()
+    {
+        if (_dungeon?.Kind != DungeonKind.NonRaid) return;
+        Interlocked.Increment(ref _dungeonGen);
+        _dungeonState = DungeonState.None;
+        WakeDungeon();
+        _dungeonNew = 1;
+    }
+
     /// <summary>True when a finished read changed what is known, or the panel was forgotten.</summary>
     bool DungeonChanged(TimeSpan now)
     {

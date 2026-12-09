@@ -249,6 +249,7 @@ public partial class App
             _amsu.Update(self);
             _ring.Update(self);
             _support.Update(self);
+            _durability.Update(self);
             _noncombat.Update(new Player(self.Name, self.Snapshot with { NonCombat = Flag("noncombat") == "note" ? DemoSnapshots.DemoNonCombatNote : DemoSnapshots.DemoNonCombat }));
             _raid.Update(self);
             _meter.Update(self);
@@ -424,6 +425,7 @@ public partial class App
         OverlayPart.Meter => [_meter],
         OverlayPart.Party => [.. _peers],
         OverlayPart.Support => [_support],
+        OverlayPart.Durability => [_durability],
         OverlayPart.NonCombat => [_noncombat],
         _ => [_overlay, _buffs, _gauge],
     };

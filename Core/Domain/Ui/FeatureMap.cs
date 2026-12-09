@@ -18,15 +18,15 @@ public static partial class FeatureMap
         new("", "", ["기능 맵"]),
         new("전투기록", Record, ["원정대 · 타임라인"]),   // right under 기능 맵 (user, 2026-12-07); was 타임라인 and 원정대 under 레이드 (roster-timeline.plan.md)
         new("게임 설정", Game, ["인게임 설정", "화면 인식 설정"]),   // 화면·인식's two sections are tabs (rail-split.plan.md, user 2026-11-17)
-        new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조"]),   // 전투 캔버스 is the canvas of these five windows (preview-images.plan.md 1, user 2026-11-20)
+        new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조"]),   // 전투 캔버스 is the canvas of these windows (preview-images.plan.md 1, user 2026-11-20)
         new("레이드", Raid, ["레이드", "DPS 미터기"]),   // DPS 미터기 beside 레이드 (user, 2026-11-10)
-        new("정보 오버레이", Homework, ["정보 캔버스", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이"]),   // user, 2026-12-06: was 비전투 오버레이; 정보 캔버스 is the canvas of its windows, as 전투 캔버스 is of the fight's. 캐릭 정보 오버레이 (was 비전투 오버레이, then 세팅 오버레이), 앱 설정 오버레이 (was 세팅 정보, then 앱 세팅)
+        new("정보 오버레이", Homework, ["정보 캔버스", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이", "내구도"]),   // user, 2026-12-06: was 비전투 오버레이; 정보 캔버스 is the canvas of its windows, as 전투 캔버스 is of the fight's. 캐릭 정보 오버레이 (was 비전투 오버레이, then 세팅 오버레이), 앱 설정 오버레이 (was 세팅 정보, then 앱 세팅)
         new("파티", Party, ["파티 공유"]),
         new("앱", "", ["키·단축키", "시스템 성능", "로아 API", "경고", "테마·업데이트"]),   // 시스템 성능: user, 2026-11-11
     ];
 
     /// <summary>Rail areas drawn indented: the windows a canvas page (전투 캔버스, 정보 캔버스) above them shows.</summary>
-    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이" };
+    public static IReadOnlySet<string> RailIndented { get; } = new HashSet<string> { "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조", "내구도", "캐릭 정보 오버레이", "앱 설정 오버레이", "알림 오버레이" };
 
     /// <summary>A rail tab's second line, smaller and dimmer under its name.</summary>
     public static IReadOnlyDictionary<string, string> RailSubtitles { get; } = new Dictionary<string, string>
@@ -50,6 +50,7 @@ public static partial class FeatureMap
     static readonly Dictionary<string, string> MovedIds = new()
     {
         ["화면·인식/감지/감지"] = "화면·인식/읽는 자리/읽는 자리",
+        ["원정대 · 타임라인/원정대 · 타임라인/실시간 비교"] = "원정대 · 타임라인/원정대 · 타임라인/고른 기록이 없으면 최신과 비교",   // the row's 실시간 비교 is the pick now (user, 2026-12-08)
         ["원정대/원정대/아이템 레벨이 바뀌면 레이드 자동으로 다시 고르기 (모든 캐릭터)"] = "원정대 · 타임라인/원정대 · 타임라인/레이드 자동 적용 (모든 캐릭터)",   // renamed on the merged page (user, 2026-12-07)
         ["화면·인식/읽는 자리/읽는 자리"] = "화면 인식 설정/화면 인식 설정/화면 인식 설정",
         ["키·단축키/앱 단축키/스킬창 다시 맞추기 (직업 확인 포함)"] = "키·단축키/앱 단축키/자동 맞추기 (직업 확인 포함)",

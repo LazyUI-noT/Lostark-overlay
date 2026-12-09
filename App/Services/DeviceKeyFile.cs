@@ -13,7 +13,7 @@ namespace GaugeOverlay.App.Services;
 static class DeviceKeyFile
 {
     public static string DefaultPath { get; } =
-        Path.Combine(AppPaths.Local, "device.key");
+        Path.Combine(AppPaths.Machine, "device.key");   // never in a portable folder or a backup (DataLayout.MachineFiles)
 
     public static DeviceIdentity Load(string path)
     {

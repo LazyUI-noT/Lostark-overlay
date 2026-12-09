@@ -2,7 +2,7 @@ namespace GaugeOverlay.Core.Domain;
 
 /// <summary>Which part of the snapshot a window draws (decisions L3-L5): the one check it redraws on. <see cref="Always"/>:
 /// no check (yours, 버프, 게이지, party): every new snapshot draws.</summary>
-public enum DrawnWindow { Always, Meter, Support, Debuffs, Judgment, Amsu, Ring, Raid, NonCombat }
+public enum DrawnWindow { Always, Meter, Support, Debuffs, Judgment, Amsu, Ring, Raid, NonCombat, Durability }
 
 public static class DrawnCheck
 {
@@ -19,6 +19,7 @@ public static class DrawnCheck
         DrawnWindow.Ring => Equals(a.Ring, b.Ring) && Equals(a.RingCue, b.RingCue) && (!ringRaidOnly || SameAutoShown(a, b)),
         DrawnWindow.Raid => Equals(a.Raid, b.Raid),
         DrawnWindow.NonCombat => ReferenceEquals(a.NonCombat, b.NonCombat),
+        DrawnWindow.Durability => a.Durability == b.Durability && a.DurabilityInBattle == b.DurabilityInBattle,
         _ => false,
     };
 

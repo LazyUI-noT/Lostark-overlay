@@ -10,17 +10,13 @@ using static GaugeOverlay.App.UI.UiBuild;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>전투 기록's timeline page (records-timeline.design.md): a top bar (← 목록, the character and the fight, 보관 or
-/// 비교 맞추기, 아이콘 / 키, 내보내기) and the timeline filling the rest of the page. One fight, or the two picked for 비교.</summary>
+/// 비교 맞추기, 내보내기) and the timeline filling the rest of the page: the opened fight, and the ones its side list's 비교 adds.</summary>
 public partial class SettingsWindow
 {
     const double PageSpare = 40;   // the page's padding and the cards' edges below the timeline
 
-    /// <summary>At most this many fights compared with the opened one (user, 2026-11-03).</summary>
-    const int MaxCompared = 3;
-
     void FillTimeline(IReadOnlyList<(string File, FightRecord Record)> all)
     {
-        if (_opened is null) { _opened = _compare[0]; _compare.RemoveAt(0); }   // two picked in the list: the first opens, the second compares
         if (all.FirstOrDefault(x => x.File == _opened) is not { File: not null } opened) { FillList(all); return; }
         _compare.RemoveAll(f => all.FirstOrDefault(x => x.File == f) is not { File: not null } c || !Timeline.SameRaid(opened.Record, c.Record));
         var compared = _compare.Select(f => all.First(x => x.File == f)).ToList();
@@ -36,27 +32,46 @@ public partial class SettingsWindow
         AddSkillRate(checks, opened, compared);
         _secRecords.Children.Add(checks);
         _secRecords.Children.Add(TimelineWithList(all, opened));
-        if (!_recordsHooked) { _recordsHooked = true; Body.SizeChanged += (_, _) => FitTimeline(); }
+        if (!_recordsHooked) { _recordsHooked = true; Body.SizeChanged += (_, _) => FitTimeline(); _timeline.IconsPicked += SetIcons; }
         Dispatcher.BeginInvoke(FitTimeline, DispatcherPriority.Loaded);
     }
 
-    bool _otherChars;   // 다른 캐릭터: the side list also offers the other characters' and the imported fights of this raid
+    // The side list's switches, for the app's run (user, 2026-12-08): 다른 캐릭터 adds the other characters' and the imported fights
+    // of the opened one's raid; 동일관문 shows only that raid's fights; 동시 비교 lets more than one be compared at once.
+    bool _otherChars, _sameGateOnly = true, _together;
 
     /// <summary>The timeline with this character's fights beside it (user, 2026-11-03): a row opens its fight; 비교 on a fight of
-    /// the same raid · gate · difficulty puts its curves on the opened one's chart. 다른 캐릭터 (user, 2026-11-04) adds the other
-    /// characters' and the imported fights of that raid and difficulty.</summary>
+    /// the same raid · gate · difficulty puts its curves on the opened one's chart, one at a time unless 동시 비교
+    /// (TimelineCompare). ★ marks the DPS 미터기's 실시간 비교 pick.</summary>
     UIElement TimelineWithList(IReadOnlyList<(string File, FightRecord Record)> all, (string File, FightRecord Record) opened)
     {
         string mine = ChipOf(opened);
         var list = new StackPanel();
-        var others = new CheckBox { Content = "다른 캐릭터", IsChecked = _otherChars, Margin = new(Tokens.Space.Gap, 0, 0, Tokens.Space.Gap), ToolTip = "다른 캐릭터와 가져온 기록 중 같은 레이드 · 같은 난이도도 비교합니다." };
-        others.Click += (_, _) => { _otherChars = others.IsChecked == true; FillRecords(); };
-        list.Children.Add(others);
-        foreach (var x in all.Where(x => ChipOf(x) == mine)) list.Children.Add(SideRow(x, opened));
+        var switches = new WrapPanel { Margin = new(Tokens.Space.Gap, 0, 0, Tokens.Space.Gap) };
+        void Switch(string text, bool on, string tip, Action<bool> set)
+        {
+            var b = RaisedToggle.Of(text, on, tip);
+            b.Margin = new(0, 0, Tokens.Space.Tight, Tokens.Space.Tight);
+            b.Click += (_, _) => { set(b.IsChecked == true); FillRecords(); };
+            switches.Children.Add(b);
+        }
+        Switch("다른 캐릭터", _otherChars, "다른 캐릭터와 가져온 기록 중 같은 레이드 · 관문 · 난이도도 보여 줍니다.", on => _otherChars = on);
+        Switch("동일관문", _sameGateOnly, "열린 전투와 같은 레이드 · 관문 · 난이도의 기록만 보여 줍니다.", on => _sameGateOnly = on);
+        Switch("동시 비교", _together, $"켜면 최대 {TimelineCompare.MaxShown}개 전투를 한 그래프에 겹칩니다. 끄면 하나씩 비교합니다.", on =>
+        {
+            _together = on;
+            var kept = TimelineCompare.Together(_compare, on);
+            _compare.Clear();
+            _compare.AddRange(kept);
+        });
+        list.Children.Add(switches);
+        foreach (var x in all.Where(x => ChipOf(x) == mine && (!_sameGateOnly || x.File == opened.File || Timeline.SameRaid(opened.Record, x.Record))))
+            list.Children.Add(SideRow(x, opened));
         if (_otherChars)
             foreach (var x in all.Where(x => ChipOf(x) is var chip && chip != mine && chip != TestChip && Timeline.SameRaid(opened.Record, x.Record)))
                 list.Children.Add(SideRow(x, opened));
-        var side = new ScrollViewer { Content = list, Width = 250, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var side = new ScrollViewer { Content = list, Width = 270, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        PassWheelAtEnds(side);
         side.SetBinding(HeightProperty, new System.Windows.Data.Binding(nameof(ActualHeight)) { Source = _timeline });
         if (_timeline.Parent is Panel old) old.Children.Remove(_timeline);
         var grid = new Grid { ColumnDefinitions = { new() { Width = GridLength.Auto }, new() { Width = new GridLength(1, GridUnitType.Star) } } };
@@ -66,7 +81,8 @@ public partial class SettingsWindow
         return grid;
     }
 
-    /// <summary>One fight in the side list: the opened one marked, the same raid lit with 비교, the rest dimmed.</summary>
+    /// <summary>One fight in the side list: the opened one marked, the same raid lit with a raised 비교, the rest dimmed; ★ on the
+    /// DPS 미터기's 실시간 비교 pick.</summary>
     UIElement SideRow((string File, FightRecord Record) x, (string File, FightRecord Record) opened)
     {
         var r = x.Record;
@@ -74,7 +90,19 @@ public partial class SettingsWindow
         string result = r.Cleared switch { true => "클리어 ", false => "실패 ", _ => "" };
         var text = new StackPanel { Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent };
         string whose = ChipOf(x) == ChipOf(opened) ? "" : IsImported(x.File) ? $"{ImportChip} " : $"{RecordCharacter.Of(r)} · ";
-        text.Children.Add(new TextBlock { Text = $"{whose}{result}{r.StartedAt:MM-dd HH:mm}", FontWeight = isOpened ? FontWeights.SemiBold : FontWeights.Normal });
+        var first = new StackPanel { Orientation = Orientation.Horizontal };
+        if (!IsImported(x.File) && MeterCompare.IsChosen(_s.MeterCompare, r, StoreOf(x.File).File))
+        {
+            var star = new TextBlock
+            {
+                Text = "★ ", VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Help,
+                ToolTip = "실시간 비교: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 원정대 목록의 실시간 비교에서 바꿉니다.",
+            };
+            star.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+            first.Children.Add(star);
+        }
+        first.Children.Add(new TextBlock { Text = $"{whose}{result}{r.StartedAt:MM-dd HH:mm}", FontWeight = isOpened ? FontWeights.SemiBold : FontWeights.Normal });
+        text.Children.Add(first);
         // [logo] raid [difficulty] (user, 2026-11-10); a long raid name shortens, the capsule stays
         var logo = RaidBadgeView.Of(r.Gate, null, size: 10);
         var gate = Muted(new TextBlock { Text = r.Gate ?? "알 수 없음", FontSize = Tokens.Font.Hint, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
@@ -92,10 +120,13 @@ public partial class SettingsWindow
         var row = new DockPanel { Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair), Opacity = isOpened || same ? 1 : 0.45 };
         if (same)
         {
-            var compare = new CheckBox { Content = "비교", IsChecked = _compare.Contains(x.File), VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, 0, 0) };
+            var compare = RaisedToggle.Of("비교", _compare.Contains(x.File), "이 전투를 열린 전투의 그래프에 겹칩니다.");
+            compare.Margin = new(Tokens.Space.Gap, 0, 0, 0);
             compare.Click += (_, _) =>
             {
-                if (!_compare.Remove(x.File)) { _compare.Add(x.File); if (_compare.Count > MaxCompared) _compare.RemoveAt(0); }
+                var next = TimelineCompare.Click(_compare, x.File, _together);
+                _compare.Clear();
+                _compare.AddRange(next);
                 FillRecords();
             };
             DockPanel.SetDock(compare, Dock.Right);
@@ -136,6 +167,7 @@ public partial class SettingsWindow
         _timeline.SmallParty = (RaidData.ByHp(RaidGates, BossBook.FightHp(r.Boss))?.Gate ?? named)?.SmallParty == true;
         _timeline.Keys = _s.Keys;
         _timeline.UseIcons = _useIcons ?? _hasIcons;
+        _timeline.HasIcons = _hasIcons;
         _timeline.FontScale = Math.Clamp(_s.RecordFontPercent, Settings.MinRecordFont, Settings.MaxRecordFont) / 100.0;
     }
 
@@ -253,7 +285,6 @@ public partial class SettingsWindow
             if (!IsImported(first.File)) actions.Children.Add(KeepButton(first.File, first.Record.Kept, new(0, 0, 12, 0)));   // imported: kept for good, no 보관 (as in the list)
         }
         else actions.Children.Add(AlignBox(picked));
-        if (_hasIcons) AddLaneToggles(actions);
         var export = new Button { Content = picked.Count > 1 ? $"내보내기 ({picked.Count})" : "내보내기", Margin = new(Tokens.Space.Block, 0, 0, 0), ToolTip = "보이는 전투를 다른 사람에게 보낼 파일로 저장합니다." };
         export.Click += (_, _) => ExportFights([.. picked.Select(x => x.Record)]);
         actions.Children.Add(export);
@@ -349,17 +380,6 @@ public partial class SettingsWindow
     }
 
     /// <summary>아이콘 / 키: my lane's casts drawn with their icons or with their keys.</summary>
-    void AddLaneToggles(WrapPanel bar)
-    {
-        bool icons = _timeline.UseIcons;
-        var iconBox = Toggle("아이콘", "skillLane", icons);
-        iconBox.Checked += (_, _) => SetIcons(true);
-        var keyBox = Toggle("키", "skillLane", !icons);
-        keyBox.Checked += (_, _) => SetIcons(false);
-        bar.Children.Add(iconBox);
-        bar.Children.Add(keyBox);
-    }
-
     void SetIcons(bool on)
     {
         _useIcons = on;

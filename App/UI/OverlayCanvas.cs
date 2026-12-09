@@ -33,7 +33,7 @@ public sealed partial class OverlayCanvas : Border
     readonly CharacterService _chars;
     readonly Canvas _world = new();
     readonly System.Windows.Controls.Image _shot = new() { Stretch = Stretch.UniformToFill, ClipToBounds = true };   // placed by ShowPicture: cropped to its rect, never stretched (base-image.plan.md)
-    readonly OverlayRenderer _mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _ring, _support, _noncombat;
+    readonly OverlayRenderer _mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _ring, _support, _durability, _noncombat;
     readonly OverlayRenderer _meter;   // the DPS 미터기 as the overlay draws it; picked and moved only in a page preview (창 위치 옮기기)
     readonly OverlayRenderer[] _peers;
     readonly bool _scene;
@@ -86,6 +86,8 @@ public sealed partial class OverlayCanvas : Border
         _amsu.AmsuOnly = true;
         _support = Renderer(-1, buffs: false);
         _support.SupportOnly = true;
+        _durability = Renderer(-1, buffs: false);
+        _durability.DurabilityOnly = true;
         _noncombat = Renderer(-1, buffs: false);
         _noncombat.NonCombatOnly = true;
         _raid = Renderer(-1, buffs: false);
@@ -104,7 +106,7 @@ public sealed partial class OverlayCanvas : Border
         _world.Children.Add(_grip);
         _world.Children.Add(_gripRight);
         _world.Children.Add(_gripBottom);
-        Play = new PreviewPlayer(_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _raid, _ring, _meter, _noncombat);
+        Play = new PreviewPlayer(_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _durability, _raid, _ring, _meter, _noncombat);
         if (scene)   // previews play at 초당 그리기 횟수, as the overlays do (user, 2026-11-10; was a fixed 15 fps)
         {
             double frameMs = DrawSteps.FrameMs(live.DrawsPerSecond, fadeOnly: false);
@@ -267,7 +269,7 @@ public sealed partial class OverlayCanvas : Border
             var (l, t) = GameAnchor.OnMonitor(left, top, anchor, new GameArea(_screen.Left, _screen.Top, _screen.Width, _screen.Height), Strip);
             return Or(at, l, t);
         }
-        var def = WindowDefaults.Place(area.Left, area.Width, area.Bottom, r.DesiredSize.Width, r.DesiredSize.Height + Strip, r.Peer, r.BuffsOnly || r.GaugeOnly || r.DebuffsOnly || r.JudgmentOnly || r.AmsuOnly || r.RaidOnly || r.RingOnly || r.SupportOnly);
+        var def = WindowDefaults.Place(area.Left, area.Width, area.Bottom, r.DesiredSize.Width, r.DesiredSize.Height + Strip, r.Peer, r.BuffsOnly || r.GaugeOnly || r.DebuffsOnly || r.JudgmentOnly || r.AmsuOnly || r.RaidOnly || r.RingOnly || r.SupportOnly || r.DurabilityOnly);
         if (r == _mine) return On(def, _s.Overlay.Left, _s.Overlay.Top, _s.Overlay.At);
         if (r == _buffs) return On(def, _s.Buffs.Left, _s.Buffs.Top, _s.Buffs.At);
         if (r == _gauge) return On(GaugeDefault((def.Left + WindowDefaults.GaugeRight, def.Top)), _s.Gauge.Left, _s.Gauge.Top, _s.Gauge.At);
@@ -275,6 +277,8 @@ public sealed partial class OverlayCanvas : Border
         if (r == _judgment) return On((def.Left + WindowDefaults.JudgmentRight, def.Top), _s.Judgment.Left, _s.Judgment.Top, _s.Judgment.At);
         if (r == _amsu) return On((def.Left + WindowDefaults.AmsuRight, def.Top), _s.Amsu.Left, _s.Amsu.Top, _s.Amsu.At);
         if (r == _support) return On((def.Left - WindowDefaults.AmsuRight, def.Top), _s.SupportHp.Left, _s.SupportHp.Top, _s.SupportHp.At);   // as OverlayWindow.Replace
+        if (r == _durability)
+            return On((area.Left + (area.Width - r.DesiredSize.Width) / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - (r.DesiredSize.Height + Strip) / 2), _s.Durability.Left, _s.Durability.Top, _s.Durability.At);
         if (r == _noncombat)   // as OverlayWindow.Replace
             return On((area.Left + WindowDefaults.NonCombatLeft, area.Top + area.Height * WindowDefaults.NonCombatTop), _s.NonCombat.Left, _s.NonCombat.Top, _s.NonCombat.At);
         if (r == _ring) return On((def.Left + WindowDefaults.GaugeRight, def.Top + WindowDefaults.RingBelow), _s.Ring.Left, _s.Ring.Top, _s.Ring.At);   // as OverlayWindow.Replace
@@ -322,6 +326,7 @@ public sealed partial class OverlayCanvas : Border
         else if (r == _raid) (_s.Raids.Left, _s.Raids.Top) = (left, top);
         else if (r == _ring) (_s.Ring.Left, _s.Ring.Top) = (left, top);
         else if (r == _support) (_s.SupportHp.Left, _s.SupportHp.Top) = (left, top);
+        else if (r == _durability) (_s.Durability.Left, _s.Durability.Top) = (left, top);
         else if (r == _noncombat) (_s.NonCombat.Left, _s.NonCombat.Top) = (left, top);
         else if (r == _meter) (_s.Meter.Left, _s.Meter.Top) = (left, top);   // only the preview's 창 위치 옮기기 drags it
         else if (_s.Party.Together)
@@ -351,6 +356,7 @@ public sealed partial class OverlayCanvas : Border
         _judgment.Visibility = Drawn(_judgment, fight);
         _amsu.Visibility = Drawn(_amsu, fight);
         _support.Visibility = Drawn(_support, fight);
+        _durability.Visibility = Drawn(_durability, _infoOnly || _scene && _showMine);   // 정보 캔버스's own (and the map's scene)
         _noncombat.Visibility = Drawn(_noncombat, _infoOnly || _scene && _showMine);   // 정보 캔버스's own (and the map's scene)
         _ring.Visibility = Drawn(_ring, fight && RingShown);
         foreach (var p in _peers) p.Visibility = Drawn(p, _showParty && !_infoOnly);
@@ -386,7 +392,7 @@ public sealed partial class OverlayCanvas : Border
         ShowPick();
     }
 
-    OverlayRenderer[] All => [_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _noncombat, _raid, _ring, _meter, .. _peers];
+    OverlayRenderer[] All => [_mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _support, _durability, _noncombat, _raid, _ring, _meter, .. _peers];
 
     static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
 
@@ -405,6 +411,7 @@ public sealed partial class OverlayCanvas : Border
             case { Kind: "Raid" } b: Pick(_raid, b.Part); break;
             case { Kind: "Ring" }: Pick(_ring, null); break;   // picked whole, as the gauge's own window
             case { Kind: "Support" }: Pick(_support, null); break;   // picked whole
+            case { Kind: "Durability" }: Pick(_durability, null); break;   // picked whole
             case { Kind: "NonCombat" }: Pick(_noncombat, null); break;   // picked whole
             case { Kind: "AppCard" } or { Kind: "Notices" }: (_picked, _pickedDebuff) = (null, null); ShowPick(); break;   // the card has no gold frame (OverlayCanvas.Card.cs)
             case { Kind: "Party" } b when _peers.Length > 0: Pick(_peers[0], b.Part); break;
@@ -432,6 +439,7 @@ public sealed partial class OverlayCanvas : Border
         : r == _raid ? new("Raid", part, null)
         : r == _ring ? new("Ring", null, null)
         : r == _support ? new("Support", null, null)
+        : r == _durability ? new("Durability", null, null)
         : r == _noncombat ? new("NonCombat", null, null)
         : r.Peer >= 0 ? new("Party", part, null)
         : part is null ? new("Plate", null, null)

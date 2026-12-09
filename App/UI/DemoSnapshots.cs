@@ -180,7 +180,7 @@ public sealed class DemoSnapshots
 
     static bool Same(Snapshot a, Snapshot b) =>
         a.Slots.SequenceEqual(b.Slots) && a.AwakeningChanged == b.AwakeningChanged && a.Gauge == b.Gauge && a.Groups.SetEquals(b.Groups)
-        && a.Buffs.SequenceEqual(b.Buffs) && a.Debuffs == b.Debuffs && a.Judgment == b.Judgment && a.Raid == b.Raid && a.Amsu == b.Amsu;
+        && a.Buffs.SequenceEqual(b.Buffs) && a.Debuffs == b.Debuffs && a.Judgment == b.Judgment && a.Raid == b.Raid && a.Amsu == b.Amsu && a.Durability == b.Durability;
 
     /// <summary>The buff bars: 뎀증 from 0 s (20 s), 공증 from 1 s (8 s), 아덴피증 from 3 s (12 s) and 초각스피증 from
     /// 5 s (10 s), 낙인 from 2 s (15 s, no timer: full); absent otherwise. One per <see cref="BuffKind"/>, in its order.</summary>
@@ -318,7 +318,7 @@ public sealed class DemoSnapshots
         var snap = new Snapshot(at, [.. SlotInfo.All.Select(State)], true, 0.6, All, [.. adenSlots ?? Aden])
         {
             Buffs = Buffs(at - Sec(4), 4), Debuffs = Debuffs(at - Sec(7), 7) with { Swap = new(at, at + Sec(3)) },
-            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars,
+            Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Durability = DurabilityLevel.Yellow, Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars,
             NonCombat = DemoNonCombat,
         };   // 심판 on, half its 6 s left; 줄 수 창 glowing
         var peer = snap with { AwakeningChanged = false, Gauge = 0.35 };

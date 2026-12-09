@@ -17,7 +17,7 @@ namespace GaugeOverlay.App.UI;
 public partial class SettingsWindow
 {
     const int RosterColumns = 3, RosterRows = 2;
-    const double RosterCardHeight = 132;
+    const double RosterCardHeight = 88;
     const string RosterLead = "원정대 캐릭터의 이번 주 숙제와 저장된 전투를 봅니다. 카드를 누르면 그 캐릭터의 전투가 아래에 나옵니다. " +
         "숙제 캡슐을 누르면 미완과 클리어가 바뀌고, 앱이 판단하지 못한 ?는 클리어가 됩니다. 자물쇠를 누르면 위쪽 고정 칸에 둡니다(최대 6명).";
     bool _rosterEdit, _rosterSettingsOpen;
@@ -36,11 +36,11 @@ public partial class SettingsWindow
         var box = new StackPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
         if (NameAskBox(hw) is { } ask) box.Children.Add(ask);   // the game menu's name couldn't be read (name-ask.plan.md)
         box.Children.Add(RosterOptions(listed.Count(c => c.Hidden)));
-        var pinned = split.Pinned.Select(c => RosterCard(hw, c, fights.GetValueOrDefault(c.Name), clears, c.Name == picked, true)).ToList();
+        var pinned = split.Pinned.Select(c => RosterCard(hw, c, clears, c.Name == picked, true)).ToList();
         box.Children.Add(RosterSection($"고정 {split.Pinned.Count}/{RecordBar.MaxPins}", true, _s.RosterPinsFolded, v => _s.RosterPinsFolded = v,
             split.Pinned.Select(c => c.Name).ToList(), picked, pinned, scroll: false,
             empty: "자물쇠를 누른 캐릭터가 여기에 고정됩니다."));
-        var rest = split.Rest.Select(c => RosterCard(hw, c, fights.GetValueOrDefault(c.Name), clears, c.Name == picked, false))
+        var rest = split.Rest.Select(c => RosterCard(hw, c, clears, c.Name == picked, false))
             .Concat(split.Orphans.Select(o => OrphanCard(o, o.Name == picked))).ToList();
         box.Children.Add(RosterSection($"캐릭터 {split.Rest.Count}명", false, _s.RosterRestFolded, v => _s.RosterRestFolded = v,
             [.. split.Rest.Select(c => c.Name), .. split.Orphans.Select(o => o.Name)], picked, rest, scroll: true,
@@ -142,6 +142,7 @@ public partial class SettingsWindow
         int pickedAt = names.ToList().IndexOf(picked ?? "");
         if (pickedAt >= RosterColumns * RosterRows)   // the picked card in view
             view.Loaded += (_, _) => view.ScrollToVerticalOffset(pickedAt / RosterColumns * (RosterCardHeight + Tokens.Space.Gap));
+        KeepScroll(view, "roster-" + title);   // after the picked card's: a place kept from before wins
         return panel;
     }
 
@@ -192,37 +193,36 @@ public partial class SettingsWindow
         FillRecords();
     }
 
-    /// <summary>A character's card: class emblem, name (접속 중), 직업각인 · item level, 전투력 in its role's colour with the role's mark,
-    /// the 숙제 capsules, and 기록 n · 이번 주 done/picked; the lock pins it.</summary>
-    UIElement RosterCard(HomeworkService? hw, HomeworkCharacter c, int fights, IReadOnlyList<HomeworkClear> clears, bool picked, bool pinned)
+    /// <summary>A character's card: class emblem, name (접속 중), 직업각인 · item level alongside 전투력, and the 숙제 capsules; the lock pins it.</summary>
+    UIElement RosterCard(HomeworkService? hw, HomeworkCharacter c, IReadOnlyList<HomeworkClear> clears, bool picked, bool pinned)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
         var name = new DockPanel { LastChildFill = true };
         name.Children.Add(Docked(PinButton(c.Name, pinned), Dock.Right));
         var title = new StackPanel { Orientation = Orientation.Horizontal };
-        title.Children.Add(new TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold, FontSize = Tokens.Font.Body + 1, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        title.Children.Add(new TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold, FontSize = Tokens.Font.Body, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         if (c.Name == hw?.Current) title.Children.Add(StatusTag("접속 중", Color.FromRgb(0x2E, 0xA0, 0x43)));
         if (c.Hidden) title.Children.Add(StatusTag("숨김", Color.FromRgb(0x6B, 0x6F, 0x76)));
         name.Children.Add(title);
         text.Children.Add(name);
         string build = c.Subclass ?? c.ClassName ?? "직업 모름";
-        text.Children.Add(Muted(new TextBlock { Text = c.ItemLevel is { } lv ? $"{build} · {lv}" : build, FontSize = Tokens.Font.Hint, TextTrimming = TextTrimming.CharacterEllipsis }));
+        var meta = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, Tokens.Space.Hair, 0, 0) };
+        meta.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
+        meta.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        meta.Children.Add(Muted(new TextBlock { Text = c.ItemLevel is { } lv ? $"{build} · {lv}" : build, FontSize = Tokens.Font.Hint, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }));
         if (CombatPowerBook.Shown(_s.CombatPower, c.Name, k => MenuPower.RoleIn(_chars.Classes, k)) is { } power)
-            text.Children.Add(PowerLine(power.Value, power.Role));
+        {
+            var powerLine = PowerLine(power.Value, power.Role, compact: true);
+            Grid.SetColumn(powerLine, 1);
+            meta.Children.Add(powerLine);
+        }
+        text.Children.Add(meta);
         var capsules = new WrapPanel { Margin = new(0, Tokens.Space.Tight, 0, 0) };
-        int done = 0;
         if (hw is not null)
             foreach (var pick in c.Picks)
                 if (hw.TagOf(c, pick, clears) is { } tag)
-                {
-                    if (tag.Done && !tag.Unsure) done++;
                     capsules.Children.Add(Capsule(hw, c, pick, tag));
-                }
         text.Children.Add(capsules);
-        text.Children.Add(Muted(new TextBlock
-        {
-            Text = $"기록 {fights}" + (c.Picks.Count > 0 && hw is not null ? $" · 이번 주 {done}/{c.Picks.Count}" : ""), FontSize = Tokens.Font.Hint, Margin = new(0, Tokens.Space.Tight, 0, 0),
-        }));
         return CardFace(c.Name, c.ClassName, text, picked, grey: false);
     }
 
@@ -234,8 +234,7 @@ public partial class SettingsWindow
             Children =
             {
                 new TextBlock { Text = o.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                Muted(new TextBlock { Text = "원정대에 없는 기록", FontSize = Tokens.Font.Hint }),
-                Muted(new TextBlock { Text = $"기록 {o.Fights}", FontSize = Tokens.Font.Hint, Margin = new(0, Tokens.Space.Tight, 0, 0) }),
+                Muted(new TextBlock { Text = "원정대에 없는 기록", FontSize = Tokens.Font.Hint, Margin = new(0, Tokens.Space.Hair, 0, 0) }),
             },
         };
         return CardFace(o.Name, null, text, picked, grey: true);
@@ -248,12 +247,12 @@ public partial class SettingsWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         if (Emblems.For(className) is { } emblem)
-            grid.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 34, Height = 34, Margin = new(0, 2, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Top });
+            grid.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 26, Height = 26, Margin = new(0, 2, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Top });
         Grid.SetColumn((UIElement)text, 1);
         grid.Children.Add(text);
         var border = new Border
         {
-            Child = grid, CornerRadius = new(Tokens.Radius.Card), Padding = new(Tokens.Space.Gap + 2), Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Gap),
+            Child = grid, CornerRadius = new(Tokens.Radius.Card), Padding = new(Tokens.Space.Gap), Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Gap),
             Height = RosterCardHeight, BorderThickness = new(picked ? 2 : 1), Opacity = grey ? 0.6 : 1,
         };
         border.SetResourceReference(Border.BackgroundProperty, Themes.CardBrushKey);
@@ -272,15 +271,24 @@ public partial class SettingsWindow
     };
 
     /// <summary>전투력 as the game shows it: the role's mark and the number in the role's colour (orange 딜러, green 서포터).</summary>
-    static StackPanel PowerLine(double value, Role role)
+    static StackPanel PowerLine(double value, Role role, bool compact = false)
     {
         var ink = HomeworkWindow.RoleBrush(role);
-        var icon = RoleIcon.Of(role, ink, 12);
-        icon.Margin = new(0, 0, Tokens.Space.Tight, 0);
+        var icon = RoleIcon.Of(role, ink, compact ? 11 : 12);
+        icon.Margin = new(0, 0, compact ? Tokens.Space.Hair : Tokens.Space.Tight, 0);
         return new StackPanel
         {
-            Orientation = Orientation.Horizontal, Margin = new(0, Tokens.Space.Hair, 0, 0), ToolTip = role == Role.서포터 ? "전투력 (서포터)" : "전투력 (딜러)",
-            Children = { icon, new TextBlock { Text = MenuPower.Text(value), Foreground = ink, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center } },
+            Orientation = Orientation.Horizontal, Margin = compact ? new(Tokens.Space.Gap, 0, 0, 0) : new(0, Tokens.Space.Hair, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, ToolTip = role == Role.서포터 ? "전투력 (서포터)" : "전투력 (딜러)",
+            Children =
+            {
+                icon,
+                new TextBlock
+                {
+                    Text = MenuPower.Text(value), Foreground = ink, FontWeight = FontWeights.SemiBold,
+                    FontSize = compact ? Tokens.Font.Hint : Tokens.Font.Body, VerticalAlignment = VerticalAlignment.Center,
+                },
+            },
         };
     }
 
@@ -406,7 +414,7 @@ public partial class SettingsWindow
         var face = new StackPanel { Orientation = Orientation.Horizontal };
         face.Children.Add(Muted(new TextBlock { Text = _rosterSettingsOpen ? "▾" : "▸", Width = 14, VerticalAlignment = VerticalAlignment.Center }));
         face.Children.Add(new TextBlock { Text = "설정", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
-        face.Children.Add(Muted(new TextBlock { Text = "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 실시간 비교 · 다른 캐릭터 접속 창에 숙제 표시 · 난이도 색", FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
+        face.Children.Add(Muted(new TextBlock { Text = "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 고른 기록이 없으면 최신과 비교 · 다른 캐릭터 접속 창에 숙제 표시 · 난이도 색", FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
         var header = new Button
         {
             Content = face, HorizontalAlignment = HorizontalAlignment.Left, Padding = new(Tokens.Space.Hair), Margin = new(0, Tokens.Space.Block, 0, 0),

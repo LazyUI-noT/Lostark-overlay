@@ -17,7 +17,7 @@ public static partial class ProofKey
     /// <summary>Demo only (`--records-proof`): a throwaway key, so no proof.key is made for a screenshot.</summary>
     public static byte[]? Demo { get; set; }
 
-    static string Path => System.IO.Path.Combine(AppPaths.Local, "proof.key");
+    static string Path => System.IO.Path.Combine(AppPaths.Machine, "proof.key");   // this PC's, never moved (DataLayout.MachineFiles)
 
     static byte[]? Load()
     {
@@ -26,7 +26,7 @@ public static partial class ProofKey
             // A file that doesn't unprotect (cut short, another Windows user, a reset password): a new key; its proofs go to B.
             if (File.Exists(Path) && Unprotect(File.ReadAllBytes(Path)) is { Length: 32 } saved) return saved;
             byte[] key = RandomNumberGenerator.GetBytes(32);
-            Directory.CreateDirectory(AppPaths.Local);
+            Directory.CreateDirectory(AppPaths.Machine);
             string temp = Path + ".tmp";
             File.WriteAllBytes(temp, Protect(key) ?? throw new IOException("CryptProtectData failed"));
             File.Move(temp, Path, overwrite: true);   // whole or not at all

@@ -31,6 +31,10 @@ public sealed record Snapshot(
 
     /// <summary>암흑수류탄 on the boss (amsu.design.md); null while its switch is off. The 암수 창 counts down from it (Amsu.View).</summary>
     public AmsuState? Amsu { get; init; }
+    /// <summary>Detected weapon (sword) durability level at the top-right HUD (None/Yellow/Red; pickaxe ignored).</summary>
+    public DurabilityLevel Durability { get; init; }
+    /// <summary>True while a fight is actively running (전분 timer counting): hides yellow durability when set to OutOfCombat.</summary>
+    public bool DurabilityInBattle { get; init; }
     /// <summary>The 그림자 레이드 gimmick's boss HP (ShadowHp) while it is up and its raid's 기믹 체력 switch is on; null otherwise.</summary>
     public ShadowView? Shadow { get; init; }
     /// <summary>대난투 is up (its number read, ShadowRead), whatever the display switch: no boss bar or name then, which

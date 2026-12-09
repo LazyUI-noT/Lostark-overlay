@@ -179,7 +179,7 @@ public partial class SettingsWindow
             "보스 이름으로 관문을 알아봅니다. 끄면 아래에서 고른 관문을 씁니다. 트레이 메뉴의 레이드와 같습니다."), s => s.Raids.Auto, (s, v) => s.Raids.Auto = v));
         if (r.Auto) q.Children.Add(RaidData.Find(RaidGates, _raidSeen) is { } seen
             ? Row("지금 인식", RaidBadgeView.Of(seen.Raid, _raidSeenDifficulty), Value(RaidData.Label(seen)))
-            : _dungeonSeen is { Kind: not DungeonKind.Guardian } && (_dungeonSeen.Title is not null || _dungeonSeen.Difficulty is not null)
+            : _dungeonSeen is { Kind: DungeonKind.Raid } && (_dungeonSeen.Title is not null || _dungeonSeen.Difficulty is not null)
                 ? Row("지금 인식", RaidBadgeView.Of(_dungeonSeen.Title, _dungeonSeen.Difficulty), Value($"{_dungeonSeen.Title} · 관문 인식 전"))   // entrance: the raid and difficulty from the panel, the gate once its boss shows
                 : Row("지금 인식", Value("인식 안 됨")));
         else q.Children.Add(Row("관문", GateCombo()));

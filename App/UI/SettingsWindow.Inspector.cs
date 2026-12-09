@@ -133,7 +133,7 @@ public partial class SettingsWindow
     /// <summary>The inspector for <paramref name="box"/> (null: nothing picked, the overlay as a whole).</summary>
     void ShowInspector(CanvasBox? box)
     {
-        if (InfoCanvas && box?.Kind is not ("NonCombat" or "AppCard" or "Notices")) box = NonCombatBox;   // nothing picked: 캐릭 정보 오버레이
+        if (InfoCanvas && box?.Kind is not ("NonCombat" or "AppCard" or "Notices" or "Durability")) box = NonCombatBox;   // nothing picked: 캐릭 정보 오버레이
         _inspected = box;
         var (title, about, panels) = InspectorFor(box);
         InspectorHead.Children.Clear();
@@ -161,7 +161,7 @@ public partial class SettingsWindow
                 // The chip's text (편집 중's 직업각인, edit-follows-pick.plan.md); what isn't in a profile says so after it.
                 "Skills" => $"{BadgeText()}에 적용 · {SkillColorsNote}",
                 "Plate" => $"{BadgeText()}에 적용 · 쿨 진행과 남은 쿨은 이 프로필의 직업각인마다 저장됩니다.",
-                "BuffBar" => $"{ProfileBadge.ProfileText(_s.ActiveProfile)}: 모든 직업각인에 적용",   // 버프 막대 is one per profile (user, 2026-11-13)
+                "BuffBar" or "Durability" => $"{ProfileBadge.ProfileText(_s.ActiveProfile)}: 모든 직업각인에 적용",   // 버프 막대 & 내구도 are one per profile
                 "Party" => $"자리: {ProfileBadge.ProfileText(_s.ActiveProfile)} · 모양: 클래스마다 저장",
                 // 줄 수 창's look and 디버프 숨김 are one per profile (user, 2026-11-14); the windows' spots stay per 직업각인.
                 "Raid" => $"자리: {BadgeText()} · 모양: {ProfileBadge.ProfileText(_s.ActiveProfile)}",
@@ -262,6 +262,8 @@ public partial class SettingsWindow
                 return ("캐릭 정보 오버레이", "전투력과 변경점, 스킬 정보 값입니다. 트레이 메뉴의 스킬 정보로도 켭니다. 편집 중에는 예시가 보입니다.", [_secNonCombat]);
             case { Kind: "Support" }:
                 return ("체력 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
+            case { Kind: "Durability" }:
+                return ("내구도", "무기 내구도가 노랑(손상)이나 빨강(파손)일 때 캐릭터 위에 경고합니다.", [_secDurability]);
             case { Kind: "Party" }:
                 return ("파티원 창", "파티원 칸의 모양입니다. 프로필과 클래스마다 따로 저장됩니다.", [_secMembers]);
             case { Kind: "Plate" }:
@@ -282,6 +284,7 @@ public partial class SettingsWindow
         "Judgment" => AreaJudgment,
         "Amsu" => AreaAmsu,
         "Support" => AreaSupportHp,
+        "Durability" => AreaDurability,
         "NonCombat" => AreaNonCombat,
         "AppCard" => AreaAppCard,
         "Notices" => AreaNotices,

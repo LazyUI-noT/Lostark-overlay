@@ -30,8 +30,9 @@ public static class MeterAreas
     /// <summary>The whole game area when a search for the 전분 panel is due (<see cref="PanelSearch.Due"/>: no spot, or one that
     /// stopped reading while in a dungeon, <paramref name="dungeonRead"/> or a boss bar lately) and <see cref="SearchEvery"/> has
     /// passed since <paramref name="last"/>; else null. Never while the HUD is voted hidden (a cutscene or loading screen hides
-    /// 전분 too; user, 2026-12-03: it was searched every 3 s through them); an HUD not voted yet doesn't stop it.</summary>
-    public static PixelRect? Search(in StepView v, bool hasSpot, int misses, bool dungeonRead, TimeSpan last) =>
-        !Paused(v) && PanelSearch.Due(hasSpot, misses, v.Presence.BossSeen, dungeonRead || v.InDungeon, v.Due) && StepDue.Elapsed(v.Due, last, SearchEvery)
+    /// 전분 too; user, 2026-12-03: it was searched every 3 s through them) or in non-raid content that has no 전분 panel
+    /// (<paramref name="noMeter"/>: 천상, 지옥, 나락, 카던); an HUD not voted yet doesn't stop it.</summary>
+    public static PixelRect? Search(in StepView v, bool hasSpot, int misses, bool dungeonRead, TimeSpan last, bool noMeter = false) =>
+        !noMeter && !Paused(v) && PanelSearch.Due(hasSpot, misses, v.Presence.BossSeen, dungeonRead || v.InDungeon, v.Due) && StepDue.Elapsed(v.Due, last, SearchEvery)
             ? new PixelRect(v.Vp.X, v.Vp.Y, v.Vp.Width, v.Vp.Height) : null;
 }

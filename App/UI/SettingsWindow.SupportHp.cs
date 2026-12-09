@@ -75,7 +75,7 @@ public partial class SettingsWindow
         if (h.Icon)
             p.Children.Add(Defaulted(SliderRow("아이콘 크기", SupportHpSettings.MinIconScale * 100, SupportHpSettings.MaxIconScale * 100,
                 Math.Round(h.SafeIconScale * 100), 10, v => $"{v:0}%", v => h.IconScale = Math.Round(v) / 100, Changed,
-                "100%가 막대 두께에 맞춘 크기입니다. 막대보다 크면 막대 가운데에 맞추고 파티원 사이를 넓힙니다."),
+                "100%가 막대 두께와 같은 크기입니다. 100%보다 커도 막대 사이 간격은 넓히지 않습니다."),
                 s => s.SupportHp.IconScale, (s, v) => s.SupportHp.IconScale = v));
 
         p.Children.Add(DefaultedCheck(Check("파티 번호", h.Number, v => { h.Number = v; again(); }, Changed, "게임 파티 창의 번호를 가장자리에 씁니다."),

@@ -141,6 +141,7 @@ public partial class App
             _app._amsu.Update(me);
             _app._ring.Update(me);
             _app._support.Update(me);
+            _app._durability.Update(me);
             UpdateNonCombat(mine);
             _app._raid.Update(mine is not null ? new Player("", _hiddenStatus is not null && mine.Meter is not null ? mine with { Raid = _hiddenStatus } : mine) : null);
             _app._meter.Update(me);

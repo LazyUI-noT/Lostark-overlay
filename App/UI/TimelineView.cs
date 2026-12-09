@@ -246,6 +246,19 @@ sealed partial class TimelineView : FrameworkElement
         set { _useIcons = value; InvalidateVisual(); }
     }
 
+    /// <summary>The fight has icons: the [아이콘|키] switch shows under the 내 스킬 label (user, 2026-12-08: moved from the top bar).</summary>
+    public bool HasIcons
+    {
+        get => _hasIcons;
+        set { _hasIcons = value; InvalidateVisual(); }
+    }
+
+    bool _hasIcons;
+    Rect _laneSwitch = Rect.Empty;   // where the switch was drawn, for the click
+
+    /// <summary>A half of the switch clicked: true for 아이콘, false for 키.</summary>
+    public event Action<bool>? IconsPicked;
+
     protected override Size MeasureOverride(Size available) =>
         new(double.IsInfinity(available.Width) ? 600 : available.Width, Natural);
 
@@ -539,8 +552,9 @@ sealed partial class TimelineView : FrameworkElement
     {
         Text(dc, $"{Open} 내 스킬", new(0, y + 12), 11, fg, opacity: 0.8);
         // A [Test] fight's skills come from a class proposed from its icons, not yet confirmed in 편집 (plan, decided 3).
-        if (r.MyClassName == RecordCharacter.TestClass && r.ProposedClass is { } proposed)
-            Text(dc, $"추천 {proposed}", new(0, y + 28), 9, fg, opacity: 0.6, width: LabelW - 4);
+        bool proposedShown = r.MyClassName == RecordCharacter.TestClass && r.ProposedClass is not null;
+        if (proposedShown) Text(dc, $"추천 {r.ProposedClass}", new(0, y + 28), 9, fg, opacity: 0.6, width: LabelW - 4);
+        DrawLaneSwitch(dc, y + (proposedShown ? 44 : 32) * _font, fg);
         dc.DrawLine(Faint(fg, 0.12), new(LabelW, y + SkillH), new(LabelW + PlotW, y + SkillH));
         dc.PushClip(new RectangleGeometry(new(LabelW, y, PlotW, SkillH)));
         var chip = Faint(fg, 0.25).Brush;
@@ -574,6 +588,28 @@ sealed partial class TimelineView : FrameworkElement
         foreach (int i in hovered) Draw(i);
         dc.Pop();
     }
+
+    /// <summary>[아이콘|키] under the 내 스킬 label, the picked half filled; only where the fight has icons.</summary>
+    void DrawLaneSwitch(DrawingContext dc, double y, Brush fg)
+    {
+        _laneSwitch = Rect.Empty;
+        if (!_hasIcons) return;
+        double left = 40 * _font, right = 24 * _font, h = 16 * _font;   // 아이콘 · 키: each half fits its word
+        var box = new Rect(Tokens.Space.Gap, y, left + right, h);
+        var on = Frozen(new SolidColorBrush(Mine));
+        var picked = _useIcons ? new Rect(box.X, y, left, h) : new Rect(box.X + left, y, right, h);
+        dc.DrawRoundedRectangle(on, null, picked, 4, 4);
+        dc.DrawRoundedRectangle(null, Faint(fg, 0.45), box, 4, 4);
+        var ink = _lightBg ? Brushes.White : Brushes.Black;
+        void Label(string text, double x, double w, double wide, bool lit) =>
+            Text(dc, text, new(x + Math.Max(0, (w - wide * _font) / 2), y + 1), 9, lit ? ink : fg, bold: lit, opacity: lit ? 1 : 0.75, width: w);
+        Label("아이콘", box.X, left, 30, _useIcons);
+        Label("키", box.X + left, right, 10, !_useIcons);
+        _laneSwitch = box;
+    }
+
+    /// <summary>The switch's half under <paramref name="at"/>: true for 아이콘, false for 키, null off it.</summary>
+    bool? LaneSwitchAt(Point at) => !_skillsFolded && _laneSwitch.Contains(at) ? at.X < _laneSwitch.X + 40 * _font : null;
 
     const string Open = "▾", Shut = "▸";
 

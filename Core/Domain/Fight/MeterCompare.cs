@@ -2,7 +2,7 @@ namespace GaugeOverlay.Core.Domain;
 
 /// <summary>The meter's 비교 line (lostark-api.plan.md phase 6): a saved fight of the same raid (<see cref="Timeline.SameRaid"/>)
 /// and character, its my-DPS drawn dashed under my live line on the same 전분 seconds. 자동 = the most recent, failed fights
-/// included; 선택 = one picked with 「미터기 비교」, kept per character × raid (<see cref="Settings.MeterCompare"/>) until
+/// included; 선택 = one ticked 실시간 비교 in the list, kept per character × raid (<see cref="Settings.MeterCompare"/>) until
 /// 「자동으로」. Pure.</summary>
 public static class MeterCompare
 {
@@ -60,26 +60,11 @@ public static class MeterCompare
     public static string? InUse(IReadOnlyList<(string File, FightRecord Record)> records, IReadOnlyDictionary<string, string> picks, FightRecord r, bool newest = true) =>
         CanChoose(r) ? Pick(records, r.Character, r.Gate, r.Difficulty, picks.GetValueOrDefault(KeyOf(r)), newest)?.File : null;
 
-    /// <summary>The list's 비교 clicked on <paramref name="row"/> (user, 2026-12-06: the per-row 실시간 비교 is gone; the fight
-    /// ticked 비교 is the meter's pick for its character × raid, kept). <paramref name="compare"/>: the rows ticked for the
-    /// timeline now; <paramref name="name"/>: the row's file in its store; <paramref name="pickedRow"/>: the row of the raid's
-    /// saved pick when listed; <paramref name="canPick"/>: false for an imported or unsaved fight. A ticked row (in the list or
-    /// the saved pick) is unticked and stops being the pick. An unticked one is added; with nothing ticked yet, the raid's pick
-    /// joins it first (so the second tick opens the timeline as before), and with no pick listed it becomes the pick.</summary>
-    public static (List<string> Compare, Dictionary<string, string> Picks) Click(IReadOnlyList<string> compare,
-        IReadOnlyDictionary<string, string> picks, FightRecord r, string row, string name, string? pickedRow, bool canPick)
-    {
-        var list = compare.ToList();
-        bool chosen = canPick && IsChosen(picks, r, name);
-        if (list.Contains(row) || chosen)
-        {
-            list.Remove(row);
-            return (list, chosen ? Auto(picks, r) : new(picks));
-        }
-        if (list.Count == 0 && pickedRow is not null && pickedRow != row) list.Add(pickedRow);
-        list.Add(row);
-        return (list, canPick && CanChoose(r) && pickedRow is null ? Choose(picks, r, name) : new(picks));
-    }
+    /// <summary>The list's 실시간 비교 clicked on a fight (user, 2026-12-08: the list's tick is the meter's pick only; timeline
+    /// 비교 lives on the timeline page): the picked fight lets go, another becomes its character × raid's pick, in a new map.
+    /// <paramref name="name"/>: the fight's file in its store.</summary>
+    public static Dictionary<string, string> Toggle(IReadOnlyDictionary<string, string> picks, FightRecord r, string name) =>
+        IsChosen(picks, r, name) ? Auto(picks, r) : CanChoose(r) ? Choose(picks, r, name) : new(picks);
 
     /// <summary>The raid's pick dropped, in a new map.</summary>
     public static Dictionary<string, string> Auto(IReadOnlyDictionary<string, string> picks, FightRecord r)

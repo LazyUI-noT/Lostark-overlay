@@ -21,7 +21,7 @@ public partial class App : Application
     /// <see cref="OnUnhandled"/> is hooked, so it is shown here; never the zip copy's folders as a fallback.</summary>
     static App()
     {
-        if (!PackageIdentity.IsPackaged) return;
+        if (!PackageIdentity.IsPackaged) { UsePortableFolder(); return; }   // the zip copy's data folder beside the exe (App.Data.cs)
         try { UsePackageFolders(); }
         catch (Exception ex)
         {
@@ -53,6 +53,7 @@ public partial class App : Application
 
         // --updated: started by the old version after an update, which may still be exiting: wait for its lock.
         if (!AcquireSingleInstance(e.Args.Contains("--updated") ? UpdateHandover : TimeSpan.Zero)) { TellAlreadyRunning(); Shutdown(); return; }
+        ApplyPendingImport();   // a 백업 가져오기 left for this start, before anything loads (App.Data.cs)
         if (PackageIdentity.IsPackaged) OfferImport();
         StartApp();
     }
@@ -82,6 +83,7 @@ public partial class App : Application
 
     bool AcquireSingleInstance(TimeSpan wait)
     {
+        if (_earlyLock is { } early) { _instance = early; return true; }   // taken for a portable move (App.Data.cs)
         var mutex = new Mutex(true, Core.Data.AppPaths.InstanceName(Core.Data.AppPaths.DataDir), out bool created);
         if (!created && wait > TimeSpan.Zero)
         {
@@ -135,6 +137,7 @@ public partial class App : Application
     OverlayWindow _raid = null!;   // 설정 → 레이드: the boss bar count
     OverlayWindow _meter = null!;   // DPS 미터기
     OverlayWindow _support = null!;   // 체력 창: my party's HP
+    OverlayWindow _durability = null!;   // 내구도 창: weapon durability warning over the character
     OverlayWindow _ring = null!;   // 기력·충격 창: 브레이커's ring
     OverlayWindow _noncombat = null!;   // 비전투 오버레이: the chosen skills' numbers outside dungeons
     bool _noncombatShows;   // NonCombatVisibility's answer now (AppSession steps it with each snapshot)
@@ -147,7 +150,7 @@ public partial class App : Application
     IReadOnlyList<RaidGate> _raidGates = [];   // Profiles/raids.json
     string? _raidSeen;   // the gate 자동 인식 recognises now
     /// <summary>The windows besides yours that follow it: the party slots and the buff bars'.</summary>
-    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring, _support, _noncombat];
+    IEnumerable<OverlayWindow> Others => [.. _peers, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _meter, _ring, _support, _durability, _noncombat];
     bool AnyDragging => _overlay.Dragging || Others.Any(w => w.Dragging);
     SettingsWindow _settingsWindow = null!;
     AdjustLayer _layer = null!;
@@ -197,6 +200,7 @@ public partial class App : Application
         _meter = new OverlayWindow(settings, meter: true);
         _ring = new OverlayWindow(settings, ring: true);
         _support = new OverlayWindow(settings, support: true);
+        _durability = new OverlayWindow(settings, durability: true);
         _noncombat = new OverlayWindow(settings, noncombat: true);
         _shadow = OverlayTextWindow.InBar(settings);
         _shadowDealt = OverlayTextWindow.Label(settings, textShare: 0.6, OverlayTextWindow.ShadowPart);   // about the size of the gimmick's number
@@ -467,6 +471,7 @@ public partial class App : Application
         bool outside = OverlayVisibility.Show(editMode: _overlay.EditMode, mode: o.Mode(), ownForeground: _ownForeground,
             gameForeground: _gameForeground || _gameBehind, hudVisible: _hudVisible, auto: OverlayAuto.게임앞, inDungeon: true, firstRunDone: _settings.FirstRunDone,
             canvasShown: canvas) && FocusAllows;
+        _durability.Visibility = outside && TrayToggles.IsShown(_settings, OverlayPart.Durability) ? Visibility.Visible : Visibility.Hidden;
         // Opened from the tray (스킬 정보) it shows anywhere, in a dungeon or with the HUD hidden too, under 오버레이 표시's rule.
         var noncombat = outside && _settings.NonCombat.On && (_noncombatShows || _overlay.EditMode) || _skillInfoOpen && InfoOverlaysMayShow ? Visibility.Visible : Visibility.Hidden;
         if (noncombat != _noncombat.Visibility) Trace.WriteLine($"[vis] 캐릭 정보 {(noncombat == Visibility.Visible ? "shown" : "hidden")}: game in front {_gameForeground}, behind {_gameBehind}, 설정 {_ownForeground}, loading timer {_noncombatShows}, 스킬 정보 {_skillInfoOpen}");
@@ -477,7 +482,11 @@ public partial class App : Application
         if (!tagsSeen && _homeworkTags is { IsVisible: true } tags) tags.Hide();
         else if (tagsSeen && _homeworkTags is { IsVisible: false }) _replayTags?.Invoke();
         if (show) { _overlay.BringToFront(); foreach (var w in Others) w.BringToFront(); }
-        else if (_meter.Visibility == Visibility.Visible) _meter.BringToFront();
+        else
+        {
+            if (_meter.Visibility == Visibility.Visible) _meter.BringToFront();
+            if (_durability.Visibility == Visibility.Visible) _durability.BringToFront();
+        }
         // No snapshot comes with the game gone or away: the labels over the game must not stay behind.
         if (!show && _meter.Visibility != Visibility.Visible) { _shadow.Update(null, false); _shadowDealt.Update(null, false); _bossHp.Update(null, false); }
         _tray.SetOverlayVisible(_settings.Overlay.Visible);

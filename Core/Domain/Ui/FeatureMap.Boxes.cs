@@ -59,6 +59,7 @@ public static partial class FeatureMap
         "peers" => OverlayPart.Party,
         "supporthp" => OverlayPart.Support,
         "noncombat" => OverlayPart.NonCombat,
+        "durability" => OverlayPart.Durability,
         _ => null,
     };
 
@@ -150,6 +151,7 @@ public static partial class FeatureMap
         new("boss", "보스 체력", Raid, 1, null, OffRead, Show),
         new("dungeon", "콘텐츠 인식", Raid, 1, null, OffOn),
         new("amsu", "암수", Raid, 1, null, OffRead, Show),
+        new("durability", "내구도", Homework, 2, null, OffOn),
         new("char", "캐릭터 이름 인식", Homework, 1, null, OffOn),
         // settings-access.plan.md B (user, 2026-11-11): without a key no new names, no 전투력, and no 숙제 on a new install.
         new("api", "로아 API 키", Homework, 1) { Note = "없으면 새 캐릭터 등록 · 전투력 없음" },
@@ -178,7 +180,7 @@ public static partial class FeatureMap
     public static IReadOnlyList<MapEdge> Edges { get; } =
     [
         new("g-jeonbun", "meter"), new("skill", "skillview"), new("boss", "shadow"), new("g-hud", "skill"),
-        new("g-hud", "aden"), new("g-hud", "ring"), new("g-hud", "amsu"), new("g-hud", "partypanel"), new("partypanel", "supporthp"), new("g-buff", "buff"), new("g-buff", "judg"), new("g-debuff", "amsu"), new("g-debuff", "buff", Label: "낙인"), new("cls", "icons"),
+        new("g-hud", "aden"), new("g-hud", "ring"), new("g-hud", "amsu"), new("g-hud", "durability"), new("g-hud", "partypanel"), new("partypanel", "supporthp"), new("g-buff", "buff"), new("g-buff", "judg"), new("g-debuff", "amsu"), new("g-debuff", "buff", Label: "낙인"), new("cls", "icons"),
         new("skill", "rec", Label: "사용 기록"), new("skill", "icons"), new("buff", "buffrows"), new("meter", "rec", Label: "내 전분", Without: ["skill"]),
         new("meter", "rec", Party: true, Label: "파티원 전분"), new("dungeon", "rec"), new("buff", "cover"), new("cover", "buffrows"),
         new("boss", "count"), new("boss", "debuff"), new("boss", "hw"), new("dungeon", "hw"), new("char", "hw"),
@@ -205,6 +207,7 @@ public static partial class FeatureMap
         "g-jeonbun" => On(s.Meter.On),
         "boss" => !s.Raids.BossHpRead ? BoxState.Off : s.Raids.BossHpEasy ? BoxState.On : BoxState.Hidden,
         "amsu" => TrayToggles.State(s, OverlayPart.Amsu),
+        "durability" => On(s.Durability.On),
         "supporthp" => On(TrayToggles.IsShown(s, OverlayPart.Support)),
         "noncombat" => On(TrayToggles.IsShown(s, OverlayPart.NonCombat)),
         "ring" => On(s.Ring.On),

@@ -9,16 +9,16 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>The 전투 기록 list's parts added on 2026-12-06 (user): the ticks, the 실시간 비교 switch,
-/// the meter pick through 비교, and the 투사 · 강투 · 잔혈 tag. The columns, their title rows and the filter row since 2026-12-07:
+/// <summary>The 전투 기록 list's parts added on 2026-12-06 (user): the ticks, the 고른 기록이 없으면 최신과 비교 switch,
+/// the meter pick through the row's 실시간 비교, and the 투사 · 강투 · 잔혈 tag. The columns, their title rows and the filter row since 2026-12-07:
 /// SettingsWindow.RecordColumns.cs.</summary>
 public partial class SettingsWindow
 {
     readonly HashSet<string> _selected = [];
     IReadOnlyList<(string File, FightRecord Record)> _allRows = [];
 
-    const string MeterCompareHelp = "DPS 미터기 선그래프에 같은 레이드 · 관문 · 난이도의 지난 전투를 점선으로 겹칩니다. "
-        + "목록에서 비교를 체크한 전투가 있으면 그 전투를 쓰고, 없으면 가장 최근 전투를 씁니다. 끄면 비교를 체크한 전투만 겹칩니다.";
+    const string MeterCompareHelp = "목록에서 실시간 비교를 체크한 전투가 없으면 DPS 미터기 선그래프에 같은 레이드 · 관문 · 난이도의 가장 최근 전투를 점선으로 겹칩니다. "
+        + "끄면 체크한 전투만 겹칩니다.";
 
     /// <summary>The raid filter and the selection start over (another chip, the page entered again).</summary>
     void ResetListPicks()
@@ -27,24 +27,12 @@ public partial class SettingsWindow
         _selected.Clear();
     }
 
-    /// <summary>The row of <paramref name="r"/>'s raid whose fight is the meter's saved pick, listed or not (another tab or the
-    /// filter may hide it: it still joins the compare, not replaced unseen).</summary>
-    string? PickedRow(FightRecord r) =>
-        _allRows.FirstOrDefault(x => !IsImported(x.File) && x.Record.Character == r.Character && x.Record.Gate == r.Gate
-            && x.Record.Difficulty == r.Difficulty && MeterCompare.IsChosen(_s.MeterCompare, x.Record, StoreOf(x.File).File)).File;
-
-    /// <summary>비교 on a row: the timeline's compare list and the meter's pick together (<see cref="MeterCompare.Click"/>).</summary>
-    void CompareClicked(string file, FightRecord r, bool canPick)
+    /// <summary>실시간 비교 on a row (user, 2026-12-08): the meter's pick for the fight's character × raid, and nothing else;
+    /// timeline 비교 is on the timeline page.</summary>
+    void MeterPickClicked(FightRecord r, string name)
     {
-        var name = StoreOf(file).File;
-        var (list, picks) = MeterCompare.Click(_compare, _s.MeterCompare, r, file, name, canPick ? PickedRow(r) : null, canPick);
-        _compare.Clear();
-        _compare.AddRange(list);
-        if (!picks.OrderBy(x => x.Key).SequenceEqual(_s.MeterCompare.OrderBy(x => x.Key)))
-        {
-            _s.MeterCompare = picks;
-            Changed();
-        }
+        _s.MeterCompare = MeterCompare.Toggle(_s.MeterCompare, r, name);
+        Changed();
         FillRecords();
     }
 

@@ -27,6 +27,13 @@ public partial class SettingsWindow
             var a = Target.Amsu;
             return !a.On ? "꺼짐" : !a.Show ? "표시 안 함 (읽기는 함)" : $"{a.Look} · 경고 {(a.WarnSeconds > 0 ? $"{a.WarnSeconds}초 미만" : "끔")}";
         });
+        AddSummary(AreaDurability, AreaDurability, () =>
+        {
+            var d = Target.Durability;
+            if (!d.On) return "꺼짐";
+            string y = d.YellowMode switch { DurabilityYellowMode.OutOfCombat => "노랑 비전투", DurabilityYellowMode.Always => "노랑 항상", _ => "노랑 끔" };
+            return $"{y} · 빨강 {(d.RedEnabled ? "항상" : "끔")} · {d.Width * 100:0}%";
+        });
         AddSummary(AreaMeter, "미터기 읽기", () =>
         {
             var m = _s.Meter;

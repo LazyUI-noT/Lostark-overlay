@@ -106,9 +106,9 @@ public partial class App
                 if (_recorder.Finish() is { } dropped) Trace.WriteLine($"[records] fight dropped ({dropped.Gate ?? "?"}, {dropped.Duration:0}s): 전투 기록 off");
                 return;
             }
-            // Any dungeon but a guardian raid (user, 2026-11-03): its panel read, or unread with a boss bar (saved as 알 수 없음,
+            // Any raid dungeon (user, 2026-11-03; guardian raids and non-raid contents like 천상/지옥/나락/카던 excluded): its panel read, or unread with a boss bar (saved as 알 수 없음,
             // named in 편집). The 전분 timer alone (a dummy, the field) starts nothing.
-            bool inRaid = _latest?.Dungeon is { } dungeon ? dungeon.Kind != DungeonKind.Guardian : status.Boss.Max is not null;
+            bool inRaid = _latest?.Dungeon is { } dungeon ? dungeon.Kind == DungeonKind.Raid : status.Boss.Max is not null;
             if (inRaid != _recorder.InRaid)
                 Trace.WriteLine($"[records] in raid: {inRaid} (dungeon {_latest?.Dungeon?.Kind.ToString() ?? "unread"}, boss bar {(status.Boss.Max is null ? "unread" : "read")})");
             _recorder.InRaid = inRaid;
@@ -166,7 +166,7 @@ public partial class App
         Task<string?> SaveRecord(FightRecord fight, Task<string?>? rejoin = null)
         {
             var dungeon = _latest?.Dungeon;
-            if (dungeon?.Kind == DungeonKind.Guardian) { Trace.WriteLine("[records] guardian raid: not saved"); return Task.FromResult<string?>(null); }
+            if (dungeon?.Kind is DungeonKind.Guardian or DungeonKind.NonRaid) { Trace.WriteLine($"[records] {dungeon.Kind} ({dungeon.Title}): not saved"); return Task.FromResult<string?>(null); }
             long? hp = BossBook.FightHp(fight.Boss);   // one per gate and difficulty: names the fight once learned
             if (RaidData.ByHp(HpGates(), hp) is var (shipped, level))   // a gate raids.json knows by HP: its own name
                 return Store(fight with { Gate = RaidData.Label(shipped), Difficulty = level }, rejoin);

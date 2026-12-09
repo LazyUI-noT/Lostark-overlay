@@ -24,6 +24,7 @@ public class ProfileEntry
     /// <summary>암수, 단심 (all their settings) and the meter's 버프 적용률 막대 투명도 (profile-looks.plan.md). Null in a file
     /// from before them: <c>SettingsStore.Normalize</c> fills today's.</summary>
     public AmsuSettings? Amsu { get; set; }
+    public DurabilitySettings? Durability { get; set; }
     public JudgmentSettings? Judgment { get; set; }
     public double? MeterBarOpacity { get; set; }
     /// <summary>The meter window's look (null in an older file: filled with today's).</summary>
@@ -62,7 +63,7 @@ public class ProfileEntry
     internal static readonly IReadOnlyList<string> Places =
     [
         nameof(Overlay), nameof(BuffsDetached), nameof(BuffsSide), nameof(Buffs), nameof(BuffBars), nameof(BuffCells),
-        nameof(MeterPlace), nameof(DebuffPlace), nameof(RaidPlace), nameof(DebuffBoxes), nameof(GaugePlace), nameof(GaugeUpright),
+        nameof(MeterPlace), nameof(DebuffPlace), nameof(RaidPlace), nameof(DebuffBoxes), nameof(GaugePlace), nameof(GaugeUpright), nameof(Durability),
     ];
 
     /// <summary>The properties each look covers: what <see cref="TakeLook"/> sets; keep the two in step.</summary>
@@ -90,6 +91,7 @@ public class ProfileEntry
         (MeterPlace, DebuffPlace, RaidPlace) = (WindowPlace.Of(s.Meter), WindowPlace.Of(s.Debuffs), WindowPlace.Of(s.Raids));
         DebuffBoxes = CopyBoxes(s.Debuffs.Boxes);
         (GaugePlace, GaugeUpright) = (WindowPlace.Of(s.Gauge), s.Gauge.Upright);
+        Durability = s.Durability.Copy();
     }
 
     /// <summary>What is one per profile, not per 직업각인: 버프 막대, the 줄 수 창 and 디버프 숨김, as <paramref name="from"/>'s
@@ -99,6 +101,7 @@ public class ProfileEntry
         TakeBuffs(from);
         TakeRaid(from);
         TakeDebuffHide(from);
+        if (from.Durability is { } dur) Durability = dur.Copy();
     }
 
     /// <summary>버프 막대 is one per profile (user, 2026-11-13): <paramref name="from"/>'s 합쳐서 / 따로, 세로, window, bar sizes and
@@ -204,6 +207,12 @@ public class ProfileEntry
             s.Amsu = Amsu.Copy();
             (s.Amsu.ReadsPerSecond, s.Amsu.SearchesPerSecond, s.Amsu.On) = (rate, search, on);
         }
+        if (Durability is not null)
+        {
+            int durRate = s.Durability.ReadsPerSecond;   // 읽기 빈도 is one for all (Global)
+            s.Durability = Durability.Copy();
+            s.Durability.ReadsPerSecond = durRate;
+        }
         if (Judgment is not null) s.Judgment = Judgment.Copy();
         if (MeterBarOpacity is not null) s.Meter.BarOpacity = MeterBarOpacity;
         Meter?.To(s.Meter);
@@ -219,6 +228,8 @@ public class ProfileEntry
     {
         Amsu ??= s.Amsu.Copy();
         Amsu.Clamp();
+        Durability ??= s.Durability.Copy();
+        Durability.Clamp();
         Peers = Peers is null ? PeerLooks.Of(s.Party) : Peers with { RoleColor = Peers.RoleColor ?? new(s.Party.RoleColor) };   // a hand edit: no colours
         Judgment ??= s.Judgment.Copy();
         Judgment.Clamp();

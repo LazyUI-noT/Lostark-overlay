@@ -31,6 +31,7 @@ public partial class OverlayWindow : Window
     readonly bool _meter;   // the DPS 미터기
     readonly bool _ring;   // the 기력·충격 창 (브레이커)
     readonly bool _support;   // the 체력 창 (my party's HP)
+    readonly bool _durability;   // the 내구도 창 (weapon durability warning)
     Player? _player, _shown;   // live data; what is drawn (sample data in edit mode)
     bool _editMode;
     enum Drag { None, Move, Scale }
@@ -58,13 +59,13 @@ public partial class OverlayWindow : Window
     /// <param name="debuffs">The debuff window: your raid debuffs and the swap count (PLAN §4 디버프).</param>
     /// <param name="judgment">The 단심 window: 심판's 30 s cycle, or its icon while ready.</param>
     /// <param name="raid">The 줄 수 창: the boss bar count, glowing at the gate's alerts (설정 → 레이드).</param>
-    public OverlayWindow(Settings settings, int peer = -1, bool buffs = false, bool debuffs = false, bool judgment = false, bool raid = false, bool meter = false, bool amsu = false, bool gauge = false, bool ring = false, bool support = false, bool noncombat = false)
+    public OverlayWindow(Settings settings, int peer = -1, bool buffs = false, bool debuffs = false, bool judgment = false, bool raid = false, bool meter = false, bool amsu = false, bool gauge = false, bool ring = false, bool support = false, bool noncombat = false, bool durability = false)
     {
         _settings = settings;
         _peer = peer;
         InitializeComponent();
         (_buffs, _debuffs, _judgment, _raid, _meter, _amsu, _gauge, _ring) = (buffs, debuffs, judgment, raid, meter, amsu, gauge, ring);
-        (_support, _noncombat) = (support, noncombat);
+        (_support, _noncombat, _durability) = (support, noncombat, durability);
         if (peer >= 0) Title = $"GaugeOverlay - 파티원 {peer + 1}";
         if (buffs) Title = "GaugeOverlay - 버프";
         if (gauge) Title = "GaugeOverlay - 아덴 게이지";
@@ -76,6 +77,7 @@ public partial class OverlayWindow : Window
         if (ring) Title = "GaugeOverlay - 전투자원";
         if (support) Title = "GaugeOverlay - 체력 창";
         if (noncombat) Title = "GaugeOverlay - 캐릭 정보 오버레이";
+        if (durability) Title = "GaugeOverlay - 내구도";
         Renderer.Settings = settings;
         Renderer.Peer = peer;
         Renderer.BuffsOnly = buffs;
@@ -88,6 +90,7 @@ public partial class OverlayWindow : Window
         Renderer.RingOnly = ring;
         Renderer.SupportOnly = support;
         Renderer.NonCombatOnly = noncombat;
+        Renderer.DurabilityOnly = durability;
         Renderer.SizeChanged += (_, _) => FitLabel();
         ApplyScale();
         Loaded += (_, _) => PlaceInitially();
@@ -111,7 +114,7 @@ public partial class OverlayWindow : Window
 
     /// <summary>This window's spot and size. Looked up each time: a reset replaces the settings objects. A party
     /// member's window stands where its slot's does, at the size set for the class of whoever is shown in it.</summary>
-    IWindowPlace Place => _noncombat ? _settings.NonCombat : _support ? _settings.SupportHp : _ring ? _settings.Ring : _gauge ? _settings.Gauge : _amsu ? _settings.Amsu : _meter ? _settings.Meter : _raid ? _settings.Raids : _judgment ? _settings.Judgment : _debuffs ? _settings.Debuffs : _buffs ? _settings.Buffs : _peer < 0 ? _settings.Overlay : new MemberPlace(_settings, _peer, ShownClass);
+    IWindowPlace Place => _durability ? _settings.Durability : _noncombat ? _settings.NonCombat : _support ? _settings.SupportHp : _ring ? _settings.Ring : _gauge ? _settings.Gauge : _amsu ? _settings.Amsu : _meter ? _settings.Meter : _raid ? _settings.Raids : _judgment ? _settings.Judgment : _debuffs ? _settings.Debuffs : _buffs ? _settings.Buffs : _peer < 0 ? _settings.Overlay : new MemberPlace(_settings, _peer, ShownClass);
 
     /// <summary>The class of the member drawn here (sample data included); null while unknown or for yourself.</summary>
     string? ShownClass => _peer < 0 ? null : Emblems.Class(_shown?.Snapshot.ClassId ?? 0)?.Name;
@@ -200,7 +203,7 @@ public partial class OverlayWindow : Window
         // The timer font was only capped while resizing, so a shrink and grow restores it; now the cap sticks.
         // Never below MinTimerFont: at the smallest sizes the cap is under it, and committing that would hide the
         // timer for good. Party members' boxes have no timer.
-        if (_peer < 0 && !_buffs && !_gauge && !_debuffs && !_judgment && !_raid && !_meter && !_amsu && !_ring && !_support && !_noncombat)
+        if (_peer < 0 && !_buffs && !_gauge && !_debuffs && !_judgment && !_raid && !_meter && !_amsu && !_ring && !_support && !_noncombat && !_durability)
             _settings.Overlay.TimerFont = Math.Min(_settings.Overlay.TimerFont,
                 Math.Max(OverlayRenderer.MinTimerFont, OverlayRenderer.MaxTimerFont(_settings.Overlay.Width, _settings.Overlay.Height)));
         LayoutCommitted?.Invoke();
@@ -209,7 +212,7 @@ public partial class OverlayWindow : Window
     void ShowLabel()
     {
         EditLabel.Visibility = _editMode ? Visibility.Visible : Visibility.Collapsed;
-        string who = _noncombat ? " (캐릭 정보 오버레이)" : _support ? " (체력 창)" : _ring ? " (전투자원)" : _amsu ? " (암수)" : _meter ? " (DPS 미터기)" : _raid ? " (레이드 줄 수)" : _judgment ? " (단심)" : _debuffs ? " (디버프)" : _buffs ? " (버프 막대)" : _gauge ? " (아덴 게이지)" : _peer < 0 ? "" : $" (파티원 {PartySlots.Label(_peer, _settings.Party.EffectiveNumber)} · {ShownClass ?? "기본"} 파티원 설정)";
+        string who = _durability ? " (내구도)" : _noncombat ? " (캐릭 정보 오버레이)" : _support ? " (체력 창)" : _ring ? " (전투자원)" : _amsu ? " (암수)" : _meter ? " (DPS 미터기)" : _raid ? " (레이드 줄 수)" : _judgment ? " (단심)" : _debuffs ? " (디버프)" : _buffs ? " (버프 막대)" : _gauge ? " (아덴 게이지)" : _peer < 0 ? "" : $" (파티원 {PartySlots.Label(_peer, _settings.Party.EffectiveNumber)} · {ShownClass ?? "기본"} 파티원 설정)";
         string end = _settings.Hotkeys.EditMode == "" ? $"단축키 ({KeyNames.Unset}) · 트레이 → 전투 → 편집 모드로 끝내기" : $"{KeyNames.Display(_settings.Hotkeys.EditMode)}로 끝내기";
         EditLabelText.Text = $"편집 중{who} · {end} · Shift: 자석 끄기";
         EditLabel.ToolTip = EditLabelText.Text;
@@ -237,7 +240,7 @@ public partial class OverlayWindow : Window
         ApplyScale();
         var p = Place;
         var area = Displays.WorkArea;
-        var (left, top) = WindowDefaults.Place(area.Left, area.Width, area.Bottom, ActualWidth, ActualHeight, _peer, _buffs || _gauge || _debuffs || _judgment || _raid || _meter || _amsu || _ring || _support || _noncombat);
+        var (left, top) = WindowDefaults.Place(area.Left, area.Width, area.Bottom, ActualWidth, ActualHeight, _peer, _buffs || _gauge || _debuffs || _judgment || _raid || _meter || _amsu || _ring || _support || _noncombat || _durability);
         if (_gauge) left += WindowDefaults.GaugeRight;
         if (_debuffs) left += WindowDefaults.DebuffsRight;
         if (_judgment) left += WindowDefaults.JudgmentRight;
@@ -248,6 +251,7 @@ public partial class OverlayWindow : Window
             area.Bottom - WindowDefaults.AboveBottom - ActualHeight - WindowDefaults.MeterAbove);
         if (_raid) (left, top) = (area.Left + (area.Width - ActualWidth) / 2 + WindowDefaults.RaidRight, area.Top + WindowDefaults.RaidTop);
         if (_noncombat) (left, top) = (area.Left + WindowDefaults.NonCombatLeft, area.Top + area.Height * WindowDefaults.NonCombatTop);   // left side, clear of the minimap and the chat
+        if (_durability) (left, top) = (area.Left + (area.Width - ActualWidth) / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - ActualHeight / 2);   // centred over the character
         // A placed window keeps its spot in the game: its middle's share of the game area (user, 2026-11-30), not the pixel.
         var (l, t, at) = GameAnchor.Place(p.Left, p.Top, p.At, ActualWidth, ActualHeight, GameAreaNow(), DisplayOf(p.Left, p.Top), _scale, StripHeight);
         if (!double.IsNaN(l)) (p.Left, p.Top, p.At) = (l, t, at);
@@ -360,7 +364,9 @@ public partial class OverlayWindow : Window
                 var place = Place;
                 (place.Width, place.Height) = Sized is { } sized
                     ? WindowSizing.Resize(_settings, sized, SizeHandle.Free, _startSize, _startPlate, rx, ry)
-                    : OverlayRenderer.Resized(_startSize, _startPlate, rx, ry, _support ? SupportHpSettings.MinScale : OverlayRenderer.MinScale);
+                    : _durability
+                        ? OverlayRenderer.ResizedUniform(_startSize, _startPlate, rx, ry, DurabilitySettings.MinScale, DurabilitySettings.MaxScale)
+                        : OverlayRenderer.Resized(_startSize, _startPlate, rx, ry, _support ? SupportHpSettings.MinScale : OverlayRenderer.MinScale);
                 Refresh();   // records the new size, so the next Refresh doesn't mistake it for a gauge change
                 break;
         }
@@ -379,7 +385,7 @@ public partial class OverlayWindow : Window
 
     /// <summary>The quick menu's kind for this window, as the canvas names its boxes (OverlayCanvas.Box); null: none.</summary>
     (string Kind, Part? Part)? QuickKind(Part? part) =>
-        _noncombat || _meter || _ring ? null
+        _noncombat || _meter || _ring || _durability ? null
         : _support ? ("Support", null)
         : _gauge ? ("Gauge", Part.게이지)
         : _amsu ? ("Amsu", part)

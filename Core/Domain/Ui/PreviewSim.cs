@@ -145,14 +145,18 @@ public sealed class PreviewSim(Snapshot sample, TimeSpan now)
             Buffs = [.. buffs],
             Debuffs = sample.Debuffs is null ? null : Debuffs(at),
             Judgment = sample.Judgment is null ? null : Judgment(at),
-            Amsu = sample.Amsu is null ? null : Amsu(at)
+            Amsu = sample.Amsu is null ? null : Amsu(at),
+            Durability = sample.Durability == DurabilityLevel.None ? DurabilityLevel.None : DurabilityAt(at),
         };
     }
 
     static readonly TimeSpan DebuffLoop = TimeSpan.FromSeconds(30), JudgmentLoop = TimeSpan.FromSeconds(36),
-        AmsuLoop = TimeSpan.FromSeconds(24), AmsuThrow = TimeSpan.FromSeconds(1);
+        AmsuLoop = TimeSpan.FromSeconds(24), AmsuThrow = TimeSpan.FromSeconds(1), DurabilityLoop = TimeSpan.FromSeconds(6);
     /// <summary>Where each loop's look changes (seconds in), so a click can jump to the next one.</summary>
-    static readonly double[] DebuffPhases = [5, 11, 12, 15, 16, 28], JudgmentPhases = [1, 4, 10, 34], AmsuPhases = AmsuSteps();
+    static readonly double[] DebuffPhases = [5, 11, 12, 15, 16, 28], JudgmentPhases = [1, 4, 10, 34], AmsuPhases = AmsuSteps(), DurabilityPhases = [0, 3];
+
+    DurabilityLevel DurabilityAt(TimeSpan at) =>
+        Loop(at, DurabilityLoop).T < 3 ? DurabilityLevel.Yellow : DurabilityLevel.Red;
     const double AmsuLastSeconds = 5;
 
     /// <summary>암수 by clicks (user, 2026-11-10): thrown (full), its last 5 s, gone, then thrown again: past the loop's end
@@ -174,6 +178,7 @@ public sealed class PreviewSim(Snapshot sample, TimeSpan now)
             OverlayPart.Debuffs => (DebuffLoop, DebuffPhases),
             OverlayPart.Judgment => (JudgmentLoop, JudgmentPhases),
             OverlayPart.Amsu => (AmsuLoop, AmsuPhases),
+            OverlayPart.Durability => (DurabilityLoop, DurabilityPhases),
             _ => null,
         };
         if (loop is not var (length, phases)) return;

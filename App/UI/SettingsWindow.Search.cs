@@ -44,6 +44,7 @@ public partial class SettingsWindow
         : p == _secRecords ? new(AreaRecords, AreaRecords, null)
         : p == _secSupportLook ? new(AreaSupportHp, "막대·상자 모양", null)
         : p == _secSupportHp ? new(AreaSupportHp, "체력 창", null)
+        : p == _secDurability ? new(AreaDurability, AreaDurability, new("Durability", null, null))
         : p == _secRaidCount ? new(AreaOverlay, "줄 수 창", RaidCountBox)
         : p == _skillsClass || p == _secSkillLook ? new(AreaOverlay, "스킬 칸", new("Skills", Part.일반1, null))
         : p == _secConnect ? new(AreaParty, "연결", null)

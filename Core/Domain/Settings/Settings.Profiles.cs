@@ -38,7 +38,7 @@ public sealed partial class Settings
         // 게이지 막대). Shared, the copy's canvas draws and drags those edits.
         // 파티원 모양's 모든 파티원 rows are the entry's (ProfileEntry.Peers), so the copy keeps its own for them.
         target.PeerParty = target.Party;
-        (target.Buffs, target.Party, target.Classes, target.GaugeBars) = (Buffs, Party, Classes, GaugeBars);
+        (target.Buffs, target.Party, target.Classes, target.GaugeBars, target.Durability) = (Buffs, Party, Classes, GaugeBars, Durability);
         target.NonCombat = NonCombat;   // one for all (user, 2026-12-06): the copy's canvas moves the live one
         target.Notices = Notices;   // 알림 오버레이: one for all too
         return target;
@@ -102,6 +102,7 @@ public sealed partial class Settings
         var (amsu, judgment, boxes) = (target.Amsu, target.Judgment, target.Debuffs.Boxes);
         own.ApplyTo(target);
         (target.Amsu, target.Judgment, target.Debuffs.Boxes) = (amsu, judgment, boxes);
+        target.Durability = Durability;   // one per profile (same shared live object as Buffs)
         target.NonCombat = NonCombat;   // the same values, the rows' objects
         target.Notices = Notices;
     }

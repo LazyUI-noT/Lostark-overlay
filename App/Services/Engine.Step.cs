@@ -17,7 +17,7 @@ public sealed partial class Engine
         PixelRect? Judg,
         (PixelRect? Name, PixelRect? Count, PixelRect? Hp) Raid,
         (PixelRect? Hp, PixelRect? Panel, PixelRect? Dungeon, PixelRect? Search) Meter,
-        PixelRect? BossProbe, PixelRect? MeterProbe, PixelRect? Loading, PixelRect? Channel, PixelRect? PartyPanel,
+        PixelRect? BossProbe, PixelRect? MeterProbe, PixelRect? Loading, PixelRect? Channel, PixelRect? Durability, PixelRect? PartyPanel,
         List<(PartySlot Slot, PixelRect Rect)> SupportHp, PixelRect? Support,
         (PixelRect? Title, PixelRect? Panel, PixelRect? Waiting, PixelRect? Watch) Menu,
         (PixelRect? Band, PixelRect? Buffs, PixelRect? Boss) Sizes,
@@ -28,7 +28,7 @@ public sealed partial class Engine
         /// <summary>Reads that ride on this step's capture: no frame wait of their own.</summary>
         public bool Any => Pictures.Count > 0 || Meter.Dungeon is not null || Meter.Search is not null || BossProbe is not null
             || MeterProbe is not null || Loading is not null || PartyPanel is not null || SupportHp.Count > 0 || Support is not null
-            || Channel is not null || Sizes.Band is not null || Menu.Title is not null || Menu.Panel is not null || Menu.Watch is not null;
+            || Channel is not null || Durability is not null || Sizes.Band is not null || Menu.Title is not null || Menu.Panel is not null || Menu.Watch is not null;
     }
 
     /// <summary>Where each read's areas sit in <see cref="_plan"/> this step (<see cref="Shot.None"/>-like when not read), plus
@@ -36,7 +36,7 @@ public sealed partial class Engine
     struct StepShots
     {
         public Shot Slots, Label, Gauge, Buffs, Debuffs, Boss, Judg, RaidName, MeterPanel, AmsuStrip, Preview,
-            PreviewPanel, Dungeon, Search, MeterProbe, Loading, PartyPanel, SupportHp, Support, Channel, Menu, MenuPanel,
+            PreviewPanel, Dungeon, Search, MeterProbe, Loading, PartyPanel, SupportHp, Support, Channel, Durability, Menu, MenuPanel,
             MenuWatch, BossRow, Shadow, Ring, SizesBand, SizesBuffs, SizesBoss, Pictures;
         public bool AmsuText;
     }
@@ -52,13 +52,14 @@ public sealed partial class Engine
         System.Diagnostics.Debug.Assert(view.MeterOn == _meterOn, "the view's meter switch is read only after MeterRects copied it");
         var (bossProbe, meterProbe, loading) = (BossProbeRect(config, view), MeterProbeRect(config, view), LoadingRect(view));
         var channel = ChannelRect(view);
+        var durability = DurabilityRect(config, view);
         var partyPanel = PartyPanelRect(due);
         var supportHp = SupportHpRects(due);
         var support = SupportRect(step.DebuffSize, view);
         if (PanelChanged() | SupportHpChanged()) Publish(now);
         var menu = MenuRects(view);
         var pictures = PictureRects();   // 감지: a mark's moment or the Live box
-        return new(judg, raid, meter, bossProbe, meterProbe, loading, channel, partyPanel, supportHp, support, menu, SizeRects(config, view), pictures, view);
+        return new(judg, raid, meter, bossProbe, meterProbe, loading, channel, durability, partyPanel, supportHp, support, menu, SizeRects(config, view), pictures, view);
     }
 
     /// <summary>Every read's areas into <see cref="_plan"/>, in the capture's order, and the pictures to fill them.</summary>
@@ -84,7 +85,7 @@ public sealed partial class Engine
         (s.Dungeon, s.Search, s.MeterProbe, s.Loading) = (p.Add(a.Meter.Dungeon), p.Add(a.Meter.Search), p.Add(a.MeterProbe), p.Add(a.Loading));
         s.PartyPanel = p.Add(a.PartyPanel);
         s.SupportHp = p.AddEach(a.SupportHp, static b => b.Rect);
-        (s.Support, s.Channel) = (p.Add(a.Support), p.Add(a.Channel));
+        (s.Support, s.Channel, s.Durability) = (p.Add(a.Support), p.Add(a.Channel), p.Add(a.Durability));
         s.Menu = p.Add(a.Menu.Title);   // the game menu: its title strip, its panel and waiting corner, the watched area (Engine.Menu.cs)
         s.MenuPanel = p.AddPair(a.Menu.Panel, a.Menu.Waiting);
         s.MenuWatch = p.Add(a.Menu.Watch);
@@ -213,6 +214,11 @@ public sealed partial class Engine
         if (a.MeterProbe is { } probeRect) ReadMeterProbe(p.Get(s.MeterProbe), Geometry.PanelScale(probeRect, _vp), t);
         if (a.Loading is not null) ReadLoading(p.Get(s.Loading), t);
         if (a.Channel is not null) ReadChannel(p.Get(s.Channel), t);
+        if (a.Durability is not null)
+        {
+            var durImg = p.Get(s.Durability);
+            changed |= Perf.RunCpu("내구도", () => ReadDurability(durImg, t));
+        }
         if (a.Sizes is ({ } band, { } buffs, { } boss))
         {
             var (bandImg, buffImg, bossImg) = (p.Get(s.SizesBand), p.Get(s.SizesBuffs), p.Get(s.SizesBoss));

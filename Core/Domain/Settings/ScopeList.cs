@@ -177,6 +177,13 @@ public static class ScopeList
         new("서포터 보조", "체력 창", "읽기 빈도", false, D.GameToApp, G),
         new("서포터 보조", "체력 창", "길이", false, D.AppToUser, G),
         new("서포터 보조", "체력 창", "두께", false, D.AppToUser, G),
+        // 내구도 › 내구도
+        new("내구도", "내구도", "내구도 표시", true, D.AppToUser, P),
+        new("내구도", "내구도", "노랑 (손상)", false, D.AppToUser, P),
+        new("내구도", "내구도", "빨강 (파손) 항상 표시", true, D.AppToUser, P),
+        new("내구도", "내구도", "크기", false, D.AppToUser, P),
+        new("내구도", "내구도", "불투명도", false, D.AppToUser, P),
+        new("내구도", "내구도", "내구도 인식", false, D.GameToApp, G),
         // 서포터 보조 › 막대·상자 모양
         new("서포터 보조", "막대·상자 모양", "표시 방식", false, D.AppToUser, G),
         new("서포터 보조", "막대·상자 모양", "막대 방향", false, D.AppToUser, G),
@@ -429,13 +436,16 @@ public static class ScopeList
         new("원정대 · 타임라인", "원정대 · 타임라인", "글자 크기", false, D.App, G),
         new("원정대 · 타임라인", "원정대 · 타임라인", "멈춤 허용", false, D.GameToApp, G),
         new("원정대 · 타임라인", "원정대 · 타임라인", "최근 기록 남기기", false, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "실시간 비교", true, D.AppToUser, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "고른 기록이 없으면 최신과 비교", true, D.AppToUser, G),
         new("원정대 · 타임라인", "원정대 · 타임라인", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
         // 테마·업데이트 › 테마·업데이트
         new("테마·업데이트", "테마·업데이트", "테마", false, D.App, G),
         new("테마·업데이트", "테마·업데이트", "애니메이션", true, D.App, G),
         new("테마·업데이트", "테마·업데이트", "업데이트 채널", false, D.App, G),
         new("테마·업데이트", "테마·업데이트", "시작할 때 자동 업데이트", true, D.App, G),
+        new("테마·업데이트", "테마·업데이트", "저장 위치", false, D.App, null),   // portable-data.plan.md: a state line and actions, not settings
+        new("테마·업데이트", "테마·업데이트", "exe 폴더에 저장", false, D.App, null),
+        new("테마·업데이트", "테마·업데이트", "백업", false, D.App, null),
         new("테마·업데이트", "테마·업데이트", "버프 잠금 키", false, D.App, G),
     ];
 
@@ -450,7 +460,7 @@ public static class ScopeList
         ("DPS 미터기", "미터기 창", "서포터 · 찬조"), ("DPS 미터기", "미터기 창", "기타"), ("DPS 미터기", "미터기 창", "% 로 비교"),
         ("DPS 미터기", "미터기 창", "헤더"), ("DPS 미터기", "미터기 창", "행"), ("DPS 미터기", "미터기 창", "그래프"),   // 글자 크기 (user, 2026-11-28)
         ("DPS 미터기", "미터기 창", "버프 적용률"), ("DPS 미터기", "미터기 창", "전투 대기"),
-        ("원정대 · 타임라인", "원정대 · 타임라인", "실시간 비교"),   // the meter's 비교 line, one switch for all (user, 2026-12-06)
+        ("원정대 · 타임라인", "원정대 · 타임라인", "고른 기록이 없으면 최신과 비교"),   // the meter's 비교 line, one switch for all (user, 2026-12-06; renamed 2026-12-08)
     };
 
     /// <summary>Rows the rule moves that are not moved yet: the scope the page and the store still have. Each move empties its rows.</summary>

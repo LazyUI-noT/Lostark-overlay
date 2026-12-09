@@ -188,7 +188,8 @@ public partial class App
                 RingRaidOnly: _settings.Ring is { On: true, RaidOnly: true }, JudgmentRaidOnly: _settings.JudgmentInRaidOnly,
                 AutoAsAlways: _app._autoAsAlways, BuffRowAt: _settings.Buffs.RowAt(), AutoFit: _settings.AutoFit,
                 SkillRate: FeatureRates.Capped(_settings.SkillReadsPerSecond, _settings.ReadsPerSecond), BuffRate: FeatureRates.Capped(_settings.BuffReadsPerSecond, _settings.ReadsPerSecond),
-                DebuffRate: FeatureRates.Capped(_settings.DebuffReadsPerSecond, _settings.ReadsPerSecond)));   // the same terms as AnyInRaidOnly, which turns the presence probes on   // only after a read asked for (detection.md)   // 숙제 without a recorded fight reads the bar itself
+                DebuffRate: FeatureRates.Capped(_settings.DebuffReadsPerSecond, _settings.ReadsPerSecond),
+                DurabilityOn: _settings.Durability.On, DurabilityRate: FeatureRates.Capped(_settings.Durability.ReadsPerSecond, _settings.ReadsPerSecond)));   // the same terms as AnyInRaidOnly, which turns the presence probes on   // only after a read asked for (detection.md)   // 숙제 without a recorded fight reads the bar itself
             _engine.ReadBehind = _settings.Screens.ReadBehind;
             _app.ApplyUi();
             Draw();

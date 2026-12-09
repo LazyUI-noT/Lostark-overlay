@@ -16,6 +16,8 @@ public sealed record GaugeShape(int Width, int Height, int[] Pixels, int[] Fille
     public int Slack { get; init; }
     public int AcrossX { get; init; }
     public int AcrossY { get; init; }
+    /// <summary>Parts fill strictly left→right (바드 crystals, 도화가 orbs): <see cref="Piece"/> is in that fill order.</summary>
+    public bool Sequential { get; init; }
 }
 
 /// <summary>One reader for every gauge shape: bars and arcs fill along an order, orbs and stacks are counted.</summary>
@@ -106,7 +108,8 @@ public static class GaugeReader
     public static GaugeShape Piecewise(GaugeShape s, double angleDeg)
     {
         var along = Linear(s, angleDeg);
-        return along with { Order = InTurn(s, Parts(s), along.Order) };
+        var (order, piece) = InTurn(s, Parts(s), along.Order);
+        return along with { Order = order, Piece = piece, Sequential = s.Pieces > 1 };
     }
 
     /// <summary>Fill order for separate rings filled one after another (도화가's orbs): the rings left → right, each
@@ -120,7 +123,8 @@ public static class GaugeReader
             double cx = ks.Average(k => s.Pixels[k] % s.Width), cy = ks.Average(k => s.Pixels[k] / s.Width);
             foreach (int k in ks) local[k] = Turn(s.Pixels[k] % s.Width, s.Pixels[k] / s.Width, cx, cy, startDeg, clockwise);
         }
-        return s with { Order = InTurn(s, parts, local), AcrossX = 0, AcrossY = 0 };
+        var (order, piece) = InTurn(s, parts, local);
+        return s with { Order = order, Piece = piece, AcrossX = 0, AcrossY = 0, Sequential = s.Pieces > 1 };
     }
 
     /// <summary>The pixel indices of each separate part.</summary>
@@ -128,18 +132,23 @@ public static class GaugeReader
         Enumerable.Range(0, s.Pieces).Select(p => Enumerable.Range(0, s.Pixels.Length).Where(k => s.Piece[k] == p).ToArray()).ToArray();
 
     /// <summary>The parts one after another, left → right by their middle, each spread over its own 0..1 of
-    /// <paramref name="local"/>.</summary>
-    private static float[] InTurn(GaugeShape s, int[][] parts, float[] local)
+    /// <paramref name="local"/>, and each pixel's rank (0..parts-1) in that fill order.</summary>
+    private static (float[] Order, int[] Piece) InTurn(GaugeShape s, int[][] parts, float[] local)
     {
         var byX = parts.OrderBy(ks => ks.Average(k => s.Pixels[k] % s.Width)).ToArray();
         var order = new float[s.Pixels.Length];
+        var piece = new int[s.Pixels.Length];
         for (int rank = 0; rank < byX.Length; rank++)
         {
             var ks = byX[rank];   // this part's own 0..1, after the parts left of it
             float lo = ks.Min(k => local[k]), span = Math.Max(1e-6f, ks.Max(k => local[k]) - lo);
-            foreach (int k in ks) order[k] = (rank + (local[k] - lo) / span * 0.999f) / byX.Length;
+            foreach (int k in ks)
+            {
+                order[k] = (rank + (local[k] - lo) / span * 0.999f) / byX.Length;
+                piece[k] = rank;
+            }
         }
-        return order;
+        return (order, piece);
     }
 
     /// <summary>Fill order around (<paramref name="centerX"/>, <paramref name="centerY"/>), starting at
@@ -167,20 +176,35 @@ public static class GaugeReader
     public static double ReadContinuous(Image img, GaugeShape s, int tolerance = 40)
     {
         Span<int> lit = stackalloc int[Bins], own = stackalloc int[Bins], total = stackalloc int[Bins], piece = stackalloc int[Bins];
-        lit.Clear(); own.Clear(); total.Clear();
+        Span<int> pieceOwn = stackalloc int[s.Pieces], pieceTotal = stackalloc int[s.Pieces];
+        lit.Clear(); own.Clear(); total.Clear(); pieceOwn.Clear(); pieceTotal.Clear();
         for (int k = 0; k < s.Pixels.Length; k++)
         {
             int bin = Math.Min(Bins - 1, (int)(s.Order[k] * Bins));
+            int p = s.Piece[k];
             total[bin]++;
-            piece[bin] = s.Piece[k];
-            if (Own(img, s, k, tolerance)) { own[bin]++; lit[bin]++; }
+            piece[bin] = p;
+            pieceTotal[p]++;
+            if (Own(img, s, k, tolerance)) { own[bin]++; lit[bin]++; pieceOwn[p]++; }
             else if (InFilling(img, s, k, tolerance)) lit[bin]++;
         }
+        // Multi-piece gauges (바드 crystals, 도화가 orbs) fill strictly left to right: a piece can be lit only once
+        // every earlier piece is full in its own colour. Stops cast flashes/lightning on upper pieces from spiking.
+        // 20% of the piece in Own tolerates the orb-complete / crystal-fill swirl while rejecting stray streaks (< 10%).
+        int maxPiece = 0;
+        if (s.Sequential)
+            while (maxPiece < s.Pieces - 1 && 5 * pieceOwn[maxPiece] > pieceTotal[maxPiece]) maxPiece++;
         for (int b = Bins - 1; b >= 0; b--)
         {
-            if (total[b] == 0 || 2 * lit[b] <= total[b]) continue;
+            if (total[b] == 0 || (s.Sequential && piece[b] > maxPiece) || 2 * lit[b] <= total[b]) continue;
             double v = (b + 1) / (double)Bins >= FullFrom ? 1 : (b + 1) / (double)Bins;
-            if (2 * own[b] > total[b]) return v;
+            if (2 * own[b] > total[b])
+            {
+                // When a multi-piece gauge has a separate filling colour, a piece turns to its own colour all at once:
+                // a flash streak lighting one bin of an empty/filling piece is not a full piece.
+                if (s.Sequential && s.Filling.Length > 0 && 5 * pieceOwn[piece[b]] <= pieceTotal[piece[b]]) continue;
+                return v;
+            }
             float end = 0;   // still filling: at most the last place in the fill order of its piece, short of its end
             for (int k = 0; k < s.Pixels.Length; k++) if (s.Piece[k] == piece[b]) end = Math.Max(end, s.Order[k]);
             // and only as far as the fill runs on from the piece's start: a ring starts and ends at the same place, so a
