@@ -17,6 +17,10 @@ public static class MenuPower
     /// <summary>A card's item level digits end this far right of the card (x 965 on a card at 846).</summary>
     const double CardLevelEnd = 119;
     const int Gap = 7;
+    /// <summary>The tag's plate height, centred on its line (HomeworkWindow draws it).</summary>
+    public const double PlateHeight = 17;
+    /// <summary>Rows kept clear between a card's name strip and the plate.</summary>
+    const int StripMargin = 1;
 
     /// <summary>The tags for an open menu: one per card whose owner has a value, and the portrait's for <paramref name="current"/>.
     /// <paramref name="owners"/> is <see cref="CardOrder.OwnersWithPlayed"/>; <paramref name="roleOf"/> takes a 직업각인 without spaces.</summary>
@@ -40,9 +44,17 @@ public static class MenuPower
         return tags;
     }
 
-    /// <summary>A card's item level line, right of its digits.</summary>
-    static PixelRect CardLine(MenuCard card) => new((int)Math.Round(card.X + CardLevelEnd) + Gap, (int)Math.Round(card.Y), 0,
-        (int)Math.Round(card.Bottom - GameMenu.CardBelow - card.Y));
+    /// <summary>A card's item level line, right of its digits, moved down as far as needed for the plate centred on it to clear the
+    /// slot's name strip (<see cref="MenuSlots.BelowStrip"/>): the menu read compares that strip, and with 방송·캡처에서 숨김 off
+    /// it sees the plate (user, 2026-12-09).</summary>
+    static PixelRect CardLine(MenuCard card)
+    {
+        int y = (int)Math.Round(card.Y), height = (int)Math.Round(card.Bottom - GameMenu.CardBelow - card.Y);
+        int floor = (MenuSlots.SlotOf(card) is { } slot ? MenuSlots.BelowStrip(slot) : y - 2) + StripMargin;
+        double top = y + height / 2.0 - PlateHeight / 2;
+        if (top < floor) y += (int)Math.Ceiling(floor - top);
+        return new((int)Math.Round(card.X + CardLevelEnd) + Gap, y, 0, height);
+    }
 
     /// <summary>The role of the class that has 직업각인 <paramref name="key"/> (no spaces); 딜러 when none has it.</summary>
     public static Role RoleIn(IReadOnlyList<ClassInfo> classes, string key) =>

@@ -10,7 +10,9 @@ namespace GaugeOverlay.App.UI;
 
 /// <summary>숙제 tags over the 다른 캐릭터 접속 grid (homework.plan.md, goal.png): under each visible card with picks, one small
 /// tag per raid ("세하"), in its difficulty's colour, crossed out and dimmed once cleared this week, ↓ / ↑ when cleared below /
-/// above the pick. Covers the game area, topmost and click-through; shown only while the grid is read.</summary>
+/// above the pick. Covers the game area, topmost and click-through; shown only while the grid is read. Out of capture only with
+/// 방송·캡처에서 숨김 on (user, 2026-12-09: a window kept out of capture stops NVIDIA's recording); off, the menu read sees the
+/// tags, so they stay off the name strips it compares (MenuPower.CardLine) and under the cards it reads (MenuSlots.RefCard).</summary>
 sealed class HomeworkWindow : Window
 {
     static readonly Typeface Face = new(new FontFamily("Malgun Gothic"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
@@ -29,10 +31,19 @@ sealed class HomeworkWindow : Window
     };
     /// <summary>A role's 전투력 colour, for 전투력 shown elsewhere (the timeline's top bar).</summary>
     internal static Brush RoleBrush(Role role) => PowerInk[role].Ink;
-    const double TagHeight = 17, TextSize = 12, Gap = 3, Pad = 4, DoneOpacity = 0.55;   // at 1080p
+    const double TagHeight = MenuPower.PlateHeight, TextSize = 12, Gap = 3, Pad = 4, DoneOpacity = 0.55;   // at 1080p
 
     readonly Tags _tags = new();
     PixelRect _at;
+    bool _excluded = true;
+
+    /// <summary>방송·캡처에서 숨김 (Overlay.ExcludeFromCapture), as the overlays follow it.</summary>
+    public void SetCaptureExcluded(bool on)
+    {
+        _excluded = on;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != 0) WindowStyles.SetExcludeFromCapture(hwnd, on);
+    }
 
     public HomeworkWindow()
     {
@@ -47,7 +58,7 @@ sealed class HomeworkWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         WindowStyles.Set(hwnd, ExStyle.ToolWindow | ExStyle.NoActivate | ExStyle.ClickThrough, true);
-        WindowStyles.SetExcludeFromCapture(hwnd, true);   // the menu is read from the screen: its own tags would look like a change (Desktop Duplication sees them)
+        WindowStyles.SetExcludeFromCapture(hwnd, _excluded);
     }
 
     /// <summary>Shows the tags under <paramref name="cards"/> (screen pixels, the card from its level line down to its bottom)

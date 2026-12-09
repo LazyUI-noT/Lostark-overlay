@@ -58,13 +58,16 @@ public static partial class GameMenu
     }
 
     /// <summary>The item level in what the OCR read, whole part ("1771.66"; "1640.OO", "會|79|.66": the icon before it, 1 read as |,
-    /// 0 as O); null without a believable one.</summary>
+    /// 0 as O); null without a believable one. The first believable match from the left: with 방송·캡처에서 숨김 off the read also
+    /// sees the app's 전투력 plate right of the level ("1771.66 2345"; user, 2026-12-09), which is no level.</summary>
     public static int? ItemLevel(string text)
     {
         var digits = text.Replace('|', '1').Replace('l', '1').Replace('O', '0').Replace('o', '0');
-        int? read = FourDigits().Match(digits) is { Success: true } m ? int.Parse(m.Value)
-            : NoLeadingOne().Match(digits) is { Success: true } rest ? 1000 + int.Parse(rest.Groups[1].Value) : null;   // "쉬791.66": the icon swallowed the 1
-        return read is >= MinItemLevel and <= MaxItemLevel ? read : null;
+        foreach (Match m in FourDigits().Matches(digits))
+            if (int.Parse(m.Value) is var four and >= MinItemLevel and <= MaxItemLevel) return four;
+        foreach (Match m in NoLeadingOne().Matches(digits))   // "쉬791.66": the icon swallowed the 1
+            if (1000 + int.Parse(m.Groups[1].Value) is var level and >= MinItemLevel and <= MaxItemLevel) return level;
+        return null;
     }
 
     /// <summary>The item level on the line under the portrait's "Lv.70 name".</summary>

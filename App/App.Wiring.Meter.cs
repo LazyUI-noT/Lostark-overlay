@@ -44,6 +44,7 @@ public partial class App
             _engine.PanelNameRead += lines => _app.Dispatcher.BeginInvoke(() =>
                 _prepName ??= PanelName.Name(lines, [.. _settings.Homework.Characters.Select(c => c.Name)]));
             _engine.InDungeonChanged += _ => _app.Dispatcher.BeginInvoke(() => _prepName = null);   // entering and leaving: never the last stay's
+            _homework.Updated += () => _doneKey = null;   // a clear added or taken back: the prep guess reads them again
             _engine.SnapshotReady += s =>
             {
                 _latest = s;
@@ -227,7 +228,22 @@ public partial class App
             var active = _characters.Active is { Class.Length: > 0 } a ? a : null;
             string? cls = active?.Class ?? (_latest?.PartyPanel?.Mine is [var me, ..] && me.ClassId is { } id ? UI.Emblems.Class(id)?.Name : null);
             string? sub = active?.Subclass is { Length: > 0 } s ? s : null;
-            return PrepCharacter.Of(_homework.Current ?? _prepName, cls, sub, _settings.Homework.Characters, PrepCharacter.EntryLevel(_raidGates, _latest?.Dungeon));
+            return PrepCharacter.Of(_homework.Current ?? _prepName, cls, sub, _settings.Homework.Characters, PrepCharacter.EntryLevel(_raidGates, _latest?.Dungeon), DoneThisWeek());
+        }
+
+        string? _doneKey;   // the raid title and week DoneThisWeek last read the clears for (UI thread)
+        IReadOnlySet<string>? _done;
+
+        // Who cleared the read raid this week (숙제), read from disk once per raid title, week and change of the clears.
+        IReadOnlySet<string>? DoneThisWeek()
+        {
+            if (_latest?.Dungeon is not { Kind: DungeonKind.Raid, Title: { } title } dungeon) return null;
+            var week = Homework.WeekStart(DateTime.Now);
+            string key = $"{title}|{week:O}";
+            if (key == _doneKey) return _done;
+            _doneKey = key;
+            _done = PrepCharacter.Done(_homework.Clears(), _homework.Raids, _raidGates, dungeon, week);   // Load returns [] on a read error
+            return _done;
         }
 
         // Everyone's figures this second: the party's, and mine from this PC under my party name and party.

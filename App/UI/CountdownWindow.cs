@@ -7,8 +7,9 @@ using GaugeOverlay.App.Platform;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>게임 화면 찍기's 3, 2, 1: big white digits with a black outline in the middle of the game's monitor. Topmost,
-/// click-through and kept out of screen capture; raised again every second so it stays in front if another window
-/// comes up. No settings, no edit mode.</summary>
+/// click-through and out of screen capture as 방송·캡처에서 숨김 says (user, 2026-12-09: a window kept out stops NVIDIA's
+/// recording; it closes before the picture is taken either way); raised again every second so it stays in front if another
+/// window comes up. No edit mode.</summary>
 sealed class CountdownWindow : Window
 {
     const double DigitSize = 220, Outline = 10;
@@ -16,9 +17,11 @@ sealed class CountdownWindow : Window
     static readonly Pen OutlinePen = new(Brushes.Black, Outline) { LineJoin = PenLineJoin.Round };
 
     readonly Digit _digit = new();
+    readonly bool _excluded;
 
-    CountdownWindow(Rect monitor)
+    CountdownWindow(Rect monitor, bool excluded)
     {
+        _excluded = excluded;
         (WindowStyle, AllowsTransparency, Background, Topmost, ShowInTaskbar, ShowActivated, ResizeMode) =
             (WindowStyle.None, true, Brushes.Transparent, true, false, false, ResizeMode.NoResize);
         (Width, Height) = (DigitSize * 1.5, DigitSize * 1.5);
@@ -31,13 +34,14 @@ sealed class CountdownWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         WindowStyles.Set(hwnd, ExStyle.ToolWindow | ExStyle.NoActivate | ExStyle.ClickThrough, true);
-        WindowStyles.SetExcludeFromCapture(hwnd, true);
+        WindowStyles.SetExcludeFromCapture(hwnd, _excluded);
     }
 
     /// <summary>Counts <paramref name="from"/> … 1 a second apart over <paramref name="monitor"/> (DIP), then closes.</summary>
-    public static async Task Run(Rect monitor, int from = 3)
+    /// <paramref name="excluded"/>: 방송·캡처에서 숨김.
+    public static async Task Run(Rect monitor, bool excluded, int from = 3)
     {
-        var w = new CountdownWindow(monitor);
+        var w = new CountdownWindow(monitor, excluded);
         w.Show();
         try
         {

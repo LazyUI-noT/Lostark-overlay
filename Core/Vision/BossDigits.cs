@@ -265,6 +265,172 @@ public static class BossDigits
         return glyphs;
     }
 
+    /// <summary>The boss bar turned white: a shield added to its lines (구원의 종탑 1관문, user clip 2026-12-09). Its digits are a white
+    /// core barely above the fill inside a dark edge that touches the next digit's, so they don't read (ShieldWatch stands in).
+    /// White: a band of rows, at least <see cref="WhiteBand"/> × scale tall, each grey (its most common min and max channels within
+    /// <see cref="WhiteChroma"/>), bright (the min channel's peak <see cref="WhiteFill"/>+, a share of the row near it) and wide
+    /// (<see cref="WhiteWide"/> of the row bright: the bar, not a patch), with a dark row right under it: the bar's edge, which a
+    /// bright cutscene filling the whole row lacks. Measured on bosshp_jongtap_shield (3440x1440 HUD 110): band 29 rows, rows
+    /// 0.47–0.73 bright, peak 155–219, chroma 2–22; the cutscene's beige: chroma 58; the coloured bars: peak under 100.</summary>
+    public static bool WhiteBar(Image row, double scale)
+    {
+        int w = row.Width, h = row.Height, run = 0;
+        var lo = new byte[w];
+        var hi = new byte[w];
+        var dark = new bool[h];
+        var bands = new List<(int End, int Length)>();
+        for (int y = 0; y < h; y++)
+        {
+            int bright = 0;
+            for (int x = 0; x < w; x++)
+            {
+                var (b, g, r) = row.Pixel(x, y);
+                (lo[x], hi[x]) = (Math.Min(b, Math.Min(g, r)), Math.Max(b, Math.Max(g, r)));
+                if (lo[x] >= WhiteFill - 20) bright++;
+            }
+            var (fill, share) = Peak(lo);
+            bool white = fill >= WhiteFill && share >= WhiteFlat && bright >= WhiteWide * w && Peak(hi).Value - fill <= WhiteChroma;
+            dark[y] = fill < DarkFill;
+            if (white) run++;
+            else if (run > 0) { bands.Add((y, run)); run = 0; }
+        }
+        if (run > 0) bands.Add((h, run));
+        int under = (int)Math.Ceiling(4 * scale);
+        return bands.Any(b => b.Length >= WhiteBand * scale && Enumerable.Range(b.End, Math.Max(0, Math.Min(h, b.End + under) - b.End)).Any(y => dark[y]));
+    }
+
+    /// <summary>The count "X n" on a white bar (구원의 종탑 1관문's shield), which the bright-ink read misses: white digits with dark
+    /// edges on a bright fill, apart from each other. The glyphs are cut where the dark edges are; each grid is the white above the
+    /// fill, like the templates' white on a dark bar. Only <paramref name="min"/>..<paramref name="max"/> can be the count (the HP's
+    /// own lines up to the shield rule's): the best of those, or null when a glyph scores under <see cref="MinGlyph"/> or another
+    /// count comes within <see cref="WhiteLead"/>.</summary>
+    public static int? ReadWhiteCount(Image row, double scale, int min, int max) =>
+        ScoreWhiteCount(row, scale, min, max) is { Count: { } n, Score: >= MinGlyph } s && s.Score - s.Second >= WhiteLead ? n : null;
+
+    const double WhiteLead = 0.05;
+
+    /// <summary><see cref="ReadWhiteCount"/>'s best count, its score (its worst glyph's NCC) and the runner-up's.</summary>
+    internal static (int? Count, double Score, double Second) ScoreWhiteCount(Image row, double scale, int min, int max)
+    {
+        int w = row.Width, h = row.Height;
+        var lo = new byte[w * h];
+        var line = new byte[w];
+        var fills = new int[h];
+        var white = new bool[h];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                var (b, g, r) = row.Pixel(x, y);
+                lo[y * w + x] = line[x] = Math.Min(b, Math.Min(g, r));
+            }
+            var (fill, _) = Peak(line);
+            fills[y] = fill;
+            white[y] = fill >= WhiteFill;   // WhiteBar has found the bar: a row its text covers keeps the fill as its peak
+        }
+        // The longest run of white rows is the bar (a stripe across it of up to 2 rows bridged); its fill the median of theirs.
+        int top = 0, len = 0;
+        for (int y = 0, start = -1, lastWhite = -1; y <= h; y++)
+        {
+            if (y < h && white[y])
+            {
+                if (start < 0 || y - lastWhite > 3) start = y;
+                lastWhite = y;
+                if (y + 1 - start > len) (top, len) = (start, y + 1 - start);
+            }
+        }
+        if (len < WhiteBand * scale) return (null, 0, 0);
+        int bandFill = fills.Skip(top).Take(len).Order().ElementAt(len / 2), edge = bandFill - WhiteEdge;
+        bool Dark(int x, int y) => lo[y * w + x] < edge;
+        // Cut twice: over the band for the text's rows, then within them only, where the arrow's dark tip doesn't touch the last digit.
+        var runs = Runs(top, top + len);
+        var sized = runs.Where(r => r.Bottom - r.Top >= MinLine * scale && r.Bottom - r.Top <= (MaxLine + 4) * scale).ToList();
+        if (sized.Count < 2) return (null, 0, 0);
+        int lineTop = JeonbunReader.Median(sized.Select(r => r.Top)), lineBottom = JeonbunReader.Median(sized.Select(r => r.Bottom)), lineH = lineBottom - lineTop;
+        // Two digits whose dark edges touch come as one run: split it, one part per digit width.
+        var text = new List<(int X0, int X1, int Top, int Bottom)>();
+        foreach (var r in Runs(lineTop, lineBottom).Where(r => r.Bottom - r.Top >= 0.6 * lineH))
+        {
+            int parts = (int)Math.Round((r.X1 - r.X0) / (DigitWidth * lineH));
+            if (parts > 3) continue;   // the arrow's tip, or art
+            text.AddRange(Split(r, Math.Max(1, parts)));
+        }
+        // The game's digits are evenly spaced: equal parts.
+        IEnumerable<(int X0, int X1, int Top, int Bottom)> Split((int X0, int X1, int Top, int Bottom) r, int parts) =>
+            Enumerable.Range(0, parts).Select(i => (r.X0 + (r.X1 - r.X0) * i / parts, r.X0 + (r.X1 - r.X0) * (i + 1) / parts, r.Top, r.Bottom));
+        List<(int X0, int X1, int Top, int Bottom)> Runs(int y0, int y1)
+        {
+            var found = new List<(int X0, int X1, int Top, int Bottom)>();
+            for (int x = 0, start = -1; x <= w; x++)
+            {
+                bool ink = false;
+                if (x < w) for (int y = y0; y < y1 && !ink; y++) ink = Dark(x, y);
+                if (ink && start < 0) start = x;
+                if (ink || start < 0) continue;
+                int first = y0, last = y1 - 1;
+                while (!AnyDark(start, x, first)) first++;
+                while (!AnyDark(start, x, last)) last--;
+                found.Add((start, x, first, last + 1));
+                start = -1;
+            }
+            return found;
+        }
+        bool AnyDark(int x0, int x1, int y)
+        {
+            for (int x = x0; x < x1; x++) if (Dark(x, y)) return true;
+            return false;
+        }
+        // The right-most word: "X" and the digits.
+        int gap = (int)Math.Ceiling(WordGap * scale), from = text.Count - 1;
+        while (from > 0 && text[from].X0 - text[from - 1].X1 <= gap) from--;
+        var word = text.Skip(from).ToList();
+        if (word.Count < 2) return (null, 0, 0);
+        int edgeW = (int)Math.Round(scale), gTop = JeonbunReader.Median(word.Select(r => r.Top)) + edgeW, gBottom = JeonbunReader.Median(word.Select(r => r.Bottom)) - edgeW;
+        double half = (gBottom - gTop) * BoxWidth / 2;
+        var grids = word.Select(r =>
+        {
+            double cx = (r.X0 + r.X1) / 2.0;
+            int x0 = (int)Math.Round(Math.Max(0, cx - half)), x1 = (int)Math.Round(Math.Min(w, cx + half));
+            return Resample(i => Math.Max(0, lo[i] - bandFill), w, x0, x1, gTop, gBottom, GridW, GridH);
+        }).ToList();
+        if (Ncc(grids[0], Template('X')) < WhiteX) return (null, 0, 0);
+        (int? n, double score, double second) = (null, double.NegativeInfinity, double.NegativeInfinity);
+        for (int c = Math.Max(0, min); c <= max; c++)
+        {
+            string digits = c.ToString(CultureInfo.InvariantCulture);
+            if (digits.Length != grids.Count - 1) continue;
+            double s = Enumerable.Range(0, digits.Length).Min(i => Ncc(grids[i + 1], Template(digits[i])));
+            if (s > score) (n, score, second) = (c, s, score);
+            else if (s > second) second = s;
+        }
+        return (n, score, double.IsNegativeInfinity(second) ? 0 : second);
+    }
+
+    // The digits' dark edges on the white bar: this far under its fill (fill 200–215, edges under 110; the fill's own shading
+    // stays within 50).
+    const int WhiteEdge = 80;
+    // A digit with its dark edges, in line heights ('0' at 3440x1440 HUD 110: 11–12 px on a 16 px line); the 'X' scores 0.37–0.69.
+    const double DigitWidth = 0.72, WhiteX = 0.3;
+
+    const int WhiteFill = 150, WhiteChroma = 30, DarkFill = 80;
+    const double WhiteFlat = 0.08, WhiteBand = 12, WhiteWide = 0.35;
+
+    /// <summary>A row's most common value over a window of 9 levels, and the share of the row within it: a fill is flat within a
+    /// few levels while text and art spread, so the peak stays the fill where digits cover half the row.</summary>
+    static (int Value, double Share) Peak(ReadOnlySpan<byte> line)
+    {
+        Span<int> counts = stackalloc int[256];
+        foreach (byte b in line) counts[b]++;
+        int best = 0, bestSum = -1, sum = 0;
+        for (int i = 0; i < 256 + 4; i++)
+        {
+            if (i < 256) sum += counts[i];
+            if (i >= 9) sum -= counts[i - 9];
+            if (i >= 4 && sum > bestSum) (best, bestSum) = (i - 4, sum);
+        }
+        return (best, line.Length == 0 ? 0 : (double)bestSum / line.Length);
+    }
+
     /// <summary>The middle value of <paramref name="v"/> by a histogram (no sort: the whole row is read every poll).</summary>
     static int MedianByte(byte[] v)
     {

@@ -87,6 +87,11 @@ public static class MenuSlots
     /// <summary>The right panel's header: the picked name above "전체 현황 보기" (GameMenu.Picked; the button also says the menu is open).</summary>
     public static readonly PixelRect RefHeader = new(1440, 292, 280, 66);
 
+    /// <summary>The first row under slot <paramref name="slot"/>'s name strip (1080p reference pixels): what the app draws on the
+    /// card stays at or below it, so the strip compared (<see cref="MenuMemory"/>) keeps the game's pixels when the reads see the
+    /// app's windows (방송·캡처에서 숨김 off; user, 2026-12-09).</summary>
+    public static int BelowStrip(int slot) => Ys[slot / Columns] - StripAbove + StripHeight;
+
     /// <summary>A slot's name strip.</summary>
     public static PixelRect RefStrip(int col, int row) => new(Xs[col] + StripRight, Ys[row] - StripAbove, StripWidth, StripHeight);
 

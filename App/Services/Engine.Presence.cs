@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GaugeOverlay.App.Platform;
+using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
 using GaugeOverlay.Core.Vision;
 
@@ -121,7 +122,7 @@ public sealed partial class Engine
         bool inside = _presence.InDungeon(now);
         if (_wasInDungeon && !inside)
         {
-            (_amsuWatch, _bar, _raid, _bossHp, _lastBossMax) = (new AmsuWatch(), BarCountState.None, null, BossHpLabel.None, null);
+            (_amsuWatch, _bar, _raid, _bossHp, _lastBossMax, _shield) = (new AmsuWatch(), BarCountState.None, null, BossHpLabel.None, null, ShieldWatch.None);
             ClearNonRaid();
             ShadowReset();
             _bossFight.Reset();
@@ -170,7 +171,7 @@ public sealed partial class Engine
     {
         _bossSoft.Reset();
         _jeonbunSoft.Reset();
-        (_softHp, _lastBossMax) = (null, null);
+        (_softHp, _lastBossMax, _shield) = (null, null, ShieldWatch.None);
         _bossFight.Reset();
         ResetIconGates();
     }
@@ -204,6 +205,15 @@ public sealed partial class Engine
     }
     (int? Count, (long Current, long Max, long Shield)? Hp, PixelRect? CountArea)? _barFull, _barCount;
 
+    /// <summary>The white bar's stand-in, its line count read for the shield left (a method of its own: the count reader's
+    /// closure is only made on these polls).</summary>
+    (long Current, long Max, long Shield)? StandInWhite(Image row, double scale, RaidGate gate)
+    {
+        (_shield, var stood) = _shield.StandIn(BossDigits.WhiteBar(row, scale), gate, _barAt,
+            (lo, hi) => BossDigits.ReadWhiteCount(row, scale, lo, hi));
+        return stood;
+    }
+
     (int? Count, (long Current, long Max, long Shield)? Hp, PixelRect? CountArea) BossBar(Image row, bool hp = true)
     {
         if (!ReferenceEquals(row, _barRow)) (_barRow, _barFull, _barCount) = (row, null, null);
@@ -211,12 +221,24 @@ public sealed partial class Engine
         if (!hp) return _barCount ??= BossDigits.ReadBar(row, scale, hp: false);
         if (_barFull is { } read) return read;
         var bar = BossDigits.ReadBar(row, scale, hp: !GameWindow.ReadsReinforced, knownMax: _lastBossMax);   // 강화: the count as captured, the HP below
+        bool standIn = false;
+        if (!GameWindow.ReadsReinforced && bar.Hp is null && _shield.Base is not null
+            && RaidData.Find(_config.RaidGates ?? [], _raidRec.Gate) is { Shields.Count: > 0 } gate)   // a white bar: the gate's shield stands in
+        {
+            var stood = StandInWhite(row, scale, gate);
+            if (stood is not null) (bar, standIn) = (bar with { Hp = stood }, true);
+        }
         var full = (_barFull = GameWindow.ReadsReinforced ? bar with { Hp = SoftHp(row, scale) }
             : bar with { Hp = _bossFight.Step(bar.Hp, barUp: bar.Count is not null, _barAt) }).Value;   // spikes dropped (BossHpFight)
         _barHeld = !GameWindow.ReadsReinforced && _bossFight.Held;
         if (_barHeld) return full;   // the kept read: the label holds on its own, 숙제 and the max wait for a new one
         StepBossHp(full.Hp);
-        if (full.Hp is var (current, max, _)) { _lastBossMax = max; BossRead?.Invoke(current, max); }
+        if (full.Hp is var (current, max, _))
+        {
+            _lastBossMax = max;
+            if (!standIn) _shield = _shield.Saw(current, max, _barAt);
+            BossRead?.Invoke(current, max);
+        }
         return full;
     }
 
@@ -227,6 +249,9 @@ public sealed partial class Engine
     // The last max read: when the strict read fails, a max of its digit layout reads as it (a fading digit, a cursor; BossDigits
     // knownMax). A strict read of a new max replaces it; leaving the dungeon or a new gate clears it.
     long? _lastBossMax;
+
+    // A white bar's shield standing in (ShieldWatch): the last real HP read and the rules spent this fight; cleared with the max.
+    ShieldWatch _shield = ShieldWatch.None;
 
     /// <summary>The boss bar's HP and max HP, once per captured row (engine thread; 숙제's fallback, HomeworkFallback).</summary>
     public event Action<long, long>? BossRead;

@@ -290,6 +290,7 @@ public partial class App : Application
         _overlay.Refresh();
         _overlay.ApplyCaptureExclusion();
         foreach (var w in Others) { w.Refresh(); w.ApplyCaptureExclusion(); }
+        _homeworkTags.SetCaptureExcluded(_settings.Overlay.ExcludeFromCapture);
         StackParty();
         var failed = string.Join(", ", _hotkeys.Apply(_settings.Hotkeys));
         if (failed != _failedHotkeys && failed != "")

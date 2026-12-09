@@ -218,7 +218,7 @@ public partial class SettingsWindow
     const string TopBarPath = "설정 맨 위";
     const string CaptureHiddenLabel = "방송·캡처에서 숨김";
     const string CaptureHiddenHelp = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다. "
-        + "끄면 화면 인식도 오버레이를 함께 찍습니다.";
+        + "끄면 화면 인식도 오버레이를 함께 찍습니다. NVIDIA 앱 녹화가 멈추면 끄세요.";
 
     /// <summary>The top bar's 방송·캡처에서 숨김 as a 설정 검색 and ★ row. It is on every page, so picking it only flashes it
     /// where it is; 즐겨찾기 gets a working copy.</summary>

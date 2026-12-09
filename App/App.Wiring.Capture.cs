@@ -26,7 +26,11 @@ public partial class App
         {
             bool hide = !_settings.Overlay.ExcludeFromCapture, settingsShown = _app._settingsWindow.IsVisible;
             if (settingsShown) _app._settingsWindow.Hide();
-            if (hide) foreach (var w in _app.Others.Append(_app._overlay)) w.Visibility = Visibility.Hidden;
+            if (hide)
+            {
+                foreach (var w in _app.Others.Append(_app._overlay)) w.Visibility = Visibility.Hidden;
+                _app._homeworkTags.Visibility = Visibility.Hidden;   // captured too with the switch off (user, 2026-12-09); UpdateVisibility brings it back
+            }
             try
             {
                 await Task.Delay(ShotSettle);   // until they are off the screen

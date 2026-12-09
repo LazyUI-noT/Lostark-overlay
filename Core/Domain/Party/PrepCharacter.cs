@@ -26,7 +26,10 @@ public static class PrepCharacter
     /// <param name="className">The class played (the active class, else the party window's slot-1 icon); null: unknown.</param>
     /// <param name="subclass">Its 직업각인, when known.</param>
     /// <param name="entry">The read raid's entry level (<see cref="EntryLevel"/>); null: not read yet, the class alone narrows.</param>
-    public static PrepWho Of(string? named, string? className, string? subclass, IReadOnlyList<HomeworkCharacter> characters, int? entry)
+    /// <param name="done">Names that cleared the read raid this week (<see cref="Done"/>): when they leave exactly one of several,
+    /// that one is the guess (user, 2026-12-09: two 워로드 at the entry level, one already done).</param>
+    public static PrepWho Of(string? named, string? className, string? subclass, IReadOnlyList<HomeworkCharacter> characters, int? entry,
+        IReadOnlySet<string>? done = null)
     {
         var known = characters.Where(c => !string.IsNullOrWhiteSpace(c.Name)).ToList();
         if (named is { Length: > 0 } name)
@@ -38,9 +41,24 @@ public static class PrepCharacter
             .Where(c => subclass is null || string.IsNullOrWhiteSpace(c.Subclass) || c.Subclass == subclass)
             .Where(c => entry is null || c.ItemLevel is not { } level || level >= entry)   // a level not known can't rule it out
             .ToList();
+        if (left.Count > 1 && done is { Count: > 0 } && left.Where(c => !done.Contains(c.Name)).ToList() is [var free]) left = [free];
         if (left is [var only]) return new(Join(className ?? only.ClassName, className is null ? only.Subclass : subclass, only.Name + "?"), true);
         return className is null ? new(CheckNeeded, true) : new(RecordCharacter.Label(className, subclass), false);
     }
+
+    /// <summary>The 숙제 names with a clear of the raid the dungeon panel read, this week (any difficulty: a raid's weekly entry is
+    /// shared by them; 확인필요 ones left out, a guess isn't built on a guess). Empty while no raid title is read or 숙제 knows none.</summary>
+    public static IReadOnlySet<string> Done(IReadOnlyList<HomeworkClear> clears, IReadOnlyList<HomeworkRaid> raids, IReadOnlyList<RaidGate> gates,
+        DungeonInfo? dungeon, DateTime weekStart)
+    {
+        if (dungeon is not { Kind: DungeonKind.Raid, Title: { } title }) return Empty;
+        var ids = gates.Where(g => DungeonPanel.Shared(title, g.Raid) >= 0.5).Select(g => g.Id).ToHashSet();
+        var raidIds = raids.Where(r => r.Gates.Any(ids.Contains)).Select(r => r.Id).ToHashSet();
+        if (raidIds.Count == 0) return Empty;
+        return clears.Where(c => !c.Unsure && c.At >= weekStart && raidIds.Contains(c.Raid)).Select(c => c.Character).ToHashSet();
+    }
+
+    static readonly IReadOnlySet<string> Empty = new HashSet<string>();
 
     static string Join(string? className, string? subclass, string name) =>
         string.IsNullOrWhiteSpace(className) ? name : $"{RecordCharacter.Label(className, subclass)} · {name}";
