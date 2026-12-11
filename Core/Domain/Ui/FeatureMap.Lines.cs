@@ -44,6 +44,7 @@ public static partial class FeatureMap
         [("rec", "hw", false)] = "끝난 전투와 클리어 여부",
         [("amsu", "amsuline", false)] = "암수가 걸려 있던 시간",
         [("shadow", "zone", false)] = "대난투 체력이 보인 구간",
+        [("boss", "phases", false)] = "구간을 나눌 보스 체력 줄",
         [("shadow", "hw", false)] = "대난투 중인지",
         [("api", "hw", false)] = "원정대 캐릭터 목록",
         [("api", "rec", false)] = "캐릭터 전투력",

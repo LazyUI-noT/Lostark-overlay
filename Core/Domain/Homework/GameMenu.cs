@@ -70,6 +70,10 @@ public static partial class GameMenu
         return null;
     }
 
+    /// <summary>Where the portrait's item level ends: the 전투력 plate beside it (MenuPower.Tags) starts past it, and a read that sees it
+    /// (방송·캡처에서 숨김 off on Windows 10) would join its number to the level's.</summary>
+    static readonly double PortraitLevelEnd = Geometry.RefMenuPortraitLevel.X + Geometry.RefMenuPortraitLevel.Width;
+
     /// <summary>The item level on the line under the portrait's "Lv.70 name".</summary>
     static int? CurrentLevel(IReadOnlyList<IReadOnlyList<MenuWord>> lines)
     {
@@ -77,7 +81,7 @@ public static partial class GameMenu
         foreach (var line in lines)
             for (int i = 0; i + 1 < line.Count; i++)
                 if (LevelWord().Match(line[i].Text) is { Success: true } m && m.Length == line[i].Text.Length && line[i] is var lv
-                    && ItemLevel(string.Concat(words.Where(w => w.CenterY - lv.CenterY is > 15 and < PortraitLevelBelow && w.X >= lv.X - 10 && w.X < lv.X + NameTo).Select(w => w.Text))) is { } level)
+                    && ItemLevel(string.Concat(words.Where(w => w.CenterY - lv.CenterY is > 15 and < PortraitLevelBelow && w.X >= lv.X - 10 && w.X < PortraitLevelEnd).Select(w => w.Text))) is { } level)
                     return level;
         return null;
     }
@@ -174,7 +178,9 @@ public static partial class GameMenu
                         .OrderBy(w => w.X).Select(w => w.Text)) is { Length: > 0 } t ? t : null;
                 if (Above(NameMin, NameMax) is not { } raw || raw.Contains("접속") || CharacterName.CardName(raw) is not { } name) continue;
                 string? cls = Above(NameMax, ClassMax) is { } c ? CharacterName.Clean(c) : null;
-                int? level = ItemLevel(string.Concat(words.Where(w => w != lv && Math.Abs(w.CenterY - lv.CenterY) <= SameLine && w.X > lv.X && w.X < lv.X + NameTo).OrderBy(w => w.X).Select(w => w.Text)));
+                // Only up to the item level's end: the app's 전투력 plate follows it (MenuPower.CardLine), and with 방송·캡처에서 숨김 off on
+                // Windows 10 (Desktop Duplication) the read sees it: "177이83" + "5,276" read as 1835 (homework_minor.mp4, 2026-12-10).
+                int? level = ItemLevel(string.Concat(words.Where(w => w != lv && Math.Abs(w.CenterY - lv.CenterY) <= SameLine && w.X > lv.X && w.X < lv.X - CardLeft + MenuPower.CardLevelEnd).OrderBy(w => w.X).Select(w => w.Text)));
                 cards.Add(new MenuCard(name, cls, lv.X - CardLeft, lv.Y, CardWidth, lv.Y + lv.H + CardBelow, level));
             }
         return [.. cards.OrderBy(c => Math.Round(c.Y / 20)).ThenBy(c => c.X)];

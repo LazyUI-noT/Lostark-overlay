@@ -5,14 +5,19 @@ namespace GaugeOverlay.Core.Data;
 
 /// <summary>A raid gate the 레이드 table lists (Profiles/raids.json): the boss names read above its HP bar for 자동 인식, the
 /// default bar counts its 줄 수 창 glows at (high to low) and the debuff window's raid for it. <paramref name="Hidden"/>: its HP shows
-/// ??? (종막 2-3, EX and 하드); it follows gate <paramref name="After"/> in the same fight and its HP removed is estimated from my
+/// ??? (종막 2-3, 하드); it follows gate <paramref name="After"/> in the same fight and its HP removed is estimated from my
 /// own damage (<see cref="Domain.HiddenHp"/>).</summary>
 public sealed record RaidGate(string Id, string Raid, string Gate, IReadOnlyList<string> Bosses, IReadOnlyList<int> Alerts, Raid DebuffRaid,
     IReadOnlyDictionary<string, long>? HpByDifficulty = null, string? After = null, bool Hidden = false,
     string? Tab = null, IReadOnlyList<GateShield>? ShieldList = null,
     int Players = 8, int? Lines = null,
-    IReadOnlyDictionary<string, int>? LevelByDifficulty = null, IReadOnlyDictionary<string, int?>? BuffCapByDifficulty = null)
+    IReadOnlyDictionary<string, int>? LevelByDifficulty = null, IReadOnlyDictionary<string, int?>? BuffCapByDifficulty = null,
+    IReadOnlyList<GatePhase>? PhaseList = null)
 {
+    /// <summary>The gate's lines for 구간 비교 (raids.json "phases"; <see cref="GateLines"/>); empty for a gate without any (3막 3관문, 구원의 종탑 2관문).
+    /// With lines, <see cref="Alerts"/> are the numbered lines whose flash is on.</summary>
+    public IReadOnlyList<GatePhase> Phases => PhaseList ?? [];
+
     /// <summary>Each difficulty's entry item level ("하드" → 1730); 싱글 and 매칭 use 노말's (<see cref="BuffLock.CapFor"/>).</summary>
     public IReadOnlyDictionary<string, int> Levels => LevelByDifficulty ?? new Dictionary<string, int>();
 
@@ -39,7 +44,10 @@ public sealed record RaidGate(string Id, string Raid, string Gate, IReadOnlyList
 
 /// <summary>A shield gimmick: at bar count <paramref name="At"/> the boss gains a shield worth <paramref name="Lines"/> bars. It shows
 /// after the HP in brackets ("(+n)", BossDigits.ReadHpWithShield) and counts as HP, so breaking it is damage.</summary>
-public sealed record GateShield(int At, int Lines);
+/// <param name="AnyBar">The shield comes at no fixed bar count (구원의 종탑 1관문: 91 bars in the clip, 94 live on 2026-12-10, none
+/// by 87 in a fight that wiped): its white bar stands in wherever it shows, once a fight (user, 2026-12-10). <paramref name="At"/>
+/// stays where it was measured.</param>
+public sealed record GateShield(int At, int Lines, bool AnyBar = false);
 
 /// <summary>Loads Profiles/raids.json. Data, not code, so a later release can add gates and counts without a code change.</summary>
 public static class RaidData
@@ -53,10 +61,11 @@ public static class RaidData
         {
             var file = Read(profilesDir);
             return [.. (file?.Gates ?? []).Where(g => !string.IsNullOrWhiteSpace(g.Id)).Select(g => new RaidGate(
-                g.Id!, g.Raid ?? "", g.Gate ?? "", g.Bosses ?? [], [.. (g.Alerts ?? []).Distinct().OrderDescending()],
+                g.Id!, g.Raid ?? "", g.Gate ?? "", g.Bosses ?? [], [.. DefaultAlerts(g)],
                 Enum.TryParse<Raid>(g.DebuffRaid, out var r) ? r : Domain.Raid.없음, g.Hp, g.After, g.Hidden, g.Tab,
-                g.Shields?.Where(x => x.At > 0 && x.Lines > 0).Select(x => new GateShield(x.At, x.Lines)).ToList(), g.Players is > 0 ? g.Players.Value : 8, g.Lines is > 0 ? g.Lines : null,
-                g.Levels, g.BuffCap))];
+                g.Shields?.Where(x => x.At > 0 && x.Lines > 0).Select(x => new GateShield(x.At, x.Lines, x.AnyBar)).ToList(), g.Players is > 0 ? g.Players.Value : 8, g.Lines is > 0 ? g.Lines : null,
+                g.Levels, g.BuffCap, g.Phases?.Where(p => p.Tier is >= 1 and <= 4 && (p.Line is > 0 || !string.IsNullOrWhiteSpace(p.Place)))
+                    .Select(p => new GatePhase(p.Line is > 0 ? p.Line : null, GateLines.KindOf(p.Kind), p.Tier, p.Terrain && p.Tier == 2, p.Flash ?? true, p.Place)).ToList()))];
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return []; }
     }
@@ -73,6 +82,10 @@ public static class RaidData
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return BuffCapRules.Default; }
     }
+
+    /// <summary>The counts a gate's window glows at by default: its numbered lines with flash on when it has lines, else its "alerts".</summary>
+    static IEnumerable<int> DefaultAlerts(GateDto g) =>
+        (g.Phases is { Count: > 0 } ? g.Phases.Where(p => p.Line is > 0 && p.Flash != false && p.Tier is >= 1 and <= 4).Select(p => p.Line!.Value) : g.Alerts ?? []).Distinct().OrderDescending();
 
     static FileDto? Read(string profilesDir)
     {
@@ -152,6 +165,7 @@ public static class RaidData
     sealed record BandDto(int UpTo, int Cap);
     sealed record GateDto(string? Id, string? Raid, string? Gate, List<string>? Bosses, List<int>? Alerts, string? DebuffRaid, Dictionary<string, long>? Hp,
         string? After, bool Hidden, string? Tab, List<ShieldDto>? Shields, int? Players, int? Lines,
-        Dictionary<string, int>? Levels, Dictionary<string, int?>? BuffCap);
-    sealed record ShieldDto(int At, int Lines);
+        Dictionary<string, int>? Levels, Dictionary<string, int?>? BuffCap, List<PhaseDto>? Phases = null);
+    sealed record PhaseDto(int? Line, string? Kind, int Tier, bool Terrain = false, bool? Flash = null, string? Place = null);
+    sealed record ShieldDto(int At, int Lines, bool AnyBar = false);
 }

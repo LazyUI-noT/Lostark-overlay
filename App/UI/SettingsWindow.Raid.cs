@@ -233,7 +233,7 @@ public partial class SettingsWindow
             string.Join(" ", new[]
             {
                 g.Hp.Count == 0 ? null : "보스 HP로 알아봅니다: " + string.Join(", ", g.Hp.Select(h => $"{h.Key} {h.Value:N0}")) + ".",
-                g.Shields.Count == 0 ? null : "보호막 기믹: " + string.Join(", ", g.Shields.Select(x => $"{x.At}줄에서 +{x.Lines}줄")) + ". HP 뒤 괄호 수치를 DPS에 넣고, 막대가 흰색이라 읽지 못하면 줄 수로 계산합니다.",
+                g.Shields.Count == 0 ? null : "보호막 기믹: " + string.Join(", ", g.Shields.Select(x => x.AnyBar ? $"흰 막대가 뜨면 +{x.Lines}줄" : $"{x.At}줄에서 +{x.Lines}줄")) + ". HP 뒤 괄호 수치를 DPS에 넣고, 막대가 흰색이라 읽지 못하면 줄 수로 계산합니다.",
             }.OfType<string>()) is { Length: > 0 } help ? help : null));
         // Greyed, kept as set, while the main 줄 수 읽기 is off.
         var count = Row("줄 수 창",

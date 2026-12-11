@@ -156,7 +156,7 @@ internal static class PartyPanelFinder
         int bestOwn = 0;
         foreach (var col in columns)
         {
-            var run = Complete(m, col, Regular(col, b => b.Y0, b => b.H), Bottom(hd));
+            var run = Complete(m, col, Regular(col, b => b.Y0, b => b.H), Bottom(hd), h);
             if (run.Count == 0 || run[0].Y0 - Bottom(hd) > 3 * h) continue;
             // Equal counts: more rows of their own (OwnRows, not bars: a locked bar has none), then the longer bars. A column through the class
             // emblems and the bars' start holds as many rows (belgardin at 68 s, cold start: x 4–124 beside the bars' 58–283), and the HP bars are the panel's longest shapes.
@@ -281,17 +281,25 @@ internal static class PartyPanelFinder
     // measure loses it, and the bars left over sit at uneven pitches (세르카2: 165, 83) or start too far below the header
     // (광기). The pitch is the column's smallest between two like bars; the run grows up to the header and over gaps at
     // that pitch, each new bar passing the check Extend uses.
-    static List<PanelBar> Complete(PanelMask m, List<PanelBar> col, List<PanelBar> run, int top)
+    static List<PanelBar> Complete(PanelMask m, List<PanelBar> col, List<PanelBar> run, int top, int h)
     {
         if (run.Count == 0) return run;
+        // A faint slot is checked at the bars' own left end: a column found right of it (its rows broken by the digit) put the
+        // digit box and the red start past where they are (벨가르딘 하드 4:29 at 274 s: x 88 for 72, a drained slot 2 under a
+        // 15 % slot 3, the whole panel lost). The bars added keep the column's start; Snapped sets every bar's after.
+        // At most 0.8 bar heights left, the frame snap's reach (review: a walk on into a red scene or the emblem would move
+        // the dead test's icon box off the emblem).
+        int x0 = Median([.. run.Select(b => LeftEnd(m, b, h))]) is var le && run[0].X0 - le <= 0.8 * run[0].H ? Math.Min(run[0].X0, le) : run[0].X0;
+        bool Faint(PanelBar b) => PartyPanelFinder.Faint(m, b with { X0 = x0 });
+        bool FaintEndSlot(PanelBar b) => PartyPanelFinder.FaintEndSlot(m, b with { X0 = x0 });
         var like = col.Where(b => Math.Abs(b.H - run[0].H) <= Math.Max(3, 0.2 * run[0].H)).OrderBy(b => b.Y0).ToList();
         int pitch = like.Zip(like.Skip(1), (a, b) => b.Y0 - a.Y0).Where(d => d >= run[0].H).DefaultIfEmpty(0).Min();
         if (pitch == 0) return run;
-        pitch = Split(m, like, pitch);
+        pitch = Split(m, like, pitch, x0);
         int lastSeen = like[^1].Y0;
         int tol = Math.Max(3, (int)(0.08 * pitch));
         var first = run[0];
-        for (int n = run.Count; n < 4 && first.Y0 - pitch > top && first with { Y0 = first.Y0 - pitch, Y1 = first.Y1 - pitch } is var up && (Fits(m, up) || FaintEndSlot(m, up)); n++)
+        for (int n = run.Count; n < 4 && first.Y0 - pitch > top && first with { Y0 = first.Y0 - pitch, Y1 = first.Y1 - pitch } is var up && (Fits(m, up) || FaintEndSlot(up)); n++)
             first = up;
         var bars = new List<PanelBar> { first };
         while (bars.Count < 4)
@@ -299,7 +307,7 @@ internal static class PartyPanelFinder
             var next = bars[^1] with { Y0 = bars[^1].Y0 + pitch, Y1 = bars[^1].Y1 + pitch };
             var seen = like.FirstOrDefault(b => Math.Abs(b.Y0 - next.Y0) <= tol);
             if (seen.W > 0) bars.Add(seen);
-            else if (Fits(m, next) || Gone(m, next, pitch, bars.Count + 2 <= 4) || next.Y0 < lastSeen && Faint(m, next) || FaintEndSlot(m, next)) bars.Add(next);
+            else if (Fits(m, next) || Gone(m, next, pitch, bars.Count + 2 <= 4) || next.Y0 < lastSeen && Faint(next) || FaintEndSlot(next)) bars.Add(next);
             else break;
         }
         return bars.Count >= run.Count ? bars : run;
@@ -308,7 +316,7 @@ internal static class PartyPanelFinder
     /// <summary>Bars found two or three slots apart and none between (partypanel_ingame_test.mp4 77 s: slots 1 and 4 of four,
     /// slot 2 dead and slot 3 at 51 % lost to the row measure): the pitch is split where every slot between holds a bar that fits
     /// or a faint one, at no less than 1.2 bar heights (layout A: 104 px for 28).</summary>
-    static int Split(PanelMask m, List<PanelBar> like, int pitch)
+    static int Split(PanelMask m, List<PanelBar> like, int pitch, int x0)
     {
         int i = Enumerable.Range(0, like.Count - 1).First(j => like[j + 1].Y0 - like[j].Y0 == pitch);
         var a = like[i];
@@ -317,7 +325,7 @@ internal static class PartyPanelFinder
             double sub = pitch / (double)k;
             if (sub < 1.2 * a.H) continue;
             if (Enumerable.Range(1, k - 1).Select(j => (int)Math.Round(j * sub))
-                .All(d => a with { Y0 = a.Y0 + d, Y1 = a.Y1 + d } is var b && (Fits(m, b) || Faint(m, b))))
+                .All(d => a with { Y0 = a.Y0 + d, Y1 = a.Y1 + d } is var b && (Fits(m, b) || Faint(m, b with { X0 = Math.Min(b.X0, x0) }))))
                 return (int)Math.Round(sub);
         }
         return pitch;
@@ -339,15 +347,53 @@ internal static class PartyPanelFinder
         if (red) return Clean(m, b, to, (r, g, bl) => (PanelMask.Classify(r, g, bl) & (PanelMask.Red | PanelMask.Grey)) != 0 || PanelMask.Dim(r, g, bl) && Math.Max(r, Math.Max(g, bl)) <= LostGreyMax || Math.Max(r, Math.Max(g, bl)) <= EmptyMax);
         int h = b.H;
         var icon = Rect(b.X0 - 2.1 * h, b.Y0 - 0.73 * h, 2.1 * h, 2.1 * h);   // layout A's icon, as the slot read places it
-        return Clean(m, b, b.X0 + 2 * h, (r, g, bl) => Math.Max(r, Math.Max(g, bl)) <= EmptyMax) && DeadCheck.IsDead(m.Img, icon);
+        return Clean(m, b, b.X0 + 2 * h, (r, g, bl) => Math.Max(r, Math.Max(g, bl)) <= EmptyMax) && DeadCheck.IsDead(m.Img, icon)
+            || Drained(m, b);
     }
+
+    /// <summary>A living member's bar drained to a sliver (user 2026-12-10, 벨가르딘 하드 4:29: 0.1 % HP; a search then lost the
+    /// slot, or with a short bar above it the whole panel): too little red at its left end to read as hurt and no death emblem.
+    /// The see-through empty bar is dark on its clean rows past the sliver (max channel 48 or less on 70 %: 0.86–1.0 on that
+    /// clip's purple scene, 0.66 a frame where the scene brightens; the dead test's near black, 36, took 0.67) and its slot digit
+    /// reads, which a dark scene alone doesn't give.</summary>
+    static bool Drained(PanelMask m, PanelBar b) =>
+        Clean(m, b, b.X0 + 1 + Math.Max(3, b.H / 2), (r, g, bl) => Math.Max(r, Math.Max(g, bl)) <= DrainedMax) && DimDigit(m, b);
 
     /// <summary>A faint slot past either end of the bars found (party-panel-red-dead.plan.md step 5: my own dead bar first, a
     /// dead or nearly dead last member): faint as between (<see cref="Faint"/>) and its slot digit read, bright or in the dim
     /// gold a dead or away bar draws it in. The emblem and a dark bar alone matched a red icon on the other panel (ex1_other);
     /// with the digit too, a slot that is not there isn't added.</summary>
-    static bool FaintEndSlot(PanelMask m, PanelBar b) =>
-        Faint(m, b) && PartyPanelReader.MarkBox(b) is var box && PartyPanelReader.BarGround(m, box) && PanelGlyphs.ReadMark(m, box, dim: true).Digit is not null;
+    static bool FaintEndSlot(PanelMask m, PanelBar b) => Faint(m, b) && DimDigit(m, b);
+
+    /// <summary>A kept layout A slot that shows a dead member however bright the scene behind its see-through bar: the emblem
+    /// in its icon box and its digit in the dim gold a dead bar draws. <see cref="Faint"/> also wants the empty bar near black,
+    /// which a bright scene breaks (partypanel_ingame_test 81 s, fire behind the dead bar). Asked only of a bar the kept panel
+    /// already had, so a red icon elsewhere (ex1_other) isn't added; a member who left leaves neither.</summary>
+    internal static bool DeadShows(PanelMask m, PanelBar b)
+    {
+        int h = b.H;
+        return DeadCheck.IsDead(m.Img, Rect(b.X0 - 2.1 * h, b.Y0 - 0.73 * h, 2.1 * h, 2.1 * h)) && DimDigit(m, b);   // layout A's icon, as the slot read places it
+    }
+
+    /// <summary>A kept layout A slot whose member is still in the party, however its bar looks (user 2026-12-10, 종탑 1관문: a dead
+    /// slot 3 above a slot 4 at 20 %, and both left the panel until they stood again): the class icon in its icon box (a class
+    /// matched, PartyIcons) or the death emblem, and the slot digit, bright or dim. The bar's own colours are not asked: an empty,
+    /// drained or dead bar, or a scene through it, doesn't take a member out; the icon gone (a member who left) does. Asked only of
+    /// a bar the kept panel already had, as DeadShows.</summary>
+    internal static bool IconShows(PanelMask m, PanelBar b)
+    {
+        // The digit first: its box is small, the class match (PartyIcons, every class at four sizes) is the costly part (review).
+        var mark = PartyPanelReader.MarkBox(b);
+        if (PanelGlyphs.ReadMark(m, mark).Digit is null && !DimDigit(m, mark)) return false;
+        int h = b.H;
+        var box = Rect(b.X0 - 2.1 * h, b.Y0 - 0.73 * h, 2.1 * h, 2.1 * h);   // layout A's icon, as the slot read places it
+        return DeadCheck.IsDead(m.Img, box) || PartyIcons.Read(m.Img, box).Class is not null;
+    }
+
+    static bool DimDigit(PanelMask m, PanelBar b) => DimDigit(m, PartyPanelReader.MarkBox(b));
+
+    static bool DimDigit(PanelMask m, PixelRect mark) =>
+        PartyPanelReader.BarGround(m, mark) && PanelGlyphs.ReadMark(m, mark, dim: true).Digit is not null;
 
     // The share of a bar's clean rows (the first three and last three fill rows) from x on to its end that pass.
     static bool Clean(PanelMask m, PanelBar b, int x0, Func<int, int, int, bool> pass)
@@ -786,6 +832,7 @@ internal static class PartyPanelFinder
     }
 
     const int EmptyMax = 0x24;
+    const int DrainedMax = 0x30;   // a drained living bar's see-through dark (Drained): a little over the dead bar's near black
     const int LostGreyMax = 0x60;   // the dim grey of a lost-HP part, 45 45 45 with a 58 58 58 top row (ig_616); a light scene is not it (review)
 
     /// <summary>Layout C's thinnest bar: 5–6 px at HUD 80 (C_80.mp4, 1070 rows), 7–10 at 110. A's red runs and gold digits

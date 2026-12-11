@@ -133,15 +133,16 @@ public partial class SettingsWindow
     {
         _freeCheck = ToolCheck("칸 개별 이동", canvas.Free, SetFree,
             "켜면 칸을 끌어 하나씩 옮깁니다 (배치: 자유 배치). 끄면 칸을 끌어 자리를 바꿉니다 (칸 맞춤). 창 전체는 창 이름을 끌어 옮깁니다.");
-        _linkCheck = ToolCheck("크기 연동", canvas.LinkSizes, v => CanvasEdit(() => { canvas.LinkSizes = v; SettingsChanged?.Invoke(); }),
+        // 크기 연동, 크기 조절, 자석: tools, no 되돌리기 step (OverlaySettings.CanvasTools)
+        _linkCheck = ToolCheck("크기 연동", canvas.LinkSizes, v => { canvas.LinkSizes = v; SettingsChanged?.Invoke(); },
             "모서리로 칸 크기를 바꾸면 같은 줄의 칸도 같이 바뀝니다. 칸 개별 이동을 켰을 때만 씁니다.");
         _linkCheck.Margin = new(Tokens.Space.Section, Tokens.Space.Hair, Tokens.Space.Block, Tokens.Space.Hair);
         ToolTipService.SetShowOnDisabled(_linkCheck, true);
         _freeGroup = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { _freeCheck, _linkCheck } };
-        _resizeCheck = ToolCheck("크기 조절", canvas.Resizable, v => CanvasEdit(() => { canvas.Resizable = v; SettingsChanged?.Invoke(); }),
+        _resizeCheck = ToolCheck("크기 조절", canvas.Resizable, v => { canvas.Resizable = v; SettingsChanged?.Invoke(); },
             "켜면 고른 칸이나 창에 흰 네모가 생깁니다. 그 네모를 끌어 크기를 바꾸세요. 끄면 흰 네모가 없어 끌면 옮기기만 합니다. 끈 뒤에도 Ctrl+화살표로는 크기를 바꿀 수 있습니다.");
         _resizeCheck.VerticalAlignment = VerticalAlignment.Top;
-        _snapCheck = ToolCheck("자석", canvas.Snap, v => CanvasEdit(() => { canvas.Snap = v; SettingsChanged?.Invoke(); }),
+        _snapCheck = ToolCheck("자석", canvas.Snap, v => { canvas.Snap = v; SettingsChanged?.Invoke(); },
             "창이나 칸을 끌 때 다른 창·칸의 가장자리나 가운데에 맞춰 붙습니다. Shift를 누르고 끌면 붙지 않습니다.");
         _snapCheck.VerticalAlignment = VerticalAlignment.Top;
         _syncCheck = new CheckBox { Content = new TextBlock { Text = "프로필 모두 적용" }, MinWidth = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair) };

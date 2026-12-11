@@ -41,6 +41,7 @@ sealed partial class TimelineView
         e.Handled = true;
         if (_span is not null) { _span = null; InvalidateVisual(); }
         var at = e.GetPosition(this);
+        if (PressMark(at)) return;
         if (LaneSwitchAt(at) is { } icons) { if (icons != _useIcons) IconsPicked?.Invoke(icons); return; }
         if (FoldAt(at) is { } fold) { if (e.ClickCount == 1) fold(); return; }   // a double click's second press doesn't undo it
         CaptureMouse();
@@ -56,7 +57,8 @@ sealed partial class TimelineView
         var now = e.GetPosition(this);
         if (_drag is not { } from || e.LeftButton != MouseButtonState.Pressed)
         {
-            Cursor = FoldAt(now) is not null || LaneSwitchAt(now) is not null ? Cursors.Hand : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Cursors.SizeWE : Cursors.Cross;
+            ToolTip = PhaseTipAt(now) is { Length: > 0 } phaseTip ? phaseTip : null;
+            Cursor = FoldAt(now) is not null || LaneSwitchAt(now) is not null || MarkAt(now) is not null ? Cursors.Hand : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Cursors.SizeWE : Cursors.Cross;
             _hover = now.X;
             InvalidateVisual();
             return;

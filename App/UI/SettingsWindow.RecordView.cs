@@ -32,6 +32,7 @@ public partial class SettingsWindow
         AddSkillRate(checks, opened, compared);
         _secRecords.Children.Add(checks);
         _secRecords.Children.Add(TimelineWithList(all, opened));
+        if (PhaseTable(opened) is { } phaseTable) _secRecords.Children.Add(phaseTable);   // 구간 비교: one row per phase
         if (!_recordsHooked) { _recordsHooked = true; Body.SizeChanged += (_, _) => FitTimeline(); _timeline.IconsPicked += SetIcons; }
         Dispatcher.BeginInvoke(FitTimeline, DispatcherPriority.Loaded);
     }
@@ -70,7 +71,7 @@ public partial class SettingsWindow
         if (_otherChars)
             foreach (var x in all.Where(x => ChipOf(x) is var chip && chip != mine && chip != TestChip && Timeline.SameRaid(opened.Record, x.Record)))
                 list.Children.Add(SideRow(x, opened));
-        var side = new ScrollViewer { Content = list, Width = 270, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var side = new ScrollViewer { Focusable = false, Content = list, Width = 270, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         PassWheelAtEnds(side);
         side.SetBinding(HeightProperty, new System.Windows.Data.Binding(nameof(ActualHeight)) { Source = _timeline });
         if (_timeline.Parent is Panel old) old.Children.Remove(_timeline);
@@ -143,19 +144,22 @@ public partial class SettingsWindow
     {
         // The whole run on one chart, whichever of its files was opened: from this character's list only, so imported ones join only each other.
         var run = FightRegions.Chain(opened.Record, all.Where(x => x.File is not null && ChipOf(x) == ChipOf(opened)).Select(x => x.Record));
-        string shows = string.Join("|", compared.Prepend(opened).Select(x => x.File + "#" + x.Record.StartedAt.Ticks)) + "@" + _comparePhase + "+" + string.Join(",", run.Select(f => f.StartedAt.Ticks));
+        var whole = FightRegions.Join(run);
+        var scene = MakePhaseScene(whole, [.. compared.Select(x => x.Record)]);   // 구간 비교: off, it hands the records back as they are
+        string shows = string.Join("|", compared.Prepend(opened).Select(x => x.File + "#" + x.Record.StartedAt.Ticks)) + "@" + _comparePhase + "+" + string.Join(",", run.Select(f => f.StartedAt.Ticks)) + "~" + scene.Key;
         if (shows != _timelineShows)
         {
             _timelineShows = shows;
             var icons = RecordIcons(opened.Record);
             _hasIcons = icons.Count > 0;
             int phase = compared.Count > 0 ? _comparePhase : 0;
-            var whole = FightRegions.Join(run);
-            _timelineWhole = whole;
-            _timeline.Show((whole, Timeline.Offset(opened.Record, phase), icons), [.. compared.Select(x =>
-                new TimelineView.ComparedFight(x.Record, Timeline.Offset(x.Record, phase), LookOf(x, opened), LabelOf(x, opened)))], FightRegions.Of(whole, RaidGates),
-                UnhittableOf(whole), max => RaidData.HpPerLine(RaidGates, whole.Gate, max), MarksOf(whole));
+            var shown = scene.Opened;
+            _timeline.Show((shown, scene.Aligned ? 0 : Timeline.Offset(opened.Record, phase), icons), [.. compared.Select((x, i) =>
+                new TimelineView.ComparedFight(scene.Compared[i], scene.Aligned ? 0 : Timeline.Offset(x.Record, phase), LookOf(x, opened), LabelOf(x, opened)))], FightRegions.Of(shown, RaidGates),
+                UnhittableOf(shown), max => RaidData.HpPerLine(RaidGates, whole.Gate, max), MarksOf(shown));
         }
+        _timelineWhole = whole;
+        _timeline.Phases = scene;
         // A 4-man gate (by the fight's boss HP, else its name): the party's buff share too. Set before Keys, which redraws.
         var r = opened.Record;
         _timeline.BuffShareShown = _s.Meter.BuffShare() != ThreeWay.끄기;
@@ -285,6 +289,7 @@ public partial class SettingsWindow
             if (!IsImported(first.File)) actions.Children.Add(KeepButton(first.File, first.Record.Kept, new(0, 0, 12, 0)));   // imported: kept for good, no 보관 (as in the list)
         }
         else actions.Children.Add(AlignBox(picked));
+        actions.Children.Add(PhasesToggle());
         var export = new Button { Content = picked.Count > 1 ? $"내보내기 ({picked.Count})" : "내보내기", Margin = new(Tokens.Space.Block, 0, 0, 0), ToolTip = "보이는 전투를 다른 사람에게 보낼 파일로 저장합니다." };
         export.Click += (_, _) => ExportFights([.. picked.Select(x => x.Record)]);
         actions.Children.Add(export);

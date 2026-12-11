@@ -58,6 +58,9 @@ public sealed class PartyPanelFeed(IReadOnlyDictionary<string, int> classIds, Pa
     /// <summary>The held panels' checks when the last step searched because they failed, for the log (null otherwise).</summary>
     public string? LastCheck => _tracker.LastCheck;
 
+    /// <summary><see cref="PartyPanelTracker.LastFewer"/>: a shorter find taken over a kept panel, for the log.</summary>
+    public string? LastFewer => _tracker.LastFewer;
+
     /// <summary>The last panel (stale or not), null since the last <see cref="Reset"/>.</summary>
     public PartyPanel? Last => _lock.Last;
 
@@ -119,7 +122,10 @@ public sealed class PartyPanelFeed(IReadOnlyDictionary<string, int> classIds, Pa
         bool full = area.Width >= width && area.Height >= height;
         // The tracker keeps its panels in the coordinates of the image it found them in: another area (8-man content known or
         // not, the dungeon read dropping out, a slow search) is another image, so it finds afresh.
-        if (_lastArea != area) _tracker.Reset(_lastArea is null ? "first" : area.Width >= width && area.Height >= height ? "area: to whole" : "area: to spot");
+        // The panels held move with the image (PartyPanelTracker.Moved): a search at a bad moment falls back on them.
+        if (_lastArea is { } was && was != area)
+            _tracker.Moved(was.X - area.X, was.Y - area.Y, img.Width, img.Height, full ? "area: to whole" : "area: to spot");
+        else if (_lastArea is null) _tracker.Reset("first");
         _lastArea = area;
         if (_keeper.WantsFull(at, true) && full && !_tracker.Holding(at)) _tracker.Reset("slow search");   // the slow search is wanted now, not at the back-off
         var reads = _tracker.Find(img, new PixelRect(0, 0, img.Width, img.Height), at, _lock.ClassesFor(at), eightMan == true);

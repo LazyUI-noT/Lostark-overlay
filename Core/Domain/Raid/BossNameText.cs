@@ -10,7 +10,7 @@ public static class BossNameText
     const int LettersPerError = 5;
 
     /// <summary>The gate whose boss name one of <paramref name="lines"/> holds; null when none fits. When gates fit as well
-    /// (the same boss in 종막 2-1 and EX 2-1), the one of them in <paramref name="prefer"/> (gates with a window on), else null.</summary>
+    /// (the same boss in two gates), the one of them in <paramref name="prefer"/> (gates with a window on), else null.</summary>
     public static string? Match(IReadOnlyList<string> lines, IReadOnlyList<RaidGate> gates, IReadOnlyCollection<string>? prefer = null)
     {
         var read = lines.Select(Normalize).Where(l => l.Length > 0).ToList();
@@ -48,8 +48,8 @@ public static class BossNameText
     }
 
     /// <summary>The gates the dungeon panel allows: its raid's (the raid name sharing the most letters with the panel's title,
-    /// at least half), then the EX gates for an EX difficulty and the others for any other. A raid raids.json doesn't know
-    /// narrows nothing.</summary>
+    /// at least half). A raid raids.json doesn't know narrows nothing; its difficulty narrows nothing (no raid has gates of
+    /// its own per difficulty since 종막 EX ended, user 2026-12-11).</summary>
     public static IReadOnlyList<RaidGate> Candidates(IReadOnlyList<RaidGate> gates, DungeonInfo? panel)
     {
         if (panel is not { Kind: DungeonKind.Raid, Title: { } title }) return gates;
@@ -57,13 +57,7 @@ public static class BossNameText
         var scored = gates.Select(g => (Gate: g, Score: DungeonPanel.Shared(title, NameOf(g)))).Where(x => x.Score >= 0.5).ToList();
         if (scored.Count == 0) return gates;   // a raid raids.json doesn't know: its difficulty says nothing about the gates
         List<RaidGate> shown = [.. scored.Where(x => x.Score == scored.Max(y => y.Score)).Select(x => x.Gate)];
-        if (panel.Difficulty is not { } d) return shown;
-        bool ex = d.StartsWith("EX", StringComparison.Ordinal);
-        static IEnumerable<string> Levels(RaidGate g) => g.Hp.Keys;
-        static bool IsEx(RaidGate g) => g.Gate.Contains("EX") || Levels(g).Any(k => k.StartsWith("EX", StringComparison.Ordinal));
-        // EX or not only: an exact difficulty would drop a gate whose HP for it isn't in raids.json yet (4막 2관문 싱글).
-        List<RaidGate> level = [.. shown.Where(g => IsEx(g) == ex)];
-        return level.Count > 0 ? level : shown;
+        return shown;
     }
 
     /// <summary>Letters and digits only: "광신의 인도자, 아르세노스" → "광신의인도자아르세노스".</summary>

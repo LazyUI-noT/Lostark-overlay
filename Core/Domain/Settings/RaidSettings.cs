@@ -24,6 +24,8 @@ public sealed class GateSettings
     public int Offset { get; set; }
     /// <summary>HP 변경 감지: max HP learned per difficulty (<see cref="HpChange"/>), used instead of raids.json's.</summary>
     public Dictionary<string, LearnedHp>? LearnedHp { get; set; }
+    /// <summary>The user's own 단계 for a line (구간 비교), by line key ("240", "place:명멸의 땅", <see cref="GatePhase.Key"/>); only lines that differ from raids.json. A game fact, one for all profiles.</summary>
+    public Dictionary<string, int>? Tiers { get; set; }
     /// <summary>HP 변경 감지: first values seen in one raid, waiting for a later raid to read them again (<see cref="HpChange.Keep"/>).</summary>
     public Dictionary<string, PendingHp>? PendingHp { get; set; }
 }
@@ -128,6 +130,7 @@ public sealed class RaidSettings : IWindowPlace
             if (g is null) Gates.Remove(key);
             else
             {
+                g.Tiers = g.Tiers is null ? null : g.Tiers.Where(t => !string.IsNullOrEmpty(t.Key)).ToDictionary(t => t.Key, t => Math.Clamp(t.Value, GateLines.MinTier, GateLines.MaxTier)) is { Count: > 0 } ok ? ok : null;
                 g.Alerts = g.Alerts is null ? null : [.. g.Alerts.Where(a => a is > 0 and < 100_000).Distinct().OrderDescending()];
             }
         (GlowSeconds, GlowBars) = (Math.Clamp(GlowSeconds, 1, MaxGlowSeconds), Math.Clamp(GlowBars, 1, MaxGlowBars));

@@ -82,7 +82,7 @@ public sealed partial class Engine
         // Only while the bar is certainly on screen in this very frame: Desktop Duplication also captures loading
         // screens, the login screen and windows covering the game. References are also added while too few exist to
         // vote at all (HudVote.MaySave), or the vote could never start.
-        if (_foreground && HudVote.MaySave(shown, _cal.Count(c => c is not null), pass.Calibrated, pass.Unreadable))   // behind, a window can slide over between view checks: a covered frame would stay on disk
+        if (HudVote.FrameIsGame(_foreground, _sourceSeesBehind) && HudVote.MaySave(shown, _cal.Count(c => c is not null), pass.Calibrated, pass.Unreadable))   // behind Desktop Duplication, a window can slide over between view checks: a covered frame would stay on disk
             foreach (int i in pass.UncalibratedReady) SaveCalibration(slots[i], images[i], trusted: false, config);
         // The bar gone: its last shares say nothing about the one that comes back (dead, then revived behind a hidden HUD).
         if (shown == false) Array.Fill(_skillTint, double.NaN);

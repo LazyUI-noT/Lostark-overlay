@@ -163,6 +163,10 @@ public sealed class PartyPanelTracker
     /// <summary>The held panels' checks when the last call searched because they failed, for the log (null otherwise).</summary>
     public string? LastCheck { get; private set; }
 
+    /// <summary>A find with fewer bars taken over a kept panel under the same header, with each kept bar it left out and what
+    /// showed there (bar colour, dead emblem, class icon), for the log (user 2026-12-10: members lost on 종탑 1관문, no recording).</summary>
+    public string? LastFewer { get; private set; }
+
     /// <summary>The fight floor would hold a search at <paramref name="at"/>.</summary>
     public bool Holding(TimeSpan at) => FloorHolds(at);
 
@@ -205,7 +209,7 @@ public sealed class PartyPanelTracker
 
     IReadOnlyList<PanelRead> Step(Image img, PixelRect area, TimeSpan? at, ClassAsk? classes, bool eightMan)
     {
-        (LastFoundAfresh, LastHeld, LastMiss, LastSearchWhy, LastCheck) = (false, false, null, null, null);
+        (LastFoundAfresh, LastHeld, LastMiss, LastSearchWhy, LastCheck, LastFewer) = (false, false, null, null, null, null);
         bool local = false;   // the search below covers only the panels held (their gear stands)
         bool hold = FloorHolds(at);
         if (_spots.Count > 0 && (hold || !Due(at, eightMan)))
@@ -268,6 +272,7 @@ public sealed class PartyPanelTracker
         // 269.5 s, 701 s, 904 s; a member who left stays gone). No test of each slot: every one a scene fooled (review).
         // Per kept column, beside any A panel (8-man content: the other party's panel is found, my column missed, cut-0-18m.mp4
         // 918–930 s). A column counts as missed only when no panel of its side was found at all (a layout switch is taken).
+        var keptBefore = _kept;
         var columns = _kept.Where(s => s.Teal).ToList();
         bool fewer = columns.Count > 0 && columns.All(s => Stands(m, s))
             && columns.Any(k => !_spots.Any(s => s.Mine == k.Mine) || _spots.Any(s => s.Teal && s.Mine == k.Mine && Lesser(m, s, _kept)));
@@ -307,6 +312,7 @@ public sealed class PartyPanelTracker
         }
         else if (_spots.Count > 0 && (numbers > 0 || _keptNumbers == 0))
             (_kept, _keptBelow, _keptNumbers) = (_spots, _below, numbers);   // a find that reads no slot number isn't kept over one that did (B and some narrow ones read none: kept as found)
+        LastFewer = Fewer(m, keptBefore, _spots);
         _gap = _spots.Zip(reads).Any(x => Gapped(x.First, x.Second));
         var held = string.Join(";", _spots.Select(s => $"{s.Mine}{s.Layout}{s.Bars.Count}{s.Bars[0].X0},{s.Bars[0].Y0}"));
         var cap = eightMan && _spots.Count > 0 ? MissingCap : BackoffCap;
@@ -373,6 +379,26 @@ public sealed class PartyPanelTracker
     /// and the next timed call searches.</summary>
     public void RosterChanged() => (_lastFull, _wait, _held, _kept, _keptBelow, _gap, _resetWhy) = (null, BackoffStart, null, [], [], false, "roster");
 
+    /// <summary>The next image covers another area of the screen, its origin (<paramref name="dx"/>, <paramref name="dy"/>) from
+    /// the last one's in the old image's terms (8-man content's area set from the saved spots, the dungeon read dropping out). The
+    /// panels haven't moved on the screen, so the kept ones stay, moved into the new image (those wholly inside it), and the
+    /// search falls back on them as it does in one area: a search in the new area at a bad moment (a member drained to a
+    /// sliver of HP, purple scenery through 2번 파티's header) then can't lose my panel for the fight's search gap (user
+    /// 2026-12-10, 벨가르딘 하드 4:29: Reset dropped them, my panel was missed and the window stayed stale 10 s). Otherwise as
+    /// <see cref="Reset"/>.</summary>
+    public void Moved(int dx, int dy, int width, int height, string why)
+    {
+        var gears = new Dictionary<PartyPanelReader.PanelSpot, PixelRect>(_gearAt);
+        int numbers = _foundNumbers;
+        var kept = _kept.Zip(_keptBelow).Select(k => (Was: k.First, Spot: k.First.Moved(dx, dy), Below: k.Second)).Where(k => k.Spot.Inside(width, height)).ToList();
+        Reset(why);
+        (_kept, _keptBelow) = ([.. kept.Select(k => k.Spot)], [.. kept.Select(k => k.Below)]);
+        // My gear's place moves too (review): the gear-stands hold and the anchored rescan stay on for the kept panel.
+        foreach (var k in kept)
+            if (gears.TryGetValue(k.Was, out var g)) _gearAt[k.Spot] = new PixelRect(g.X + dx, g.Y + dy, g.Width, g.Height);
+        if (kept.Count > 0) _foundNumbers = numbers;   // the slot numbers the kept panels read: GearAnchored asks for them
+    }
+
     /// <summary>Drops the panels held; the next call searches afresh, logged as <paramref name="why"/>.</summary>
     public void Reset(string why = "reset")
     {
@@ -427,8 +453,14 @@ public sealed class PartyPanelTracker
         s.Bars.Count >= 2 ? s.Bars[1].Y0 - s.Bars[0].Y0 : s.Teal ? s.Bars[0].H * 3 : (int)(3.5 * s.Bars[0].H);   // alone: the widest pitch seen
 
     /// <summary>A find of a kept panel (the same header, ±3 px) with fewer bars while every kept bar still shows a bar's own
-    /// colours where it was: in a red scene the finder can take part of the bars (세르카 at 9 s: 2 of 4). A member who left
-    /// leaves no bar colours there; a layout change keeps the count and is taken.</summary>
+    /// colours where it was, or a dead member (<see cref="PartyPanelFinder.DeadShows"/>): in a red scene the finder can take
+    /// part of the bars (세르카 at 9 s: 2 of 4), and a dead slot at the end, or a hurt one below it, is lost when a bright scene
+    /// shows through its bar (partypanel_ingame_test with the dead member moved to slot 4, or to 3 above a hurt one; "Dead stays
+    /// dead", status/decisions/party-support.md). A member who left leaves neither; a layout change keeps the count and is taken.</summary>
+    // My panel in a layout whose icon sits where DeadShows looks (B has none; Narrow's lies on the bar; the other party's wide
+    // panel is placed elsewhere, review).
+    static bool Emblems(PartyPanelReader.PanelSpot s) => s.Mine && s.Layout is not (PanelLayout.Bar or PanelLayout.Narrow);
+
     static bool Lesser(PanelMask m, PartyPanelReader.PanelSpot found, List<PartyPanelReader.PanelSpot> kept)
     {
         // Layout C has no header: a find whose bars all lie on the kept column's slots, but fewer (cut-0-18m.mp4 269.5 s and
@@ -441,7 +473,25 @@ public sealed class PartyPanelTracker
         }
         if (found.Header is not { } fh) return false;
         var same = kept.FirstOrDefault(k => k.Header is { } kh && k.Mine == found.Mine && Math.Abs(kh.Rect.X - fh.Rect.X) <= 3 && Math.Abs(kh.Rect.Y - fh.Rect.Y) <= 3);
-        return same is not null && found.Bars.Count < same.Bars.Count && same.Bars.All(b => BarThere(m, b));
+        return same is not null && found.Bars.Count < same.Bars.Count
+            && same.Bars.All(b => BarThere(m, b) || Emblems(same) && PartyPanelFinder.IconShows(m, b));   // IconShows covers DeadShows
+    }
+
+    static string? Fewer(PanelMask m, List<PartyPanelReader.PanelSpot> kept, List<PartyPanelReader.PanelSpot> taken)
+    {
+        List<string>? lines = null;
+        foreach (var k in kept)
+        {
+            if (k.Teal || k.Header is not { } kh) continue;
+            var f = taken.FirstOrDefault(s => s.Mine == k.Mine && s.Header is { } fh && Math.Abs(fh.Rect.X - kh.Rect.X) <= 3 && Math.Abs(fh.Rect.Y - kh.Rect.Y) <= 3);
+            if (f is null || f.Bars.Count >= k.Bars.Count) continue;
+            bool icons = Emblems(k);   // the dead emblem and class icon are looked for only where the icon box is (layout A, mine)
+            var left = k.Bars.Select((b, i) => (b, i)).Where(x => !f.Bars.Any(fb => SameSlot(x.b, fb)))
+                .Select(x => $"bar {x.i + 1} colour {(BarThere(m, x.b) ? "yes" : "no")}"
+                    + (icons ? $" dead {(PartyPanelFinder.DeadShows(m, x.b) ? "yes" : "no")} icon {(PartyPanelFinder.IconShows(m, x.b) ? "yes" : "no")}" : ""));
+            (lines ??= []).Add($"{(k.Mine ? "mine" : "other")} {k.Layout} {k.Bars.Count} → {f.Bars.Count}: {string.Join(", ", left)}");
+        }
+        return lines is null ? null : string.Join("; ", lines);
     }
 
     /// <summary>Half the kept panel's bars or more still show a bar's own colours: a header left on screen without its bars (a
@@ -532,6 +582,9 @@ public sealed class PartyPanelTracker
 
     // A find that read no slot number may be a scene taken for the panel (1440p native.mp4 712 s: teal bars, "????"), which the
     // next timed search replaces: only one that read numbers anchors.
+    /// <summary>For tests: <see cref="GearAnchored"/>.</summary>
+    internal bool GearAnchoredForTest => GearAnchored;
+
     bool GearAnchored => _foundNumbers > 0 && _spots.Any(s => s.Mine && _gearAt.ContainsKey(s));
 
     int _foundNumbers;   // slot numbers the last search read
@@ -652,7 +705,12 @@ public sealed class PartyPanelTracker
             // a dead one by its emblem. An alive member at ~0% HP (belgardin 270–271 s bar 4, 273 s bar 3) shows an empty
             // translucent bar with no dead emblem; while my panel's gear stands, its bright gold slot digit still marks the slot.
             there = there || !s.Teal && PartyPanelFinder.Faint(m, b) && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own))
-                || !s.Teal && s.Mine && !BarThere(m, b) && gear?.Invoke(s) == true && PanelGlyphs.ReadMark(m, PartyPanelReader.MarkBox(b)).Digit is not null;
+                // Bar colour gone past its start (dead, drained, or a bright scene through the lost HP, as at 20 % over sky) while my
+                // panel's gear stands: icon layouts by class icon or death emblem + digit (user, 2026-12-10: the icon decides, not the
+                // bar), layouts without the icon box (B, Narrow) by digit. A bar whose start is still HP red, white or grey (Own) needs
+                // its left end too, so a live bar moved sideways isn't held here (HurtMemberHeldTests).
+                || !s.Teal && s.Mine && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own)) && gear?.Invoke(s) == true
+                    && (Emblems(s) ? PartyPanelFinder.IconShows(m, b) : PanelGlyphs.ReadMark(m, PartyPanelReader.MarkBox(b)).Digit is not null);
             if (!there) return $"bar {i + 1}";
             // Bar colour where the bar ended: one made taller in place keeps its top left. Not while my panel's gear stands where it
             // was: a red scene under the last bar (세르카's fire at 92 s) is bar colour there, and the bars can't grow under a gear

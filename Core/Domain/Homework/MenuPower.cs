@@ -14,8 +14,9 @@ public sealed record PowerTag(PixelRect Line, string Text, Role Role);
 /// (<see cref="Geometry.MenuArea"/>), not HUD 크기 or the other in-game sizes. Pure.</summary>
 public static class MenuPower
 {
-    /// <summary>A card's item level digits end this far right of the card (x 965 on a card at 846).</summary>
-    const double CardLevelEnd = 119;
+    /// <summary>A card's item level digits end this far right of the card (x 965 on a card at 846); the plate starts past it, and
+    /// GameMenu's level read stops there.</summary>
+    internal const double CardLevelEnd = 119;
     const int Gap = 7;
     /// <summary>The tag's plate height, centred on its line (HomeworkWindow draws it).</summary>
     public const double PlateHeight = 17;

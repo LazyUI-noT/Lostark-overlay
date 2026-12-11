@@ -39,7 +39,20 @@ public static class PartyPanelReader
     /// <param name="Size">The size it was found at (HUD 크기 known), so its gear is checked at that one side; null: found over
     /// every size.</param>
     internal sealed record PanelSpot(PanelHeader? Header, bool Mine, int? Party, PanelLayout Layout, IReadOnlyList<PanelBar> Bars, bool Teal,
-        PanelSize? Size = null);
+        PanelSize? Size = null)
+    {
+        /// <summary>The same spot (dx, dy) further on: the image now starts elsewhere on the screen.</summary>
+        public PanelSpot Moved(int dx, int dy) => this with
+        {
+            Header = Header is { } h ? h with { Rect = new PixelRect(h.Rect.X + dx, h.Rect.Y + dy, h.Rect.Width, h.Rect.Height) } : null,
+            Bars = [.. Bars.Select(b => new PanelBar(b.X0 + dx, b.Y0 + dy, b.X1 + dx, b.Y1 + dy))],
+        };
+
+        /// <summary>Its header and bars lie wholly inside an image of <paramref name="width"/> by <paramref name="height"/>.</summary>
+        public bool Inside(int width, int height) =>
+            Bars.All(b => b.X0 >= 0 && b.Y0 >= 0 && b.X1 <= width && b.Y1 <= height)
+            && (Header is not { } h || h.Rect.X >= 0 && h.Rect.Y >= 0 && h.Rect.Right <= width && h.Rect.Bottom <= height);
+    }
 
     const double MaxLeftOfHeader = 0.3, MinIconRoom = 1.4;
 

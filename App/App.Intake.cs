@@ -145,6 +145,9 @@ public partial class App
         var book = settings.CombatPower;
         var power = MenuPower.Tags(read, current, CardOrder.OwnersWithPlayed(read, current, hw.Characters, order), book, key => MenuPower.RoleIn(classes, key));
         var tags = new UI.HomeworkWindow.Tags();
+        // Tags draws in device pixels ÷ the screen's DPI (its window is placed in pixels); this picture is 96 dpi, so scale back.
+        double dpi = System.Windows.Media.VisualTreeHelper.GetDpi(tags).DpiScaleX;
+        tags.RenderTransform = new System.Windows.Media.ScaleTransform(dpi, dpi);
         tags.Set([.. cards.Select(x => (x.Card, x.Tags))], [.. power.Select(t => t with { Line = Geometry.MenuArea(vp, t.Line) })], vp.Height / 1080.0);
         var picture = new System.Windows.Controls.Image
         {

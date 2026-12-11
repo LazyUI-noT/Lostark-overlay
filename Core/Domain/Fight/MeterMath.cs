@@ -67,6 +67,7 @@ public sealed class MeterHistory
         foreach (var r in rows)
         {
             if (!_series.TryGetValue(r.Id, out var list)) _series[r.Id] = list = [];
+            if (list.Count > 0 && list[^1].At > at) list.RemoveAll(p => p.At > at);   // the clock corrected back (FightClock.RestartSlack): the misread seconds go
             if (list.Count > 0 && list[^1].At >= at) list[^1] = (list[^1].At, r.Share, r.Dps);   // the same 전분 second read again
             else list.Add((at, r.Share, r.Dps));
         }

@@ -270,15 +270,20 @@ public static class BossDigits
     /// White: a band of rows, at least <see cref="WhiteBand"/> × scale tall, each grey (its most common min and max channels within
     /// <see cref="WhiteChroma"/>), bright (the min channel's peak <see cref="WhiteFill"/>+, a share of the row near it) and wide
     /// (<see cref="WhiteWide"/> of the row bright: the bar, not a patch), with a dark row right under it: the bar's edge, which a
-    /// bright cutscene filling the whole row lacks. Measured on bosshp_jongtap_shield (3440x1440 HUD 110): band 29 rows, rows
+    /// bright cutscene filling the whole row lacks. A band whose rows under it run past the row's end takes the dark edge above it
+    /// instead: the text row ends on the bar's last line at the game's own HUD (2026-12-09 clip at 1720x720, HUD 100.2: white y 7–20
+    /// of the row, its blended edge 21 the last line, the dark edge one past it; bosstop_mordum at 1080p HUD 110 the same), so the
+    /// edge under it is cut off. A cutscene filling the row has no dark edge above either. One row inside the band that misses
+    /// (the "X n" text's colour, compression at 720 rows: 192 s y 16, 193 s y 10 on bosshp_jongtap_shield_720) and isn't dark is
+    /// bridged. Measured on bosshp_jongtap_shield (3440x1440 HUD 110): band 29 rows, rows
     /// 0.47–0.73 bright, peak 155–219, chroma 2–22; the cutscene's beige: chroma 58; the coloured bars: peak under 100.</summary>
     public static bool WhiteBar(Image row, double scale)
     {
-        int w = row.Width, h = row.Height, run = 0;
+        int w = row.Width, h = row.Height;
         var lo = new byte[w];
         var hi = new byte[w];
         var dark = new bool[h];
-        var bands = new List<(int End, int Length)>();
+        var white = new bool[h];
         for (int y = 0; y < h; y++)
         {
             int bright = 0;
@@ -289,14 +294,28 @@ public static class BossDigits
                 if (lo[x] >= WhiteFill - 20) bright++;
             }
             var (fill, share) = Peak(lo);
-            bool white = fill >= WhiteFill && share >= WhiteFlat && bright >= WhiteWide * w && Peak(hi).Value - fill <= WhiteChroma;
+            white[y] = fill >= WhiteFill && share >= WhiteFlat && bright >= WhiteWide * w && Peak(hi).Value - fill <= WhiteChroma;
             dark[y] = fill < DarkFill;
-            if (white) run++;
-            else if (run > 0) { bands.Add((y, run)); run = 0; }
         }
-        if (run > 0) bands.Add((h, run));
         int under = (int)Math.Ceiling(4 * scale);
-        return bands.Any(b => b.Length >= WhiteBand * scale && Enumerable.Range(b.End, Math.Max(0, Math.Min(h, b.End + under) - b.End)).Any(y => dark[y]));
+        for (int y = 0; y < h; y++)
+        {
+            if (!white[y]) continue;
+            int start = y, end = y + 1;
+            while (end < h && (white[end] || end + 1 < h && !dark[end] && white[end + 1])) end++;   // one stray row bridged
+            if (end - start >= WhiteBand * scale
+                && (DarkIn(dark, end, end + under) || end + under > h && DarkIn(dark, start - under, start)))
+                return true;
+            y = end;
+        }
+        return false;
+    }
+
+    static bool DarkIn(bool[] dark, int from, int to)
+    {
+        for (int y = Math.Max(0, from); y < Math.Min(dark.Length, to); y++)
+            if (dark[y]) return true;
+        return false;
     }
 
     /// <summary>The count "X n" on a white bar (구원의 종탑 1관문's shield), which the bright-ink read misses: white digits with dark

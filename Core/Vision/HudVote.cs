@@ -29,4 +29,11 @@ public sealed class HudVote
     /// case the missing references would never be added and <see cref="Visible"/> would stay unknown.</summary>
     public static bool MaySave(bool? shown, int stored, int calibrated, int unreadable) =>
         shown == true || (shown is null && stored < MinSlots && calibrated * 2 > stored && unreadable == 0);
+
+    /// <summary>Whether a frame shows the game's own pixels, so it may save references at all: with the game in front, or
+    /// with a capture of the game window itself (<paramref name="seesBehind"/>, Windows Graphics Capture), which no other
+    /// app's window in front can get into (the window's own popups can; the vote and <see cref="MaySave"/> still gate those). Desktop Duplication behind another app could store that app's pixels, and a bad
+    /// reference stays until the next refit. Without the second case a background 테스트 모드 run whose fit kept fewer than
+    /// <see cref="MinSlots"/> references never voted (party panel "skill bar not known" for the whole replay).</summary>
+    public static bool FrameIsGame(bool gameInFront, bool seesBehind) => gameInFront || seesBehind;
 }

@@ -197,7 +197,9 @@ public partial class App
             var store = new RecordStore(dir);
             // --records-proof: the newest of them proven (서포터 확인됨), signed with a throwaway key; the other stays 확인 안 됨
             if (args.Contains("--records-proof")) Platform.ProofKey.Demo = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
-            foreach (var (r, nth) in DemoSnapshots.DemoRecords().Select((r, nth) => (r, nth)))   // --records-support: I played them as a support (조피 · 조피/s)
+            string? phases = args.Contains("--phases") ? "on" : Flag("phases");   // 구간 비교: the fights set in a gate with lines, the switch on (=off: left off)
+            if (phases is not null) settings.Phases.On = phases != "off";
+            foreach (var (r, nth) in (phases is null ? DemoSnapshots.DemoRecords() : DemoPhases.Of(DemoSnapshots.DemoRecords())).Select((r, nth) => (r, nth)))   // --records-support: I played them as a support (조피 · 조피/s)
             {
                 var fight = args.Contains("--records-support") ? r with { Members = [.. r.Members.Select(m => m.Name == r.Me ? m with { Role = MeterRole.서포터 } : m)] } : r;
                 if (nth == 0 && Platform.ProofKey.Demo is { } demoKey) fight = ProofSigner.Sign(fight with { Proof = new(SupportProof.AttackUp, 97.66, 60) }, demoKey);

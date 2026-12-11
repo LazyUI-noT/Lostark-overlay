@@ -133,7 +133,7 @@ public partial class SettingsWindow
         if (!scroll || cards.Count <= RosterColumns * RosterRows) { panel.Children.Add(grid); return panel; }
         var view = new ScrollViewer
         {
-            Content = grid, MaxHeight = RosterRows * (RosterCardHeight + Tokens.Space.Gap), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Focusable = false, Content = grid, MaxHeight = RosterRows * (RosterCardHeight + Tokens.Space.Gap), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly,
         };
         // A wheel step moves one row; at an end, a continuous gesture stays held until a 0.2 s pause, then a new scroll chains to the page.
@@ -414,7 +414,7 @@ public partial class SettingsWindow
         var face = new StackPanel { Orientation = Orientation.Horizontal };
         face.Children.Add(Muted(new TextBlock { Text = _rosterSettingsOpen ? "▾" : "▸", Width = 14, VerticalAlignment = VerticalAlignment.Center }));
         face.Children.Add(new TextBlock { Text = "설정", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
-        face.Children.Add(Muted(new TextBlock { Text = "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 고른 기록이 없으면 최신과 비교 · 다른 캐릭터 접속 창에 숙제 표시 · 난이도 색", FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
+        face.Children.Add(Muted(new TextBlock { Text = "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 고른 기록이 없으면 최신과 비교 · 다른 캐릭터 접속 창에 숙제 표시 · 구간 비교 · 난이도 색", FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
         var header = new Button
         {
             Content = face, HorizontalAlignment = HorizontalAlignment.Left, Padding = new(Tokens.Space.Hair), Margin = new(0, Tokens.Space.Block, 0, 0),

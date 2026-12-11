@@ -306,6 +306,24 @@ public partial class SettingsWindow
         Text = glyph, FontFamily = IconFont, FontSize = Tokens.Font.Body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
     };
 
+    /// <summary>실시간 비교's icon: two lines crossing over a chart's axes, each ending in an arrow, drawn in the button's text
+    /// colour (gold button: dark lines), at the glyphs' size.</summary>
+    static System.Windows.Shapes.Path CompareIcon()
+    {
+        var path = new System.Windows.Shapes.Path
+        {
+            Data = CompareShape, Width = Tokens.Font.Body + 2, Height = Tokens.Font.Body + 2, Stretch = Stretch.Uniform, StrokeThickness = 1.4,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        path.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,
+            new System.Windows.Data.Binding { Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty), RelativeSource = System.Windows.Data.RelativeSource.Self });
+        return path;
+    }
+
+    static readonly Geometry CompareShape = FrozenShape(Geometry.Parse(
+        "M3,2.5 V21 H21.5 M6,6.5 h1.5 c4,0 5.5,10 9.5,10 h3 M18,14.3 l2.2,2.2 -2.2,2.2 M6,16.5 h1.5 c4,0 5.5,-10 9.5,-10 h3 M18,4.3 l2.2,2.2 -2.2,2.2"));
+
     /// <summary>A small square button with an icon; its name for screen readers (its tooltip says more).</summary>
     static T IconButton<T>(T b, string glyph, string name) where T : ButtonBase
     {
@@ -339,13 +357,12 @@ public partial class SettingsWindow
         // Not an imported fight, nor the held one.
         bool canPick = store is not null && !imported && !RecordStore.IsHeld(name) && MeterCompare.CanChoose(r);
         bool picked = canPick && MeterCompare.IsChosen(_s.MeterCompare, r, name);
-        var compare = new CheckBox
-        {
-            Content = "실시간 비교", IsChecked = picked, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center, MinWidth = 0,
-            IsEnabled = canPick, Opacity = canPick ? 1 : 0.4,
-            ToolTip = picked ? "DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 끄면 풀립니다."
-                : "체크하면 DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다.",
-        };
+        // An icon like 보관's (user, 2026-12-10: two lines crossing over a chart's axes, gold while picked), not a ticked box.
+        var compare = IconButton(new ToggleButton { IsChecked = picked, Style = TryFindResource(typeof(ToggleButton)) as Style }, "", "실시간 비교");
+        compare.Content = CompareIcon();
+        (compare.IsEnabled, compare.Opacity) = (canPick, canPick ? 1 : 0.4);
+        compare.ToolTip = picked ? "실시간 비교 중: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 누르면 풉니다."
+            : "실시간 비교: 누르면 DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다.";
         compare.Click += (_, _) => MeterPickClicked(r, name);
         buttons.Children.Add(compare);
         if (!imported)

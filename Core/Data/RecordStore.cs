@@ -306,7 +306,9 @@ public sealed class RecordStore(string dir, bool isBin = false)
         && r.Members.All(m => m?.Name is not null) && r.Samples.All(s => s?.Name is not null && double.IsFinite(s.T))
         && r.Events.All(e => e?.Name is not null && double.IsFinite(e.T) && Known(e)) && r.Boss.All(b => b is not null && double.IsFinite(b.T))
         && (r.Skills ?? new Dictionary<SlotId, RecordSkill>()).All(s => Enum.IsDefined(s.Key) && Skill(s.Value))
-        && (r.Unsure ?? new Dictionary<SlotId, IReadOnlyList<RecordSkill>>()).All(s => Enum.IsDefined(s.Key) && s.Value is not null && s.Value.All(Skill));
+        && (r.Unsure ?? new Dictionary<SlotId, IReadOnlyList<RecordSkill>>()).All(s => Enum.IsDefined(s.Key) && s.Value is not null && s.Value.All(Skill))
+        && (r.Cutscenes?.Count ?? 0) <= RecordExport.MaxCutscenes
+        && (r.Cutscenes ?? []).All(c => c is not null && double.IsFinite(c.From) && double.IsFinite(c.To) && double.IsFinite(c.Seconds) && Enum.IsDefined(c.Kind));
 
     /// <summary>A slot's skill (0.19): a name, a kind it can be and an icon path that stays a Smilegate CDN file.</summary>
     static bool Skill(RecordSkill? s) => s is { Name: not null } && Enum.IsDefined(s.Kind) && SkillIconSource.IsValid(s.Icon);

@@ -31,6 +31,7 @@ public static partial class FeatureMap
         ("debuff", 0) => Bit(s.Raids.DebuffsAuto),
         ("peers", 0) => Shown(s.Party.ShowMembers),
         ("rec", 0) => Bit(s.Meter.On && s.Meter.Record),
+        ("phases", 0) => Bit(s.Phases.On),
         // The played character's 표시 (support: false as TrayToggles: its default is stored when first played, SupportHpSettings.Seed).
         ("supporthp", 0) => (int)s.SupportHp.ModeOf(s.ActiveCharacter, support: false),
         ("noncombat", 0) => Bit(s.NonCombat.On),
@@ -69,6 +70,7 @@ public static partial class FeatureMap
             case ("peers", 0): s.Party.ShowMembers = shown; break;
             case ("supporthp", 0): s.SupportHp.SetMode(s.ActiveCharacter, (SupportHpMode)index); break;
             case ("noncombat", 0): TrayToggles.Show(s, OverlayPart.NonCombat, on); break;
+            case ("phases", 0): s.Phases.On = on; break;
             case ("rec", 0):
                 s.Meter.Record = on;
                 if (on && !s.Meter.On) { s.MeterOnHidden(); return "타임라인에 쓰려고 DPS 미터기를 표시 안 함으로 켰습니다."; }
@@ -92,7 +94,7 @@ public static partial class FeatureMap
         "party" or "peers" => "파티 공유",
         "partypanel" or "supporthp" => "서포터 보조",
         "noncombat" => "캐릭 정보 오버레이",
-        "hw" or "char" or "rec" or "icons" or "amsuline" or "zone" or "dungeon" => "원정대 · 타임라인",
+        "hw" or "char" or "rec" or "icons" or "amsuline" or "zone" or "phases" or "dungeon" => "원정대 · 타임라인",
         _ => "인게임 설정",
     };
 

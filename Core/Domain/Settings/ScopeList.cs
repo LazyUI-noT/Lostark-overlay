@@ -438,6 +438,27 @@ public static class ScopeList
         new("원정대 · 타임라인", "원정대 · 타임라인", "최근 기록 남기기", false, D.GameToApp, G),
         new("원정대 · 타임라인", "원정대 · 타임라인", "고른 기록이 없으면 최신과 비교", true, D.AppToUser, G),
         new("원정대 · 타임라인", "원정대 · 타임라인", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
+        // 원정대 · 타임라인 › 구간 비교 (phase-timeline.plan.md): the switch and the look of T1–T3 are per profile (Settings.Phases); a gate line's 단계
+        // and 줄 수 창 알림 are facts about the raid, one for all (RaidSettings.Gates)
+        new("원정대 · 타임라인", "원정대 · 타임라인", "구간 비교", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 색", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 선 모양", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 두께", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 표시", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 구간 계산", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 색", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 선 모양", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 두께", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 표시", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 구간 계산", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 색", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 선 모양", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 두께", false, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 표시", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 구간 계산", true, D.AppToUser, P),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "관문", false, D.GameToApp, null),   // the gate picked for the line list: a pick, not a setting
+        new("원정대 · 타임라인", "원정대 · 타임라인", "* 단계", false, D.GameToApp, G),
+        new("원정대 · 타임라인", "원정대 · 타임라인", "* 알림", true, D.GameToApp, G),
         // 테마·업데이트 › 테마·업데이트
         new("테마·업데이트", "테마·업데이트", "테마", false, D.App, G),
         new("테마·업데이트", "테마·업데이트", "애니메이션", true, D.App, G),

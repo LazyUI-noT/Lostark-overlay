@@ -81,6 +81,7 @@ public partial class App
             _homework.Playing(_characters.Active?.Class, _settings.KnownSubclass);   // returns at once unless they changed
             _app.PlayingClass(GameWindow.TestMode ? null : _characters.Active?.Class);   // for the skill map, read off the UI thread
             _app._meterReadAt = WindowLinger.LastRead(mine?.Meter);
+            (_app._dungeonReadAt, _app._dungeonWas) = WindowLinger.StepDungeon(_app._dungeonReadAt, _app._dungeonWas, mine?.Dungeon, Clock.Now());
             var before = _app._presence;
             _app._presence = mine?.Presence ?? RaidPresence.None;
             EndFightOutside(before);
@@ -195,7 +196,7 @@ public partial class App
                 Character = _homework.Current ?? _prepName,
                 Skill = MeterSkill.Line(_settings, ClassProfiles.ActiveKey(_settings), _meterHistory, status.Clock.Timer, s => KeyNames.OfSlot(_settings, s)),
                 Ghost = CompareGhost(status.Boss.Max),
-                Waiting = WindowLinger.Waiting(_app._meterReadAt, _app._presence, Clock.Now())
+                Waiting = WindowLinger.Waiting(_app._meterReadAt, _app.DungeonNameRead(), _app._presence, Clock.Now())
             };
             if (view.Waiting) view = view with { Prep = MeterPrep.At(_latest?.Dungeon, PrepWho(), RaidData.Find(_raidGates, _app._raidSeen) is { } seen ? RaidData.Label(seen) : null, GuessGate()) };
             _engine.WantPanelName = view.Waiting && _homework.Current is null && _prepName is null;

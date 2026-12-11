@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using GaugeOverlay.Core.Domain;
 
@@ -16,6 +17,37 @@ public sealed partial class OverlayRenderer
 
     /// <summary>The 줄 수 창 alone.</summary>
     public bool RaidOnly { get; set; }
+
+    /// <summary>Right click on a line mark (only in the 내 오버레이 canvas, where the window can be hit): the gate and the line whose 알림 to toggle.</summary>
+    public event Action<GaugeOverlay.Core.Data.RaidGate, int>? RaidMarkToggled;
+
+    IReadOnlyList<RaidMarks.Mark> RaidMarkList() =>
+        RaidMarks.Of(_player?.Snapshot.Raid?.Gate, Settings.Raids, Settings.Phases.On);
+
+    // Marks sit along the cell's bottom edge, evenly spread; white = 알림 on, dimmed = off.
+    Rect RaidMarkRect(int i, int n)
+    {
+        var cell = RaidCell();
+        double d = Math.Max(4, cell.Height * 0.16), slot = cell.Width / n;
+        return new(cell.X + slot * i + (slot - d) / 2, cell.Bottom - d - cell.Height * 0.08, d, d);
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        if (RaidOnly && _player?.Snapshot.Raid?.Gate is { } gate)
+        {
+            var marks = RaidMarkList();
+            var at = e.GetPosition(this);
+            for (int i = 0; i < marks.Count; i++)
+                if (RaidMarkRect(i, marks.Count) is var r && new Rect(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4).Contains(at))
+                {
+                    RaidMarkToggled?.Invoke(gate, marks[i].Line);
+                    e.Handled = true;
+                    return;
+                }
+        }
+        base.OnMouseRightButtonUp(e);
+    }
 
     Rect RaidCell() => new(Bleed, Bleed, BoxSize(Settings.Raids.Width, RaidLength), BoxSize(Settings.Raids.Height, RaidThickness));
 
@@ -38,6 +70,12 @@ public sealed partial class OverlayRenderer
         {
             double font = Math.Round(cell.Height * RaidText / TimerFontStep) * TimerFontStep;
             DrawOutlined(dc, cell, status.Count?.ToString(CultureInfo.InvariantCulture) ?? "–", font);
+        }
+        var marks = RaidMarkList();
+        for (int i = 0; i < marks.Count; i++)
+        {
+            var m = RaidMarkRect(i, marks.Count);
+            dc.DrawEllipse(Solid(marks[i].On ? Colors.White : Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)), null, new Point(m.X + m.Width / 2, m.Y + m.Height / 2), m.Width / 2, m.Height / 2);
         }
         if (status.Glow)
         {

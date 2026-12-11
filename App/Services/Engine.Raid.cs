@@ -21,6 +21,8 @@ public sealed partial class Engine
     HpAnchor? _hpAnchor;
     long? _lastMaxHp;   // the max HP the previous name step read
     HpLearner _hpLearn = HpLearner.None;   // HP 변경 감지: the values this raid uses (HpChange)
+    bool _gateByPlace;   // the recognised gate came from the place name alone
+    string? EvidenceGate => _gateByPlace ? null : _raidRec.Gate;   // for what learns from the gate (HP anchor, HP change)
     bool _raidWaits;   // a window waits for 자동 인식: the dungeon panel is read for it too
 
     /// <summary>The gate 자동 인식 recognises changed (its id, null: none); on the engine thread.</summary>
@@ -110,13 +112,18 @@ public sealed partial class Engine
             string? ocr = null;
             string? byName = byHp is null ? BossName.Match(name, scale, config.BossNames ?? [])
                 ?? (ocr = _presence.BossUp(t) ? NameByOcr(name, s, gates, scale, t, anchored is not null, maxHp) : null) : null;   // Windows OCR waits for the boss bar: none in town or the field
-            var matched = byHp?.Gate.Id ?? byName ?? anchored;
+            // Evidence first (HP, name, anchor); only without any, the settled place name's gate (Engine.Place, rows 8-10). A gate
+            // that came from the name alone is not evidence for the HP learner or the anchor below.
+            string? hint = byHp is null && byName is null && anchored is null ? PlaceGateHint(t) : null;
+            var matched = byHp?.Gate.Id ?? byName ?? anchored ?? hint;
             var was = _raidRec.Gate;
             _raidRec = RaidRecognition.Update(_raidRec, matched, t, daenantu: _shadow is not null);   // 대난투 shows no boss name
-            if (byHp is null) _hpAnchor = HpAnchor.Next(_hpAnchor, _raidRec.Gate, ocr, maxHp, _lastMaxHp);
+            if (_raidRec.Gate != was) _gateByPlace = hint is not null && _raidRec.Gate == hint;   // changed by the name alone, or by evidence
+            else if (matched == _raidRec.Gate && hint is null) _gateByPlace = false;   // evidence agrees with the gate held
+            if (byHp is null) _hpAnchor = HpAnchor.Next(_hpAnchor, EvidenceGate, ocr, maxHp, _lastMaxHp);
             _lastMaxHp = maxHp;
             var learned = _hpLearn.Fight;
-            _hpLearn = _hpLearn.Step(config.RaidGates ?? [], s, _raidRec.Gate, maxHp, byName, _dungeon);
+            _hpLearn = _hpLearn.Step(config.RaidGates ?? [], s, EvidenceGate, maxHp, byName, _dungeon);
             if (!ReferenceEquals(learned, _hpLearn.Fight))
             {
                 Trace.WriteLine("[raid] HP change: " + (_hpLearn.Fight.LastOrDefault() is { } f
@@ -176,7 +183,7 @@ public sealed partial class Engine
             && Interlocked.CompareExchange(ref _nameOcrBusy, 1, 0) == 0)
         {
             _lastNameOcr = t;
-            // The panel's raid and difficulty narrow the gates (종막 2-1 vs EX 2-1); a boss still of two goes to the one with a window on.
+            // The panel's raid narrows the gates; a boss still of two goes to the one with a window on.
             var candidates = BossNameText.Candidates(gates, panel);
             var on = (s.CountRead ? gates.Select(g => g.Id) : [])
                 .Concat(s.DebuffsAuto ? gates.Where(g => g.DebuffRaid != Raid.없음).Select(g => g.Id) : []).ToHashSet();

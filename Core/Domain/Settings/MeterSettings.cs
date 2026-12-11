@@ -90,7 +90,10 @@ public sealed class MeterSettings : IWindowPlace
     /// <summary>The 전분 panel's spot on screen per game-area size ("W×H").</summary>
     public Dictionary<string, PixelRect> Panels { get; set; } = [];
 
-    public const double MinHpEvery = 0.1, MaxHpEvery = 1.0, DefaultHpEvery = 0.5;
+    /// <summary>보스 체력 인식's highest reads a second (1 / MinHpEvery).</summary>
+    public const int MaxHpReads = 20;
+
+    public const double MinHpEvery = 0.05, MaxHpEvery = 1.0, DefaultHpEvery = 0.5;
 
     /// <summary>보스 체력 읽기 주기 (s, user 2026-11-11): how often the boss HP text is read while the meter is on. Shorter
     /// notices a hidden bar or a kill sooner and costs a little more; 전분 itself stays once a second.</summary>
@@ -101,12 +104,12 @@ public sealed class MeterSettings : IWindowPlace
     public static double ClampHpEvery(double seconds) =>
         double.IsFinite(seconds) ? Math.Clamp(Math.Round(seconds, 3), MinHpEvery, MaxHpEvery) : DefaultHpEvery;
 
-    /// <summary>보스 체력 인식 as shown (user, 2026-12-06): reads a second, 1–10, the nearest to the interval.</summary>
+    /// <summary>보스 체력 인식 as shown (user, 2026-12-06): reads a second, 1–20 (user, 2026-12-10: was 1–10), the nearest to the interval.</summary>
     public static int HpReads(double seconds) =>
-        Math.Clamp((int)Math.Round(1 / ClampHpEvery(seconds), MidpointRounding.AwayFromZero), 1, 10);
+        Math.Clamp((int)Math.Round(1 / ClampHpEvery(seconds), MidpointRounding.AwayFromZero), 1, MaxHpReads);
 
     /// <summary>The interval for <paramref name="perSecond"/> reads a second.</summary>
-    public static double HpEveryOf(int perSecond) => ClampHpEvery(1.0 / Math.Clamp(perSecond, 1, 10));
+    public static double HpEveryOf(int perSecond) => ClampHpEvery(1.0 / Math.Clamp(perSecond, 1, MaxHpReads));
 
     /// <summary>버프 적용률 끄기: not on the meter nor on the timeline. Apart from <see cref="BuffBars"/>, which older versions read.</summary>
     public bool BuffShareOff { get; set; }

@@ -19,13 +19,15 @@ public static class ShieldStandIn
         (long)Int128.Clamp((Int128)(2 * count + 1) * max / (2 * lines) - current, 0, full);
 
     /// <summary>The shield the gate puts on a bar of <paramref name="max"/> at <paramref name="current"/>, with its rule: the rule
-    /// whose bar count is within <see cref="Near"/> of the bar's, or null (no such rule, or no bar count for the gate).</summary>
+    /// whose bar count is within <see cref="Near"/> of the bar's, else the nearest rule that holds at any bar count
+    /// (<see cref="GateShield.AnyBar"/>), or null (no such rule, or no bar count for the gate).</summary>
     public static (GateShield Rule, long Shield)? Of(RaidGate? gate, long current, long max)
     {
         if (gate is not { Lines: int lines and > 0 } || gate.Shields.Count == 0 || max <= 0 || current < 0 || current > max) return null;
         long at = (long)Math.Ceiling((double)current * lines / max);
-        var rule = gate.Shields.MinBy(s => Math.Abs(s.At - at))!;
-        return Math.Abs(rule.At - at) <= Near ? (rule, (long)((Int128)rule.Lines * max / lines)) : null;
+        var near = gate.Shields.MinBy(s => Math.Abs(s.At - at))!;
+        var rule = Math.Abs(near.At - at) <= Near ? near : gate.Shields.Where(s => s.AnyBar).MinBy(s => Math.Abs(s.At - at));
+        return rule is null ? null : (rule, (long)((Int128)rule.Lines * max / lines));
     }
 }
 
@@ -45,6 +47,19 @@ public sealed record ShieldWatch((long Current, long Max, TimeSpan At)? Base, Ga
     /// <summary>A real read, checked against the fight (BossHpFight; never a stand-in): the base, and a stand-in going on is spent.</summary>
     public ShieldWatch Saw(long current, long max, TimeSpan now) =>
         new((current, max, now), null, Active is { } done ? new HashSet<GateShield>(Spent) { done } : Spent);
+
+    /// <summary>Why <see cref="StandIn"/> gives no read on this poll, or "stands in" when it does (the [shield] log line, once
+    /// per change).</summary>
+    public string Why(bool whiteBar, RaidGate? gate, TimeSpan now)
+    {
+        if (!whiteBar) return "no white bar";
+        if (Base is not var (c, m, at)) return "no HP read yet";
+        if (Active is null && now - at > Fresh) return $"last HP read {(now - at).TotalSeconds:0} s ago (over {Fresh.TotalSeconds:0} s)";
+        string bars = gate is { Lines: int lines } && m > 0 ? $"{(double)((Int128)c * lines * 10 / m) / 10:0.0}" : "?";
+        if (ShieldStandIn.Of(gate, c, m) is not var (rule, _)) return $"no rule within {ShieldStandIn.Near} bars of {bars}";
+        if (Spent.Contains(rule)) return $"the rule at {rule.At} bars is spent";
+        return Active is { } a && a != rule ? $"the rule at {a.At} bars stands in" : "stands in";
+    }
 
     /// <summary>With no read this poll: on a white bar, the base HP with the shield left, and the state standing in; else null.
     /// <paramref name="readCount"/> reads the bar's line count "X n" between two bounds (BossDigits.ReadWhiteCount; null when it

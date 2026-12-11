@@ -13,11 +13,11 @@ public static class RecordExport
     public const int MaxFights = 200;
     // An imported fight's size: past these it isn't a real fight (a 10-minute 8-player one has ~5k samples, a few thousand
     // events) and drawing it would stall the page.
-    public const int MaxMembers = 16, MaxPhases = 64, MaxSamples = 100_000, MaxEvents = 50_000, MaxBoss = 50_000, MaxText = 64;
+    public const int MaxMembers = 16, MaxPhases = 64, MaxSamples = 100_000, MaxEvents = 50_000, MaxBoss = 50_000, MaxText = 64, MaxCutscenes = 500;
 
     /// <summary>An imported fight small enough to draw: counts and texts in bounds.</summary>
     public static bool Fits(FightRecord r) =>
-        r.Members.Count <= MaxMembers && r.Phases.Count <= MaxPhases && r.Samples.Count <= MaxSamples && r.Events.Count <= MaxEvents && r.Boss.Count <= MaxBoss
+        r.Members.Count <= MaxMembers && r.Phases.Count <= MaxPhases && r.Samples.Count <= MaxSamples && r.Events.Count <= MaxEvents && r.Boss.Count <= MaxBoss && (r.Cutscenes?.Count ?? 0) <= MaxCutscenes
         && new[] { r.Me, r.Gate, r.Difficulty, r.MyClassName, r.MySubclass, r.ProposedClass }.All(s => s is null || s.Length <= MaxText)
         && r.Members.All(m => m.Name.Length <= MaxText)
         && (r.Mates is null || r.Mates.Count <= PartyMates.Count && r.Mates.All(m => m?.Subclass is null || m.Subclass.Length <= MaxText))

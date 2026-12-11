@@ -27,6 +27,7 @@ public sealed class CastLog
             _casts.Clear();
             _seen.Clear();
         }
+        if (clock.Timer is { } at && _casts.Count > 0 && _casts[^1].T > at) _casts.RemoveAll(c => c.T > at);   // the clock corrected back (FightClock.RestartSlack)
         bool running = clock.Timer > 0 && !clock.Frozen && now - clock.MovedAt < FightClock.FrozenAfter;
         var phases = slots.Select(s => s.Phase).ToList();
         for (int i = 0; i < phases.Count; i++)

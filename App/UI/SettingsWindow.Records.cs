@@ -186,6 +186,7 @@ public partial class SettingsWindow
         settings.Children.Add(Check("고른 기록이 없으면 최신과 비교", _s.MeterCompareOn, v => _s.MeterCompareOn = v, Changed, MeterCompareHelp));
         settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
             "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
+        PhaseSettings(settings);
         settings.Children.Add(Note(RecordsLead));
         settings.Children.Add(Note(HomeworkLead));
         settings.Children.Add(CapsulePalette());
@@ -247,7 +248,9 @@ public partial class SettingsWindow
     {
         var view = new ScrollViewer
         {
-            Content = column, MaxHeight = FightsBoxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            // Not focusable (user, 2026-12-10): a press inside took focus and WPF scrolled the page to show the whole box, a jump
+            // on the first click after ← 목록. The wheel and the bar scroll it without focus; its rows open on a click as before.
+            Focusable = false, Content = column, MaxHeight = FightsBoxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly, Padding = new(0, 0, Tokens.Space.Tight, 0),
         };
         // At an end, after a 0.2 s pause (or a fresh scroll at the end), the wheel goes on to the page.

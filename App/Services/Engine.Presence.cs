@@ -40,6 +40,8 @@ public sealed partial class Engine
     // started on a loading screen) and presence matters (LoadingWatch.Area).
     LoadingWatch _loading = LoadingWatch.None;
     TimeSpan _lastLoading = TimeSpan.MinValue;
+    /// <summary>A loading screen is up now (read-only, for the fight's cutscenes: a loading screen is no cutscene).</summary>
+    public bool Loading => _loading.Loading;
 
     PixelRect? LoadingRect(in StepView v) => LoadingWatch.Area(v, _lastLoading);
 
@@ -50,6 +52,7 @@ public sealed partial class Engine
         _loading = _loading.Read(LoadingScreen.Is(strip, _vp.Height / Geometry.ReferenceHeight), _presence, t);
         if (was || !_loading.Loading) return;
         Interlocked.Increment(ref _dungeonGen);   // maybe another gate: its name gets fresh votes
+        PlaceReset();   // and so does the place name
         ClearNonRaid();
         Trace.WriteLine($"[presence] loading screen{(_presence.InDungeon(t) ? " (in a dungeon)" : "")}");
         LoadingStarted?.Invoke();
@@ -66,16 +69,20 @@ public sealed partial class Engine
 
     PixelRect? ChannelRect(in StepView v) => ChannelBox.Area(v, _lastChannel, _channelHits);
 
-    void ReadChannel(Image corner, TimeSpan t)
+    // The left-edge tabs (blue + orange, OutsideTabs) are the same cue where the arrow is grey (영지) or missed (leaving inside the
+    // 60 s hold): either one counts as an outside read, through the same two-in-a-row rule. A missing pair is no read, never inside.
+    void ReadChannel(Image corner, Image? tabs, TimeSpan t)
     {
-        bool outside = ChannelBox.IsOutside(corner, _vp.Height / Geometry.ReferenceHeight);
+        double scale = _vp.Height / Geometry.ReferenceHeight;
+        bool gold = ChannelBox.IsOutside(corner, scale), tabbed = tabs is not null && OutsideTabs.IsOutside(tabs, scale);
+        bool outside = gold || tabbed;
         _channelHits = ChannelBox.Hits(_channelHits, _lastChannel == TimeSpan.MinValue ? null : _lastChannel, outside, t);
         _lastChannel = t;
         if (_channelHits < ChannelInARow) return;
         bool was = _presence.InDungeon(t);
         _presence = _presence.Outside(t);
         if (!was) return;
-        Trace.WriteLine("[presence] outside (the channel box's gold arrow): left");
+        Trace.WriteLine($"[presence] outside ({(gold ? "the channel box's gold arrow" : "the left-edge tabs")}): left");
         Publish(t);
     }
 
@@ -119,9 +126,11 @@ public sealed partial class Engine
             (_presence, _loading) = (RaidPresence.None, LoadingWatch.None);
             Trace.WriteLine($"[presence] no meter {LoadingWatch.MeterWait.TotalSeconds:0} s after a loading screen: left");
         }
+        StepPlace(now);
         bool inside = _presence.InDungeon(now);
         if (_wasInDungeon && !inside)
         {
+            PlaceReset();
             (_amsuWatch, _bar, _raid, _bossHp, _lastBossMax, _shield) = (new AmsuWatch(), BarCountState.None, null, BossHpLabel.None, null, ShieldWatch.None);
             ClearNonRaid();
             ShadowReset();
@@ -220,17 +229,26 @@ public sealed partial class Engine
         double scale = Geometry.Scale(_vp, _fit!);
         if (!hp) return _barCount ??= BossDigits.ReadBar(row, scale, hp: false);
         if (_barFull is { } read) return read;
-        var bar = BossDigits.ReadBar(row, scale, hp: !GameWindow.ReadsReinforced, knownMax: _lastBossMax);   // 강화: the count as captured, the HP below
+        bool soft = GameWindow.ReadsReinforced;
+        var bar = BossDigits.ReadBar(row, scale, hp: !soft, knownMax: _lastBossMax);   // 강화: the count as captured, the HP from its own reader
+        if (soft) bar = bar with { Hp = SoftHp(row, scale) };
         bool standIn = false;
-        if (!GameWindow.ReadsReinforced && bar.Hp is null && _shield.Base is not null
+        // A white bar reads no HP either way (강화 too: every replay is 테스트 모드, and skipping it there hid the shield, 2026-12-11).
+        if (bar.Hp is null && _shield.Base is not null
             && RaidData.Find(_config.RaidGates ?? [], _raidRec.Gate) is { Shields.Count: > 0 } gate)   // a white bar: the gate's shield stands in
         {
+            bool white = BossDigits.WhiteBar(row, scale);
+            var why = _shield.Why(white, gate, _barAt);   // before the stand-in moves the state on
             var stood = StandInWhite(row, scale, gate);
             if (stood is not null) (bar, standIn) = (bar with { Hp = stood }, true);
+            else ShieldLog(why);   // standing in logs its own line below (both each poll alternated, 2026-12-11)
         }
-        var full = (_barFull = GameWindow.ReadsReinforced ? bar with { Hp = SoftHp(row, scale) }
+        else if (bar.Hp is null)
+            ShieldLog(_shield.Base is null ? "no HP read yet" : $"gate {_raidRec.Gate ?? "unread"} has no shield rule");
+        var full = (_barFull = soft ? bar   // 강화: checked against the fight by its reader (BossHpSoftReader)
             : bar with { Hp = _bossFight.Step(bar.Hp, barUp: bar.Count is not null, _barAt) }).Value;   // spikes dropped (BossHpFight)
-        _barHeld = !GameWindow.ReadsReinforced && _bossFight.Held;
+        _barHeld = !soft && _bossFight.Held;
+        if (standIn) ShieldLog($"stood in {bar.Hp?.Shield:N0}, the fight check gave {full.Hp?.Shield.ToString("N0") ?? "nothing"}{(_barHeld ? " (held)" : "")}");
         if (_barHeld) return full;   // the kept read: the label holds on its own, 숙제 and the max wait for a new one
         StepBossHp(full.Hp);
         if (full.Hp is var (current, max, _))
@@ -252,6 +270,16 @@ public sealed partial class Engine
 
     // A white bar's shield standing in (ShieldWatch): the last real HP read and the rules spent this fight; cleared with the max.
     ShieldWatch _shield = ShieldWatch.None;
+    string? _shieldLogged;
+
+    /// <summary>The white-bar stand-in's state, once per change (it wrote nothing before 2026-12-10, so a replay couldn't say why
+    /// no shield showed).</summary>
+    void ShieldLog(string what)
+    {
+        if (what == _shieldLogged) return;
+        _shieldLogged = what;
+        Trace.WriteLine($"[shield] {what}");
+    }
 
     /// <summary>The boss bar's HP and max HP, once per captured row (engine thread; 숙제's fallback, HomeworkFallback).</summary>
     public event Action<long, long>? BossRead;

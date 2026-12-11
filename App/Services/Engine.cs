@@ -65,6 +65,11 @@ public sealed partial class Engine : IDisposable
     public event Action<bool>? GameRunningChanged;
     /// <summary>True while the skill bar is on screen; false during loading screens and cutscenes.</summary>
     public event Action<bool>? HudVisibleChanged;
+    /// <summary>The HUD vote now (null: not decided); read-only, for the fight's cutscenes (CutsceneWatch).</summary>
+    public bool? HudVisible => _hud.Visible;
+    /// <summary>The 초각기 표시 banner was read within the last <see cref="CutsceneWatch.BannerAfter"/> (the read runs 4 a second while on, 스킬창 읽기):
+    /// without it a banner reading false means nothing.</summary>
+    public bool BannerRead(TimeSpan now) => _lastLabel != TimeSpan.MinValue && now - _lastLabel <= CutsceneWatch.BannerAfter;   // MinValue: never read (the subtraction would overflow)
     /// <summary>No saved fit for this game-area size: the user must run 스킬창 맞추기.</summary>
     public event Action<Viewport>? FitNeeded;
     /// <summary>Result of <see cref="RequestFit"/>: a fit (null on failure), a message for the user, and on a fit found

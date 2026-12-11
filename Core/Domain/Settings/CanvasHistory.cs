@@ -5,7 +5,7 @@ using GaugeOverlay.Core.Data;
 namespace GaugeOverlay.Core.Domain;
 
 /// <summary>전투 캔버스's 되돌리기 (canvas-quick-menu.plan.md 2): a history of canvas changes only (places, sizes, 배치, the
-/// card's switches, quick-menu picks). A step keeps only the values its change touched, so an undo puts those back and leaves
+/// card's switches but its tools, quick-menu picks). A step keeps only the values its change touched, so an undo puts those back and leaves
 /// what changed elsewhere since (a 버프 colour on another page) as it is.</summary>
 /// <remarks>Values are compared on a canonical form of the settings: the live places and looks kept into the active profile
 /// (<see cref="OverlayProfile.Keep"/>), so a step holds both the live values and the stored ones, without what an undo never
@@ -129,6 +129,8 @@ public sealed class CanvasHistory(int capacity = CanvasHistory.MaxSteps, Func<Da
     static JsonObject Compared(JsonObject canon)
     {
         foreach (var name in Settings.KeptByUndo) canon.Remove(name);
+        if (canon[nameof(Settings.Overlay)] is JsonObject overlay)
+            foreach (var name in OverlaySettings.CanvasTools) overlay.Remove(name);   // 자석, 크기 연동, 크기 조절: tools, not changes
         if (canon[nameof(Settings.Party)] is JsonObject party) party.Remove(nameof(PartySettings.TrustedDevices));
         if (canon[nameof(Settings.Raids)]?[nameof(RaidSettings.Gates)] is JsonObject gates)
             foreach (var (_, gate) in gates)

@@ -173,7 +173,7 @@ public sealed class OverlayProfile : ProfileEntry
         MeterSkills = active || MeterSkills is null ? s.MeterSkillsNow() : MeterSkills.Where(m => m.Value is not null).ToDictionary(m => m.Key, m => m.Value);
         Appearance = MineLook.Repaired(Appearance ?? MineLook.Snapshot(s.Classes)!);
         // An older file (before 2e): every profile takes today's one-for-all values; the active one's are the live ones.
-        Shows = active || Shows is null ? ProfileShows.Of(s) : Shows with { ShadowHpOff = Shows.ShadowHpOff ?? [] };   // an older file: today's, a hand edit repaired
+        Shows = active || Shows is null ? ProfileShows.Of(s) : Shows with { ShadowHpOff = Shows.ShadowHpOff ?? [], Phases = (Shows.Phases ?? new()).Normalize() };   // an older file: today's, a hand edit repaired
         foreach (var (key, e) in Classes.ToList())
             if (e is null) Classes.Remove(key); else e.Fill(s);
         ShareProfileWide();   // a file from before 버프 막대 / 줄 수 창 / 디버프 숨김 were one per profile: the shared one's (the live, played class's wins at the next keep)
@@ -319,16 +319,18 @@ public sealed record RaidShow(bool CountEnabled = true, bool OnlyWhenGlowing = f
 /// <summary>표시 options one per profile (scope-list.plan.md 2e): 보스 체력 간소화, 대난투 체력 표시, 버프 적용률 표시 and 오버레이 표시's
 /// 자동일 때. They were one for all; an older file gives every profile today's (<see cref="OverlayProfile.Repair"/>). The live fields
 /// stay where they were, so an older version reads the active profile's.</summary>
-public sealed record ProfileShows(bool BossHpEasy, bool? ShadowHp, List<string>? ShadowHpOff, bool MeterBuffBars, OverlayAuto? AutoWhen, bool HideWithoutHud)
+public sealed record ProfileShows(bool BossHpEasy, bool? ShadowHp, List<string>? ShadowHpOff, bool MeterBuffBars, OverlayAuto? AutoWhen, bool HideWithoutHud,
+    PhaseLook? Phases = null)
 {
     public static ProfileShows Of(Settings s) =>
-        new(s.Raids.BossHpEasy, s.Raids.ShadowHp, [.. s.Raids.ShadowHpOff ?? []], s.Meter.BuffBars, s.Overlay.AutoWhen, s.Overlay.HideWithoutHud);
+        new(s.Raids.BossHpEasy, s.Raids.ShadowHp, [.. s.Raids.ShadowHpOff ?? []], s.Meter.BuffBars, s.Overlay.AutoWhen, s.Overlay.HideWithoutHud, s.Phases.Clone());
 
     public void To(Settings s)
     {
         (s.Raids.BossHpEasy, s.Raids.ShadowHp, s.Raids.ShadowHpOff) = (BossHpEasy, ShadowHp, [.. ShadowHpOff ?? []]);
         s.Meter.BuffBars = MeterBuffBars;
         (s.Overlay.AutoWhen, s.Overlay.HideWithoutHud) = (AutoWhen, HideWithoutHud);
+        s.Phases = Phases?.Clone() ?? new();   // an older profile: the defaults
         // 전투 중일 때 needs the meter to tell a fight (Settings.ChooseOverlayAuto): a profile picked with it turns the meter on as 표시 안 함.
         if (s.Overlay.Auto() == OverlayAuto.던전 && !s.Meter.On) s.Meter.SetMode(ThreeWay.표시안함);
     }

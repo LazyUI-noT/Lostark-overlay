@@ -172,6 +172,8 @@ public static partial class FeatureMap
         new("buffrows", "버프 줄 · 적용률", Buff, 3, "rec", OffOn),
         new("amsuline", "암수 줄", Record, 3, "rec"),
         new("zone", "대난투 구간", Record, 3, "rec"),
+        // phase-timeline.plan.md: the 구간 비교 switch (Settings.Phases.On, per profile; the timeline's top-bar toggle is the same one). It cuts and numbers the opened fight at the gate's lines.
+        new("phases", "구간 비교", Record, 3, "rec", OffOn),
         new("hw", "원정대 숙제", Homework, 3, null, OffOn) { Note = "타임라인 없이도 되지만 틀릴 수 있음" },
         // noncombat-overlay.plan.md: the 스킬 정보 API answer outside dungeons; nothing read from the screen, so one switch.
         new("noncombat", "캐릭 정보 오버레이", Homework, 2, null, OffOn) { Note = "던전 밖에서만" },
@@ -184,7 +186,7 @@ public static partial class FeatureMap
         new("skill", "rec", Label: "사용 기록"), new("skill", "icons"), new("buff", "buffrows"), new("meter", "rec", Label: "내 전분", Without: ["skill"]),
         new("meter", "rec", Party: true, Label: "파티원 전분"), new("dungeon", "rec"), new("buff", "cover"), new("cover", "buffrows"),
         new("boss", "count"), new("boss", "debuff"), new("boss", "hw"), new("dungeon", "hw"), new("char", "hw"),
-        new("rec", "hw", Label: "있으면 더 정확", Optional: true, Without: ["skill"]), new("amsu", "amsuline"), new("shadow", "zone"),
+        new("rec", "hw", Label: "있으면 더 정확", Optional: true, Without: ["skill"]), new("amsu", "amsuline"), new("shadow", "zone"), new("boss", "phases", Label: "줄 · 구간"),
         new("shadow", "hw", Label: "대난투 중 보류"),
         new("api", "hw", Label: "새 설치는 키 필요", Optional: true), new("api", "noncombat", Label: "스킬 정보"),
         new("skill", "noncombat", Label: "스킬 키", Optional: true), new("api", "rec", Label: "전투력", Optional: true),
@@ -217,6 +219,7 @@ public static partial class FeatureMap
         "debuff" => On(s.Raids.DebuffsAuto),
         "peers" => s.Party.ShowMembers ? BoxState.On : BoxState.Hidden,
         "rec" => On(s.Meter.On && s.Meter.Record),
+        "phases" => On(s.Phases.On),   // only a way to draw the fight: no read starts or stops with it
         _ => null,
     };
 

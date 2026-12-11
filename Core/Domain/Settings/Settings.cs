@@ -64,6 +64,10 @@ public sealed partial class Settings : IJsonOnDeserializing
     public UpdateSettings Updates { get; set; } = new();
     /// <summary>설정 → 레이드: the 줄 수 창, boss recognition and each gate's switches (project B).</summary>
     public RaidSettings Raids { get; set; } = new();
+    /// <summary>구간 비교: the switch and the tier lines' look (phase-timeline.plan.md). One per profile (<see cref="ProfileShows"/>); an older file has none: the defaults.</summary>
+    [System.Text.Json.Serialization.JsonObjectCreationHandling(System.Text.Json.Serialization.JsonObjectCreationHandling.Replace)]
+    public PhaseLook Phases { get => _phases; set => _phases = (value ?? new()).Normalize(); }
+    PhaseLook _phases = new();
     /// <summary>설정 → DPS 미터기 (project C).</summary>
     public MeterSettings Meter { get; set; } = new();
     /// <summary>설정 → 서포터: the 서포터 window (support-hp.plan.md).</summary>

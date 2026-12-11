@@ -14,7 +14,7 @@ public sealed record FightRegion(string Name, double From, double To, bool Hidde
 /// together. A gate's kill ends the file but not the 전분 clock or its damage, which is how the next file is known to go on. Pure.</summary>
 public static partial class FightRegions
 {
-    /// <summary>A max this small is no boss: ??? reads as a stray digit (종막 EX 2-3: "7"). Below every real gate's HP.</summary>
+    /// <summary>A max this small is no boss: ??? reads as a stray digit (종막 2-3, 하드 and once EX: "7"). Below every real gate's HP.</summary>
     const long HiddenUnder = 100_000_000;
     const int MinReads = 3;   // a new max read this many times in a row is a new bar, not a misread
     const double SameHp = 0.001;   // the read wobbles in its last digits (FightVerdict)
@@ -79,7 +79,9 @@ public static partial class FightRegions
         for (int i = 0; i < bars.Count; i++)
         {
             var gate = RaidData.ByHp(gates, bars[i].Max)?.Gate ?? (i == 0 ? gates.FirstOrDefault(g => RaidData.Label(g) == r.Gate) : null);
-            names[i] = gate is not null ? Short(gate.Gate) : i > 0 && names[i - 1] is { } before ? After(before) : null;
+            // The first bar of a record whose gate row is gone (종막 EX, removed 2026-12-11) is named by the gate name the record stored.
+            names[i] = gate is not null ? Short(gate.Gate) : i == 0 ? (r.Gate is { } stored ? Short(stored) : null)
+                : names[i - 1] is { } before ? After(before) : null;
         }
         return names.All(n => n is not null) ? [.. names.OfType<string>()] : [.. bars.Select((_, i) => $"{i + 1}구간")];
     }
@@ -133,8 +135,24 @@ public static partial class FightRegions
             Cleared = last.Cleared,
             AmsuOn = chain.Any(f => f.AmsuOn),
             Assumed = chain.Any(f => f.Assumed is not null) ? [.. chain.SelectMany(f => f.Assumed ?? [])] : null,
+            Places = JoinedPlaces(chain),
+            Cutscenes = JoinedCutscenes(chain),
         };
     }
+
+    /// <summary>The parts' places in clock order (the later part's were lost once); one the next part starts in again is no change. Null when none has any.</summary>
+    static IReadOnlyList<RecordPlace>? JoinedPlaces(IReadOnlyList<FightRecord> chain)
+    {
+        if (chain.All(f => f.Places is null)) return null;
+        var kept = new List<RecordPlace>();
+        foreach (var p in chain.SelectMany(f => f.Places ?? []).OrderBy(p => p.T))
+            if (kept.Count == 0 || kept[^1].Name != p.Name) kept.Add(p);
+        return kept;
+    }
+
+    /// <summary>The parts' cutscenes in clock order (the sort is stable: a cut-off 초각성기 stays before its 게임). Null when none has any.</summary>
+    static IReadOnlyList<RecordCutscene>? JoinedCutscenes(IReadOnlyList<FightRecord> chain) =>
+        chain.All(f => f.Cutscenes is null) ? null : [.. chain.SelectMany(f => f.Cutscenes ?? []).OrderBy(c => c.From)];
 
     /// <summary>The files' boss reads as one line: a file starting under half of where the last one ended restarted its count, so it
     /// goes on from there; a smaller dip is a heal or a wobble of the same count. Everything that subtracts

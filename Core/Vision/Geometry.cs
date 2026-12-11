@@ -532,6 +532,26 @@ public static class Geometry
         return new(vp.X + vp.Width - w, vp.Y, w, (int)Math.Round(40 * s));
     }
 
+    /// <summary>The strip at the game area's left edge that holds the two tabs (blue and orange, <see cref="OutsideTabs"/>): 40×280
+    /// at 1080 scale, 100 px down. The tabs sit at 138–259 in town and field and 99 px lower in 영지, so the strip covers both.
+    /// It follows the game area and its height only: HUD 크기 and the other in-game sizes don't move it (the 100 % shots at 1080 to
+    /// 4K and the forced 21:9 shot agree).</summary>
+    public static PixelRect OutsideTabs(Viewport vp)
+    {
+        double s = vp.Height / ReferenceHeight;
+        return new(vp.X, vp.Y + (int)Math.Round(100 * s), (int)Math.Round(40 * s), (int)Math.Round(280 * s));
+    }
+
+    /// <summary>The place name left of the channel box, top right (location-read.plan.md): 0.19×H wide and 0.032×H tall, its right
+    /// edge 0.342×H left of the game area's right edge, 0.003×H down. Measured on the 1080, 1440 and 720 frames of
+    /// locations-2026-12-11 (16:9 and 21:9 alike: the label is right-anchored and sized by the height, as <see cref="ChannelCorner"/>).
+    /// It follows the game area and its height only: HUD 크기 and the other in-game sizes don't move it.</summary>
+    public static PixelRect PlaceLabel(Viewport vp)
+    {
+        int w = (int)Math.Round(0.19 * vp.Height);
+        return new(vp.X + vp.Width - (int)Math.Round(0.342 * vp.Height), vp.Y + (int)Math.Round(0.003 * vp.Height), w, (int)Math.Round(0.032 * vp.Height));
+    }
+
     // ── Weapon durability icon (top-right, left of the minimap) ────────────────────────────────────────────────────
     // Measured on broken_hud80/100/110.png, 카던.png, 지옥and고장.png (3440×1440) and Other/무기 broken.jpg (1920×1080 HUD 110):
     // Sword center X sits 467.7 * (hud/100) * (H/1080) from the viewport's right edge; blade top is (0.4125*hud - 31.5)*(H/1080)

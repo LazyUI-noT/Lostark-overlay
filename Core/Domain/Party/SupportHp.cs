@@ -94,7 +94,8 @@ public sealed partial class SupportHpSettings : IWindowPlace
 public sealed record SupportBar(int Number, int? ClassId, BarFill Fill, double Hp, bool Dead, bool Away, bool Stale);
 
 /// <summary>Turns each read of my party's bars into what the window draws (support-hp.plan.md, part 2): a lock only after
-/// <see cref="LockReads"/> reads alike and dropped after <see cref="UnlockReads"/> without (a wrong lock makes a low member
+/// <see cref="LockReads"/> reads alike and dropped after <see cref="UnlockReads"/> reads of the bar's end without it (a shield to the end
+/// hides it and counts for nothing; a wrong lock makes a low member
 /// look near full, so on doubt the bar stays plain), dead after <see cref="DeadReads"/> empty reads, the last read kept while
 /// none comes. Not thread-safe: the engine's capture thread only.</summary>
 public sealed class SupportHpTracker
@@ -106,6 +107,8 @@ public sealed class SupportHpTracker
     {
         public int LockSeen, LockMissed, EmptySeen;
         public bool Locked;
+        /// <summary>The confirmed lock's share of the bar, kept while a shield to the end hides where it was (<see cref="Uncovered"/>).</summary>
+        public double LockShare;
         /// <summary>Drawn dead last step: kept until a believed read shows the bar again (cut-0-18m.mp4 911 s: a dimmed screen
         /// read every bar empty, and the dead member showed the HP from before the death for 2 s).</summary>
         public bool ShownDead;
@@ -127,13 +130,13 @@ public sealed class SupportHpTracker
         public void Forget() => (LockSeen, LockMissed, EmptySeen, Locked, EmptyFrom, SeenHp, Before) = (0, 0, 0, false, null, null, null);
 
         /// <summary>What the reads said before the bars were all cut at one place (<see cref="WatchCut"/>); null = nothing to go back to.</summary>
-        public (BarFill? Last, double? SeenHp, int LockSeen, int LockMissed, int EmptySeen, bool Locked)? Before;
+        public (BarFill? Last, double? SeenHp, int LockSeen, int LockMissed, int EmptySeen, bool Locked, double LockShare)? Before;
 
-        public void Keep() => Before = (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked);
+        public void Keep() => Before = (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked, LockShare);
 
         public void GoBack()
         {
-            if (Before is { } b) (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked) = b;
+            if (Before is { } b) (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked, LockShare) = b;
             Before = null;
         }
     }
@@ -247,15 +250,19 @@ public sealed class SupportHpTracker
     /// before, it is taken as the cap (user, 2026-12-06): the short red alone turned the bar 노랑 / 빨강 on a member who wasn't low.</summary>
     static BarFill Uncovered(Slot s, BarFill read)
     {
-        bool covered = read.Shield > Nothing && read.Empty <= ToTheEnd;
-        if (!covered)
+        if (!Covered(read))
         {
             s.SeenHp = read.Hp;
             return read;
         }
-        double hp = Math.Min(1 - read.Lock, Math.Max(read.Hp, s.SeenHp ?? 1));
-        return read with { Hp = hp, Empty = 0 };
+        // Grey, then a shield over it to the end (세르카 2관, user 2026-12-10): the grey is hidden, not gone, so the cap stays.
+        double lockShare = read.Lock <= 0 && s.Locked ? s.LockShare : read.Lock;
+        double hp = Math.Min(1 - lockShare, Math.Max(read.Hp, s.SeenHp ?? 1));
+        return read with { Hp = hp, Empty = 0, Lock = lockShare };
     }
+
+    /// <summary>The shield runs to the bar's end (or the lock's start): the HP's end and the end of the bar are hidden.</summary>
+    static bool Covered(BarFill read) => read.Shield > Nothing && read.Empty <= ToTheEnd;
 
     static bool IsEmpty(BarFill f) => f.Hp <= Nothing && f.Shield <= Nothing;
 
@@ -264,11 +271,14 @@ public sealed class SupportHpTracker
 
     const double Low = 0.05;
 
+    /// <summary>A lock goes only when the bar's end is seen again without it (user, 2026-12-10): a shield to the end over the grey
+    /// says nothing about the lock, for or against, so it neither counts a lock read nor a miss.</summary>
     static void Observe(Slot s, BarFill read)
     {
         if (read.Lock > 0) (s.LockSeen, s.LockMissed) = (s.LockSeen + 1, 0);
-        else (s.LockSeen, s.LockMissed) = (0, s.LockMissed + 1);
+        else if (!Covered(read)) (s.LockSeen, s.LockMissed) = (0, s.LockMissed + 1);
         if (s.LockSeen >= LockReads) s.Locked = true;
+        if (read.Lock > 0 && s.Locked) s.LockShare = read.Lock;
         if (s.LockMissed >= UnlockReads) s.Locked = false;
         s.EmptySeen = IsEmpty(read) ? s.EmptySeen + 1 : 0;
     }

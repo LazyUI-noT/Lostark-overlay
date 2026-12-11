@@ -92,6 +92,7 @@ public sealed partial class OverlayCanvas : Border
         _noncombat.NonCombatOnly = true;
         _raid = Renderer(-1, buffs: false);
         _raid.RaidOnly = true;
+        _raid.RaidMarkToggled += (gate, line) => { GateLines.ToggleFlash(_s.Raids, gate, line); _raid.InvalidateVisual(); Changed?.Invoke(); };   // 우클릭 on a 줄 수 창 mark: the same 알림 list as the timeline and 설정
         _ring = Renderer(-1, buffs: false);
         _ring.RingOnly = true;
         _peers = [.. Enumerable.Range(0, _s.Party.ShowOthersBySlot.Count).Select(i => Renderer(i, buffs: false))];

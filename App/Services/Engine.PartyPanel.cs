@@ -207,6 +207,7 @@ public sealed partial class Engine
                 StartPanelName(got.Panel, img, area, gen);
                 if ((got.Panel is null) != _panelEmpty) Trace.WriteLine($"[party] panel {((_panelEmpty = got.Panel is null) ? "not found" : "found")} in {area}");
                 if (got.Why != _panelMissed && (_panelMissed = got.Why) is { } why) Trace.WriteLine($"[party] read missed: {why}");   // once per change
+                if (feed.LastFewer is { } fewer) Trace.WriteLine($"[party] fewer bars taken: {fewer}");
             }
             if (got.Action == SpotAction.Ask) PanelAsk?.Invoke();
             if (got.FoundAfresh)

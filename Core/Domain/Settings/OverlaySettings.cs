@@ -69,6 +69,10 @@ public sealed class OverlaySettings : IWindowPlace
     /// resizes by; off, none show, so a drag only moves. Ctrl+arrow still sizes.</summary>
     public bool LayoutResize { get; set; } = true;
 
+    /// <summary>The canvas card's tool switches (자석, 크기 연동, 크기 조절): how an edit behaves, not what is shown, so they make no
+    /// 되돌리기 step and an undo never puts them back (user, 2026-12-11; <see cref="CanvasHistory"/>).</summary>
+    public static readonly string[] CanvasTools = [nameof(LayoutSnap), nameof(LayoutLinkSizes), nameof(LayoutResize)];
+
     /// <summary>Hide the overlay from screen capture (needed when it overlaps the skill bar; also hides it from OBS/Discord).</summary>
     public bool ExcludeFromCapture { get; set; } = true;
 

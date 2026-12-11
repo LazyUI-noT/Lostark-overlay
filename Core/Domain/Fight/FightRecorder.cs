@@ -79,6 +79,13 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     readonly List<(TimeSpan At, RecordEvent Event)> _pending = [];
     FightClockState _clock = FightClockState.None;
     bool _started, _stopped;
+    List<RecordPlace> _places = [];
+    string? _placeLast;
+    /// <summary>The place name the label shows now (null: none read), set each second by the app (Engine.Place): each change in a
+    /// running fight is kept in the record with its fight second, the first entry being the place it started in.</summary>
+    public string? PlaceName { get; set; }
+    readonly CutsceneWatch _cuts = new();
+    readonly BarChange _bars = new();
     RecordProof? _proof;   // this part's 서포터 확인 (SupportProof), saved with it unsigned
     DateTime _startedAt;
     string? _gate;
@@ -103,6 +110,16 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     {
         if (left) _leftFrom ??= before;
         else if (_leftFrom is { } from) { _leftOut.Add(new(from, before)); _leftFrom = null; }
+    }
+
+    /// <summary>Once a second while recording, before <see cref="Step"/>: the HUD vote, a loading screen, the 초각기 표시 banner (null: not read) and the boss's
+    /// max HP feed the fight's cutscenes (<see cref="CutsceneWatch"/>). Only a fight under way keeps any.</summary>
+    public void Cutscene(bool? hud, bool loading, bool? banner, long? bossMax, TimeSpan now)
+    {
+        bool newBar = _bars.Read(bossMax, now);
+        if (!_started) return;
+        double? t = _clock.Timer is { } timer && now - _clock.MovedAt < FightClock.FrozenAfter ? Math.Round(timer + Math.Max(0, (now - _clock.MovedAt).TotalSeconds), 1) : null;
+        _cuts.Step(hud, loading, banner, newBar, t, now);
     }
 
     /// <summary>My own snapshot: casts and buff windows in my lane (<see cref="Me"/>).</summary>
@@ -182,6 +199,7 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
             return done;
         }
         if (c.Timer is not { } t || was.Timer is not { } before) return null;
+        if (t < before) Rewind(t);   // the same record's clock corrected back (FightClock.RestartSlack): what came after was misread
         if (t > before)
         {
             if (!_started && !InRaid) return null;
@@ -224,6 +242,7 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
                 if (_bomb is { } started) Commit(new RecordEvent(Math.Round(at + (bombExpected is null ? 0 : CatchUpStep), 2), Me, RecordEventKind.암수시작, started));
             }
             _gate ??= gate;
+            if (PlaceName is { } place && place != _placeLast) { _places.Add(new RecordPlace(before, place)); _placeLast = place; }
             foreach (var m in members) _members[m.Name] = m;
             _mates = PartyMates.Merge(_mates, PartyMates.Read(Panel, SupportClass, Classes));
             foreach (var s in samples)
@@ -272,9 +291,40 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     const int TintMovesForDeath = 2;   // v3_1막_fail: 3 (tint at 98 s, timer 50, 51, 52); one is a clear's stop lagging the tint
     TimeSpan _startedOn;   // the capture clock at the fight's start: a tint from before it (a town's bar) is no death
 
+    /// <summary>The clock went back within the same record: the seconds after <paramref name="t"/> were read on a wrong timer
+    /// (a misread digit that held, a replay that jumped back), so their samples, events and phases go.</summary>
+    void Rewind(int t)
+    {
+        _samples.RemoveAll(s => s.T > t);
+        _boss.RemoveAll(b => b.T > t);
+        _events.RemoveAll(e => e.T > t);
+        _phases.RemoveAll(p => p > t);
+        _places.RemoveAll(p => p.T > t);
+        _cuts.Rewind(t);
+        _placeLast = _places.Count > 0 ? _places[^1].Name : null;
+        // The buff and bomb windows as the kept events leave them, so a change after the cut is stamped from there.
+        Array.Clear(_committed);
+        Array.Fill(_lastBuffT, -1);
+        (_lastBombT, _bombCommitted) = (-1, null);
+        foreach (var e in _events) Note(e);
+        _shadowLastOn = Math.Min(_shadowLastOn, t);
+        _shadowLogged = _events.LastOrDefault(e => e.Kind is RecordEventKind.대난투입장 or RecordEventKind.대난투종료)?.Kind == RecordEventKind.대난투입장;
+        (_dead, _tintMoves) = (false, 0);
+        _leftOut = [.. _leftOut.Where(s => s.From < t).Select(s => s with { To = Math.Min(s.To, t) })];
+        if (_leftFrom > t) _leftFrom = t;
+        if (_hpSeen > t) _hpSeen = t;
+        _pending.Clear();
+    }
+
     void Commit(RecordEvent e)
     {
         _events.Add(e);
+        Note(e);
+    }
+
+    /// <summary>Keeps the windows' state as the record has them (<see cref="Commit"/>, <see cref="Rewind"/>).</summary>
+    void Note(RecordEvent e)
+    {
         if (IsBuff(e.Kind)) (_committed[e.What], _lastBuffT[e.What]) = (e.Kind == RecordEventKind.버프시작, Math.Max(_lastBuffT[e.What], e.T));
         else if (IsBomb(e.Kind)) (_bombCommitted, _lastBombT) = (e.Kind == RecordEventKind.암수시작 ? e.What : null, Math.Max(_lastBombT, e.T));
     }
@@ -321,11 +371,16 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
         bool? cleared = FightRegions.EndedHidden(_boss) ? true : _boss.LastOrDefault(b => b.Current is not null) is { Current: { } hp } last
             ? Killed(hp, last.Max) || !died && _hpSeen is { } seen && end - seen >= BarGoneFor : died ? false : null;
         if (_leftFrom is { } open && end > open) _leftOut.Add(new(open, end));   // still left out at the end
+        var cutscenes = _cuts.Finish(killed: cleared == true);
+        _cuts.Clear();
+        _bars.Clear();
         var r = new FightRecord(_startedAt, _gate, end, _phases, Me, MyClass, MySubclass,
             [.. _members.Values], _samples, _boss, _events, Cleared: cleared, AmsuOn: AmsuOn, Assumed: _leftOut.Count > 0 ? _leftOut : null,
-            Mates: _mates.Any(m => m is not null) ? _mates : null, Proof: _proof);
+            Mates: _mates.Any(m => m is not null) ? _mates : null, Proof: _proof,
+            Places: _places.Count > 0 ? _places : null, Cutscenes: cutscenes.Count > 0 ? cutscenes : null);
         _proof = null;
         (_events, _samples, _boss, _phases, _members, _gate, _hpSeen, _leftOut, _leftFrom) = ([], [], [], [], [], null, null, [], null);
+        (_places, _placeLast) = ([], null);
         _mates = PartyMates.Of(null);
         _left.Clear();
         return r;

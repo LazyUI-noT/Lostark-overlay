@@ -16,7 +16,7 @@ public static class CommandLine
         "map-line-hover", "map-open", "map-past", "map-pin", "map-preview", "map-scroll", "map-seen", "meter",
         "meter-at", "meter-look", "meter-range", "meter-skill", "meter-solo", "meter-waiting", "motion", "motion-out",
         "motion-slow", "my-number", "name-ask", "name-length", "no-picture", "no-ui", "noncombat", "notices", "only-part", "order", "party-punch-test", "party-test",
-        "peer-colors", "pick", "preview-move", "preview-others", "preview-zoom", "profile", "profiles", "quick-menu", "raid",
+        "peer-colors", "phases", "pick", "preview-move", "preview-others", "preview-zoom", "profile", "profiles", "quick-menu", "raid",
         "raid-open", "raid-scroll", "read-menu", "reading", "reading-open", "reading-sample", "reading-show", "record-test",
         "record-view", "records", "records-from", "records-many", "records-note", "records-open", "records-pins", "records-proof", "records-support", "records-tick", "reduced", "region", "roster", "roster-fold", "render-sim", "render-to", "test-profile",
         "resources", "resources-parts", "scroll", "settings", "settings-list", "shot-settings", "side-buffs", "spread",

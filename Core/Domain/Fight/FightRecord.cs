@@ -27,6 +27,19 @@ public sealed record RecordSkill(string Name, string Icon, SlotGroup Kind);
 /// versions open each other's fights; null in older records and when there was none.</summary>
 public sealed record RecordSpan(double From, double To);
 
+/// <summary>The place name the game showed from fight second <paramref name="T"/> on (location-read.plan.md: 파멸의 성채, 업화의 나락;
+/// as the label read, an unknown place by its text). A fight keeps each change; the first entry is the place it started in.</summary>
+public sealed record RecordPlace(double T, string Name);
+
+/// <summary>What a cutscene was (phase-timeline.plan.md, "Cutscene facts"): 게임 = the HUD gone with no loading; 초각성기 = the banner seen, then a short
+/// HUD-less stretch, the banner gone after; 모름 = the banner not read (스킬창 읽기 off), so a HUD-less stretch can't be told.</summary>
+public enum CutsceneKind { 게임, 초각성기, 모름 }
+
+/// <summary>A cutscene in a fight, in fight seconds: from the last second the HUD was up to the first timer read after it was back,
+/// <paramref name="Seconds"/> long on the wall clock. <paramref name="CutOff"/>: a 초각성기 whose own scene a game cutscene cut off
+/// (From = To = where it began); the game cutscene is its own 게임 entry. A cutscene label, not a use marker.</summary>
+public sealed record RecordCutscene(double From, double To, CutsceneKind Kind, double Seconds, bool CutOff = false);
+
 /// <summary>A saved fight (spec § D): when it started, the gate recognised (null: 알 수 없음), its length and phase starts in
 /// fight seconds, the difficulty the dungeon panel showed, whether it was cleared (FightRecorder, FightVerdict, or set in 편집; null: 알 수 없음), who I am (my lane gets my skill icons), the players, 1 Hz samples and boss reads, the events, and 보관; since 0.19 the skill on each slot (<paramref name="Skills"/>: identified ones only), the
 /// candidates of a slot left unsure (<paramref name="Unsure"/>, for 편집) and a [Test] fight's proposed class · 직업각인; since 0.20
@@ -35,7 +48,9 @@ public sealed record RecordSpan(double From, double To);
 /// in older records and imports from older versions); since 0.30 the 코어 levels set for the 직업각인 played (<paramref name="Core"/>,
 /// "331" = 해 3 · 달 3 · 별 1, <see cref="RecordCore"/>; null when 코어 빌드 적용 was off, and in older records); since 0.30 the player's
 /// own 메모 (<paramref name="Note"/>, <see cref="RecordNote"/>; local only, never exported; null: none); since 0.30 the signed
-/// 서포터 확인 (<paramref name="Proof"/>, <see cref="ProofSigner"/>; null: not proven, in older records, imports and [Test] fights).</summary>
+/// 서포터 확인 (<paramref name="Proof"/>, <see cref="ProofSigner"/>; null: not proven, in older records, imports and [Test] fights); since 0.33 the place
+/// names the label showed during the fight (<paramref name="Places"/>, <see cref="RecordPlace"/>; null in older records and when no name was read); since 0.33 its
+/// cutscenes (<paramref name="Cutscenes"/>, <see cref="CutsceneWatch"/>; null in older records and when there was none).</summary>
 public sealed record FightRecord(
     DateTime StartedAt,
     string? Gate,
@@ -63,7 +78,9 @@ public sealed record FightRecord(
     IReadOnlyList<RecordMate?>? Mates = null,
     string? Core = null,
     string? Note = null,
-    RecordProof? Proof = null)
+    RecordProof? Proof = null,
+    IReadOnlyList<RecordPlace>? Places = null,
+    IReadOnlyList<RecordCutscene>? Cutscenes = null)
 {
     /// <summary>My share at the end (my last figure over the last boss figure; on a clear over all the boss's HP, the part its
     /// bar showed last counted as taken); null under the meter's dash rule.</summary>

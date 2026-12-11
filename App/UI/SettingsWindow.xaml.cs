@@ -421,7 +421,7 @@ public partial class SettingsWindow : Window
     UIElement BossHpRow(string help, Action changed)
     {
         var m = _s.Meter;
-        return CappedRow("보스 체력 인식", 1, 10, MeterSettings.HpReads(MeterSettings.DefaultHpEvery), () => MeterSettings.HpReads(m.HpEvery),
+        return CappedRow("보스 체력 인식", 1, MeterSettings.MaxHpReads, MeterSettings.HpReads(MeterSettings.DefaultHpEvery), () => MeterSettings.HpReads(m.HpEvery),
             v => $"{v:0}회", v => m.HpEvery = MeterSettings.HpEveryOf((int)Math.Round(v)), changed, help,
             s => s.Meter.HpEvery, (s, v) => s.Meter.HpEvery = v);
     }

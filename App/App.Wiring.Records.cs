@@ -130,6 +130,9 @@ public partial class App
             bool wasRecording = _recorder.Recording;
             int recordBefore = _recordSeen;
             _recordSeen = status.Clock.Fight;
+            var clockNow = Clock.Now();
+            _recorder.Cutscene(_engine.HudVisible, _engine.Loading, _engine.BannerRead(clockNow) ? _latest?.AwakeningChanged : null, status.Boss.Max, clockNow);
+            _recorder.PlaceName = _engine.Place;   // the place names the label showed go into the record (location-read.plan.md)
             var ended = _recorder.Step(status, all, members, bossTaken, gate, Clock.Now(), DateTime.Now);
             if (!wasRecording && _recorder.Recording)
             {

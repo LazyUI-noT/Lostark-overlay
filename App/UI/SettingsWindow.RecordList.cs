@@ -17,8 +17,8 @@ public partial class SettingsWindow
     readonly HashSet<string> _selected = [];
     IReadOnlyList<(string File, FightRecord Record)> _allRows = [];
 
-    const string MeterCompareHelp = "목록에서 실시간 비교를 체크한 전투가 없으면 DPS 미터기 선그래프에 같은 레이드 · 관문 · 난이도의 가장 최근 전투를 점선으로 겹칩니다. "
-        + "끄면 체크한 전투만 겹칩니다.";
+    const string MeterCompareHelp = "목록에서 실시간 비교를 켠 전투가 없으면 DPS 미터기 선그래프에 같은 레이드 · 관문 · 난이도의 가장 최근 전투를 점선으로 겹칩니다. "
+        + "끄면 실시간 비교를 켠 전투만 겹칩니다.";
 
     /// <summary>The raid filter and the selection start over (another chip, the page entered again).</summary>
     void ResetListPicks()

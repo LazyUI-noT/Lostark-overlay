@@ -18,7 +18,7 @@ public sealed record HiddenHpState(RaidGate Gate, long Max, int Fight, TimeSpan 
     public long ToTarget => (long)Math.Round(Max * HiddenHp.Target) - Removed;
 }
 
-/// <summary>종막 2-3, EX and 하드 (the user, 2026-11-12; hidden-hp-own-damage.plan.md): the boss HP shows ???. Its max is 0.9 × 2-2's
+/// <summary>종막 2-3, 하드 (was also EX; the user, 2026-11-12; hidden-hp-own-damage.plan.md): the boss HP shows ???. Its max is 0.9 × 2-2's
 /// and the goal is to remove 70% of it. In 2-2 my share is my damage (딜러: 피해량, 서포터: 조력 피해량) over the HP the bar
 /// lost; in 2-3 the HP removed is my damage since ÷ that share. 에스더 and the party count in the share. Pure.</summary>
 public static class HiddenHp
