@@ -73,7 +73,7 @@ public static class BossDamage
     /// <summary>Two maxes this close are one bar read with a wrong last digit or two (serka-g1-g2 at 324-326 s: …268 read as …263
     /// three times, taken for a new phase, and the meter's % jumped past 100 for 3 s; user, 2026-12-03). A real phase's bar differs
     /// by far more.</summary>
-    static bool Near(long a, long b) => Math.Abs(a - b) <= Math.Max(a, b) / 100_000;   // within 0.001 %; no overflow on garbage reads
+    public static bool Near(long a, long b) => Math.Abs(a - b) <= Math.Max(a, b) / 100_000;   // within 0.001 %; no overflow on garbage reads
 
     static long Median(long a, long b, long c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
 }

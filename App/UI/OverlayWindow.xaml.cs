@@ -246,13 +246,13 @@ public partial class OverlayWindow : Window
         if (_debuffs) left += WindowDefaults.DebuffsRight;
         if (_judgment) left += WindowDefaults.JudgmentRight;
         if (_amsu) left += WindowDefaults.AmsuRight;
-        if (_support) left -= WindowDefaults.AmsuRight;   // left of yours, where the 암수 창 stands on the right
+        if (_support) (left, top) = (area.Left + area.Width * WindowDefaults.SupportHpLeftRatio - ActualWidth / 2, area.Top + area.Height * WindowDefaults.SupportHpTopRatio - ActualHeight / 2);
         if (_ring) (left, top) = (left + WindowDefaults.GaugeRight, top + WindowDefaults.RingBelow);
         if (_meter) (left, top) = (area.Left + area.Width - ActualWidth - WindowDefaults.MeterFromRight,
             area.Bottom - WindowDefaults.AboveBottom - ActualHeight - WindowDefaults.MeterAbove);
         if (_raid) (left, top) = (area.Left + (area.Width - ActualWidth) / 2 + WindowDefaults.RaidRight, area.Top + WindowDefaults.RaidTop);
         if (_noncombat) (left, top) = (area.Left + WindowDefaults.NonCombatLeft, area.Top + area.Height * WindowDefaults.NonCombatTop);   // left side, clear of the minimap and the chat
-        if (_durability) (left, top) = (area.Left + (area.Width - ActualWidth) / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - ActualHeight / 2);   // centred over the character
+        if (_durability) (left, top) = (area.Left + area.Width * WindowDefaults.DurabilityLeftRatio - ActualWidth / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - ActualHeight / 2);   // centred over the character
         // A placed window keeps its spot in the game: its middle's share of the game area (user, 2026-11-30), not the pixel.
         var (l, t, at) = GameAnchor.Place(p.Left, p.Top, p.At, ActualWidth, ActualHeight, GameAreaNow(), DisplayOf(p.Left, p.Top), _scale, StripHeight);
         if (!double.IsNaN(l)) (p.Left, p.Top, p.At) = (l, t, at);

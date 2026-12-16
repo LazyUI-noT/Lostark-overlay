@@ -29,6 +29,15 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
     /// <summary>When the fight has finished (assumed by the recorder), its outcome (클리어 / 실패 / 종료); null while running or waiting.</summary>
     public MeterOutcome? Outcome { get; init; }
 
+    /// <summary>Party members sharing meter figures from a different gate/difficulty/boss (0 when none).</summary>
+    public int GateMismatchCount { get; init; }
+
+    /// <summary>True when mismatched peers were excluded (<see cref="MeterSettings.FilterByGate"/>).</summary>
+    public bool GateFiltered { get; init; }
+
+    /// <summary>Header warning text when one or more sharing peers are in a different gate; null when none.</summary>
+    public string? GateMismatchText => GateMismatchCount > 0 ? GateFiltered ? $"다른 관문 ({GateMismatchCount} 제외)" : $"다른 관문 ({GateMismatchCount})" : null;
+
     public static MeterOutcome OutcomeOf(bool? cleared) => cleared switch
     {
         true => MeterOutcome.Cleared,
@@ -83,9 +92,13 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
     /// (<see cref="BuffParty"/>). <paramref name="order"/>: 게임 순서 따르기 is on, the rows follow it (null: DPS ranking). <paramref name="gimmick"/>: 대난투 is up, its number in the boss bar's place.</summary>
     public static MeterView Build(MeterStatus mine, MeterRole role, string myName, int classId, IReadOnlyList<MeterSample> session,
         ulong me, ulong host, MeterSettings settings, MeterHistory history, TimeSpan now, int myParty = 1,
-        MeterAlign? align = null, IReadOnlyList<BuffState>? buffs = null, bool smallParty = false, bool gimmick = false, MeterOrder? order = null)
+        MeterAlign? align = null, IReadOnlyList<BuffState>? buffs = null, bool smallParty = false, bool gimmick = false, MeterOrder? order = null,
+        PartyGate? myGate = null)
     {
         if (!settings.Send) session = [];   // only someone who shares sees the others
+        int mismatchCount = myGate is { IsUnknown: false } ? session.Count(s => s.Id != me && !PartyGate.Compatible(myGate, s.Gate)) : 0;
+        bool gateFiltered = mismatchCount > 0 && settings.FilterByGate;
+        if (gateFiltered) session = [.. session.Where(s => s.Id == me || PartyGate.Compatible(myGate, s.Gate))];
         myParty = session.FirstOrDefault(s => s.Id == me)?.Party ?? myParty;
         var local = MeterTracker.Mine(mine, role) is { } l ? l with { Id = me, Name = myName, ClassId = classId, Party = myParty } : null;
         if (align is not null) (session, local) = align.Align(session, local);   // everyone at one 전분 second
@@ -121,6 +134,10 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
         return new(order?.Arrange(rows, me) ?? rows, settings.Other ? MeterMath.Other(rows, boss) : null, boss, mine.Panel?.Timer, !mine.Clock.Frozen,
             mine.PanelFound, history, support ? null : history.Covered, ShowBuffBars: !support || split is not null || party is not null || time is not null,
             BuffSplit: split, BuffParty: party, Order: order)
-        { BuffTime = time };
+        {
+            BuffTime = time,
+            GateMismatchCount = mismatchCount,
+            GateFiltered = gateFiltered,
+        };
     }
 }

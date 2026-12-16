@@ -240,15 +240,22 @@ public sealed partial class Settings
     /// <summary>A new install (no settings file; user, 2026-12-07): 프로필 1 is the shipped look <paramref name="preset"/>
     /// (Profiles/preset-profile1.json, the developer's own 프로필 1) and is on screen; 프로필 2–5 keep the defaults. Without a
     /// preset (missing or unreadable file) every profile is the default, as before. An existing file never takes it.</summary>
-    public static Settings NewInstall(OverlayProfile? preset)
+    public static Settings NewInstall(OverlayProfile? preset, IEnumerable<string>? defaultJudgment = null)
     {
         var s = new Settings();
+        if (defaultJudgment is not null) s.Judgment.Characters = [.. defaultJudgment];
         if (preset is null) return s;
         s.FillProfiles();      // 프로필 2–5 take today's defaults before the preset goes on screen
         preset.ShotSlot = 0;   // the image slots belong to this PC; slot 0 is empty on a new install
         s.Profiles[0] = preset;
         s.ActiveProfile = 0;
         s.PutOn(preset);
+        if (defaultJudgment is not null)
+        {
+            s.Judgment.Characters = [.. defaultJudgment];
+            foreach (var e in s.Profiles.SelectMany(p => p.Entries()))
+                if (e.Judgment is not null) e.Judgment.Characters = [.. defaultJudgment];
+        }
         s.FillProfiles();
         return s;
     }

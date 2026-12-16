@@ -14,7 +14,7 @@ public static class CommandLine
         "guide", "hide", "hide-buff", "hide-off", "homework-demo", "hp-table", "icons", "join",
         "judgment", "judgment-icon", "lang", "map-chip", "map-cut", "map-fail", "map-hover", "map-hover-test", "map-line",
         "map-line-hover", "map-open", "map-past", "map-pin", "map-preview", "map-scroll", "map-seen", "meter",
-        "meter-at", "meter-look", "meter-range", "meter-skill", "meter-solo", "meter-waiting", "motion", "motion-out",
+        "meter-at", "meter-look", "meter-mismatch", "meter-range", "meter-skill", "meter-solo", "meter-waiting", "motion", "motion-out",
         "motion-slow", "my-number", "name-ask", "name-length", "no-picture", "no-ui", "noncombat", "notices", "only-part", "order", "party-punch-test", "party-test",
         "peer-colors", "phases", "pick", "preview-move", "preview-others", "preview-zoom", "profile", "profiles", "quick-menu", "raid",
         "raid-open", "raid-scroll", "read-menu", "reading", "reading-open", "reading-sample", "reading-show", "record-test",

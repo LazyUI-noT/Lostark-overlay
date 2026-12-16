@@ -36,6 +36,19 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return null; }
     }
 
+    /// <summary>All non-support "클래스 · 직업각인" keys from <c>classes.json</c> (단심 default on for dealers, off for supports).</summary>
+    public static IReadOnlyList<string>? LoadDealerJudgmentKeys(string profilesDir)
+    {
+        try
+        {
+            return [.. ProfileLoader.LoadClasses(profilesDir)
+                .SelectMany(c => c.Subclasses.Keys
+                    .Where(sub => c.RoleOf(sub) != Role.서포터)
+                    .Select(sub => Settings.CharacterKey(c.Name, sub)))];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { return null; }
+    }
+
     /// <summary>A copy sharing nothing with <paramref name="s"/>.</summary>
     public static Settings Copy(Settings s) => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s, Json), Json) ?? new Settings();
 
@@ -71,7 +84,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
             catch (Exception e) when (e is JsonException or NotSupportedException) { }
             broken.Add(file);
         }
-        if (broken.Count == 0) return Settings.NewInstall(LoadPreset(PresetPath));   // a new install: 프로필 1 is the shipped look
+        if (broken.Count == 0) return Settings.NewInstall(LoadPreset(PresetPath), LoadDealerJudgmentKeys(System.IO.Path.GetDirectoryName(PresetPath)!));   // a new install: 프로필 1 is the shipped look
 
         wasReset = true;
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");

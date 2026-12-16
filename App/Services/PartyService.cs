@@ -32,7 +32,7 @@ public sealed partial class PartyService : IDisposable
     string _rejoinName = "";
     readonly List<AdmissionChanges> _admission = [];
     TaskCompletionSource<bool>? _joining;
-    (Snapshot Mine, string Name, IReadOnlySet<SlotGroup> Send, bool Gauge, GamePlace? Place)? _published;
+    (Snapshot Mine, string Name, IReadOnlySet<SlotGroup> Send, bool Gauge, GamePlace? Place, PartyGate? Gate)? _published;
     IReadOnlyList<ulong>? _peerOrder;
     Look? _look;
 
@@ -177,10 +177,10 @@ public sealed partial class PartyService : IDisposable
 
     /// <summary>The local snapshot as the engine publishes it, and what of it to send: pass a set the caller won't
     /// change afterwards (it is read on the network threads). Sent at most 20 Hz, only on change.</summary>
-    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge, GamePlace? place = null) => Locked(() =>
+    public void Publish(Snapshot mine, string name, IReadOnlySet<SlotGroup> send, bool sendGauge, GamePlace? place = null, PartyGate? gate = null) => Locked(() =>
     {
-        _published = (mine, name, send, sendGauge, place);
-        _session?.Publish(mine, name, send, sendGauge, Now, place);
+        _published = (mine, name, send, sendGauge, place, gate);
+        _session?.Publish(mine, name, send, sendGauge, Now, place, gate);
     });
 
     /// <summary>The members whose windows are drawn, in order (게임 순서 따르기: my party by the game's slots); null = my host
@@ -277,7 +277,7 @@ public sealed partial class PartyService : IDisposable
         Sync();
         (_udp, _session, _stun) = (udp, session, stun);
         (_generation, _directOffered) = (_generation + 1, false);
-        if (_published is { } p) session.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
+        if (_published is { } p) session.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place, p.Gate);
         if (_look is { } look) session.PublishLook(look, Now);
         _timer.Change(Tick, Tick);
     }
@@ -317,7 +317,7 @@ public sealed partial class PartyService : IDisposable
         if (_rejoinToken is not { } token || _udp is not { } udp
             || PartySession.Join(token, _rejoinName, Now, udp.Send, Updater.Current, _device, rejoin: true) is not { } again) return false;
         _session = again;
-        if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
+        if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place, p.Gate);
         if (_look is { } look) again.PublishLook(look, Now);
         _peersDirty = _statusDirty = true;
         return true;

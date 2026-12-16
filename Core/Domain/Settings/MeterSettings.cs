@@ -26,6 +26,10 @@ public sealed class MeterSettings : IWindowPlace
     /// still sent; nothing in the party messages changes.</summary>
     public bool Receive { get; set; } = true;
 
+    /// <summary>다른 관문 파티원 (user, 2026-12-16): on (자동 제외) excludes party members fighting a different gate/difficulty/boss
+    /// from the meter and combat records; off (항상 표시) keeps them with a header warning.</summary>
+    public bool FilterByGate { get; set; } = true;
+
     /// <summary>Whether the party's figures go into the meter and the record: only someone who shares sees the others.</summary>
     public bool TakesParty => Send && Receive;
     public MeterScope Scope { get; set; } = MeterScope.파티;
@@ -110,8 +114,8 @@ public sealed class MeterSettings : IWindowPlace
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 1.54;
+    public double Height { get; set; } = 1.24;
     /// <summary>The 전분 panel's spot on screen per game-area size ("W×H").</summary>
     public Dictionary<string, PixelRect> Panels { get; set; } = [];
 

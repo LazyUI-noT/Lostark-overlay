@@ -87,10 +87,15 @@ public partial class SettingsWindow
                 s => s.Meter.BarOpacity, (s, v) => s.Meter.BarOpacity = v, Target));
         p.Children.Add(DefaultedCheck(
             Check("전투 기록", m.Record, v => m.Record = v, Changed, "전투를 기록해 설정 → 타임라인에 남깁니다. 개수는 그곳에서 정합니다."), s => s.Meter.Record, (s, v) => s.Meter.Record = v));
-        p.Children.Add(DefaultedCheck(Check("내 피해량 보내기", m.Send, v => m.Send = v, () => { Changed(); FillSend(); },
+        p.Children.Add(DefaultedCheck(Check("내 피해량 보내기", m.Send, v => m.Send = v, () => { Changed(); FillSend(); Again(); },
             "켜면 1초마다 내 피해량(서포터는 조력 피해량)과 DPS를 파티원에게 보냅니다. 보내는 사람만 파티원의 수치를 받습니다. 파티 공유 → 보내기·받기에도 같은 스위치가 있습니다."), s => s.Meter.Send, (s, v) => s.Meter.Send = v));
-        if (m.Send) p.Children.Add(DefaultedCheck(Check("파티원 피해량 받기", m.Receive, v => m.Receive = v, Changed,
+        if (m.Send) p.Children.Add(DefaultedCheck(Check("파티원 피해량 받기", m.Receive, v => m.Receive = v, () => { Changed(); Again(); },
             "끄면 파티원의 수치를 미터기와 타임라인에 쓰지 않고, 내 수치는 계속 보냅니다. 받으려면 내 피해량 보내기도 켜져 있어야 합니다."), s => s.Meter.Receive, (s, v) => s.Meter.Receive = v));
+        var gateFilter = EnumCombo([(ThreeWay.켜기, "자동 제외"), (ThreeWay.끄기, "항상 표시")], m.FilterByGate ? ThreeWay.켜기 : ThreeWay.끄기, v => m.FilterByGate = v == ThreeWay.켜기);
+        gateFilter.IsEnabled = m.TakesParty;
+        p.Children.Add(Defaulted(HelpRow("다른 관문 파티원",
+            "자동 제외: 같은 파티 세션에 있더라도 다른 관문·난이도·보스의 파티원은 미터기와 전투 기록에서 빼고 헤더에 표시합니다. 항상 표시: 제외하지 않고 헤더에 경고만 띄웁니다.",
+            gateFilter), s => s.Meter.FilterByGate, (s, v) => s.Meter.FilterByGate = v));
         if (!m.On) q.Children.Add(Note("미터기 읽기가 끄기라 이 설정은 쓰이지 않습니다."));
 
         q.Children.Add(Defaulted(Row("범위", EnumCombo([(MeterScope.나, "나"), (MeterScope.파티, "파티 (4)"), (MeterScope.공대, "공대 (8)"), (MeterScope.파티별, "1·2파티")], m.Scope,

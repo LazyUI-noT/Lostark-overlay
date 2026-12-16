@@ -22,8 +22,8 @@ public sealed partial class SupportHpSettings : IWindowPlace
     public Dictionary<string, SupportHpMode> Modes { get; set; } = [];
     /// <summary>노랑 and 빨강 start where the game's own bar turns orange and red (user, 2026-12-01; was 50).</summary>
     public int Yellow { get; set; } = 70;
-    public int Red { get; set; } = 30;
-    public int Flash { get; set; } = 10;
+    public int Red { get; set; } = 40;
+    public int Flash { get; set; } = 20;
     public bool Number { get; set; } = true;
     public bool Icon { get; set; } = true;
     /// <summary>HP reads a second, 1–20 (the panel's other reads stay at 1/s).</summary>
@@ -32,8 +32,8 @@ public sealed partial class SupportHpSettings : IWindowPlace
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
     /// <summary>The bars' length and thickness, as scales like the other windows' (OverlayRenderer.Resized).</summary>
-    public double Width { get; set; } = 1;
-    public double Height { get; set; } = 1;
+    public double Width { get; set; } = 0.19;
+    public double Height { get; set; } = 0.2;
 
     /// <summary>The rate clamped to 1–20 (a hand-edited settings file may hold anything).</summary>
     public int SafeRate => Math.Clamp(Rate, MinRate, MaxRate);
@@ -42,13 +42,13 @@ public sealed partial class SupportHpSettings : IWindowPlace
     /// <summary>아이콘 크기 (user, 2026-12-09): the class icon against the bar thickness (1.1 units), 50–120 %. Above 100 %
     /// it overhangs the bar symmetrically without increasing the spacing between bars (capped at 120 % so adjacent white
     /// emblems stay clear). One for all.</summary>
-    public double IconScale { get; set; } = 1;
+    public double IconScale { get; set; } = 1.2;
     /// <summary>The icon size clamped to 50–120 % (a hand-edited file: anything; NaN gives the default).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public double SafeIconScale => double.IsFinite(IconScale) ? Math.Clamp(IconScale, MinIconScale, MaxIconScale) : 1;
 
     public const int MaxGap = 30;
     /// <summary>간격: DIPs between members (user, 2026-11-26); 0 closes the gaps. 14 was the fixed gap before.</summary>
-    public int Gap { get; set; } = 14;
+    public int Gap { get; set; } = 3;
     /// <summary>The gap clamped to 0–<see cref="MaxGap"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public int SafeGap => Math.Clamp(Gap, 0, MaxGap);
 

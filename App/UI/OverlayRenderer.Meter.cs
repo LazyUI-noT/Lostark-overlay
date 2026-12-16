@@ -129,12 +129,17 @@ public sealed partial class OverlayRenderer
                 case MeterLook.파티비교: MeterTug(dc, body, view); break;
                 default: MeterRowsDraw(dc, body, view, row); break;
             }
-        // Finished fight outcome takes priority over 전분 가려짐 / 비교; else lost-panel note or 비교 line.
+        // Finished fight outcome > 전분 가려짐 > gate mismatch warning > 비교 line.
+        bool outcomeNote = view is { Waiting: false, Running: false, OutcomeText: not null };
+        bool lostPanelNote = !outcomeNote && view is { Waiting: false, PanelFound: false, Rows.Count: > 0 };
+        bool gateNote = !outcomeNote && !lostPanelNote && view is { Waiting: false, GateMismatchText: not null };
         string? note = view is { Waiting: true } ? null
-            : view is { Running: false, OutcomeText: { } outcome } ? outcome
-            : view is { PanelFound: false, Rows.Count: > 0 } ? "전분 가려짐"
+            : outcomeNote ? view!.OutcomeText
+            : lostPanelNote ? "전분 가려짐"
+            : gateNote ? view!.GateMismatchText
             : _ghostShown is { } how ? MeterCompare.Label(how) : null;
-        Color? noteColor = view is { Waiting: false, Running: false, Outcome: { } o } ? OutcomeColor(o) : null;
+        Color? noteColor = outcomeNote && view!.Outcome is { } o ? OutcomeColor(o)
+            : gateNote ? GateMismatchColor : null;
         MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note, noteColor);
         if (bars <= 0 || view is { Waiting: true }) return;   // waiting: the buff shares held are an earlier fight's too
         // Their own 투명도 (profile-looks.plan.md), outside the panel's; on the panel's background, under none of the body.
@@ -188,6 +193,8 @@ public sealed partial class OverlayRenderer
         PrepState.Estimated => Color.FromRgb(0xFB, 0xBF, 0x24),
         _ => Color.FromRgb(0x9C, 0xA3, 0xAF),
     };
+
+    static readonly Color GateMismatchColor = Color.FromRgb(0xFB, 0xBF, 0x24);
 
     static Color? OutcomeColor(MeterOutcome outcome) => outcome switch
     {

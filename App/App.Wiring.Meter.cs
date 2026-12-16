@@ -99,7 +99,7 @@ public partial class App
             _app._countReadAt = WindowLinger.Seen(_app._countReadAt, mine?.Raid?.Count is not null, Clock.Now());
             _app.CheckInUse();
             var myPlace = _app.RefreshPartyOrder(_engine, _party, mine, _characters);
-            if (mine is not null) _party.Publish(mine, PartyName(), ClassProfiles.SentGroups(_settings), _settings.Party.SendGauge, myPlace);
+            if (mine is not null) _party.Publish(mine, PartyName(), ClassProfiles.SentGroups(_settings), _settings.Party.SendGauge, myPlace, MyGate(mine.Meter?.Boss.Max));
             if (mine?.Meter is { } seen) _meterHistory.Casts.Observe(mine.Slots, seen.Clock, Clock.Now());   // every frame: a cast is an edge
             if (mine?.Meter is { } status && !ReferenceEquals(status, _meterView.From)) _meterView = (status, StepMeter(status));
             else if (mine?.Meter is null && _meterView.From is not null) (_meterHistory, _meterAlign, _meterView, _recordAgain) = (new(), new(), (null, null), null);   // off: graphs start over
@@ -173,11 +173,19 @@ public partial class App
             return proof;
         }
 
+        PartyGate MyGate(long? bossMax)
+        {
+            var byHp = RaidData.ByHp(HpGates(), bossMax);
+            return PartyGate.Resolve(byHp?.Gate, byHp?.Difficulty, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty, bossMax);
+        }
+
         // The meter's second: my figures to the party (내 피해량 보내기), then the view from mine and everyone's.
         MeterView StepMeter(MeterStatus status)
         {
             var role = _characters.Role == Role.서포터 ? MeterRole.서포터 : MeterRole.딜러;
-            if (_settings.Meter.Send && MeterTracker.Mine(status, role) is { } own) _party.SendMeter(own with { ClassId = _characters.ClassId, AtkBuffed = _meterHistory.MyAtkBuffed });   // my own 공증, for 버프 분배
+            var myGate = MyGate(status.Boss.Max);
+            if (_settings.Meter.Send && MeterTracker.Mine(status, role) is { } own)
+                _party.SendMeter(own with { ClassId = _characters.ClassId, AtkBuffed = _meterHistory.MyAtkBuffed, Gate = myGate.IsUnknown ? null : myGate });   // my own 공증, for 버프 분배
             var (samples, me, host) = _party.Meter();
             if (!_settings.Meter.TakesParty) samples = [];   // not sharing, or not receiving: nobody else's figures, in the meter or the record
             _app._meter.Renderer.MeterMe = me;
@@ -188,7 +196,7 @@ public partial class App
             var header = HeaderBoss(status.Boss.Max);
             bool proven = StepProof(status, small) is not null;   // A: no lock at all
             _meterHistory.BrandRead = _engine.BrandReading;
-            var view = BuffLock.Apply(MeterView.Build(status, role, PartyName(), _characters.ClassId, samples, me, host, _settings.Meter, _meterHistory, Clock.Now(), myParty, _meterAlign, _latest?.Buffs, small, _latest?.Daenantu == true, _app._meterOrder),
+            var view = BuffLock.Apply(MeterView.Build(status, role, PartyName(), _characters.ClassId, samples, me, host, _settings.Meter, _meterHistory, Clock.Now(), myParty, _meterAlign, _latest?.Buffs, small, _latest?.Daenantu == true, _app._meterOrder, myGate),
                 BuffUnlock.Locked && !proven ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty, byHand: !_settings.Raids.Auto) : null)
                 with
             {
@@ -204,7 +212,7 @@ public partial class App
             if (view.Waiting) view = view with { Prep = MeterPrep.At(_latest?.Dungeon, PrepWho(), RaidData.Find(_raidGates, _app._raidSeen) is { } seen ? RaidData.Label(seen) : null, GuessGate()) };
             _engine.WantPanelName = view.Waiting && _homework.Current is null && _prepName is null;
             long bossTaken = view.BossTaken;
-            _recordAgain = () => RecordStep(status, role, samples, me, myParty, bossTaken);
+            _recordAgain = () => RecordStep(status, role, samples, me, myParty, bossTaken, myGate);
             _recordAgain();
             if (!view.Waiting && !view.Running && _fightOutcome is { } fo && fo.Record == status.Clock.Fight)
                 view = view with { Outcome = fo.Outcome };

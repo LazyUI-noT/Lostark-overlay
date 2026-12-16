@@ -10,7 +10,7 @@ public enum MeterScope { 나, 파티, 공대, 파티별 }
 /// <see cref="AtkBuffed"/>: their damage this record dealt under their own 공증 (a 공증 field counts only for who stands in
 /// it, so each sends their own; null: their buff row isn't read).</summary>
 public sealed record MeterSample(ulong Id, string Name, int ClassId, MeterRole Role, int Party, long Damage, long Dps,
-    int? Timer, bool Running, int Fight, long BossTaken, long? AtkBuffed = null);
+    int? Timer, bool Running, int Fight, long BossTaken, long? AtkBuffed = null, PartyGate? Gate = null);
 
 /// <summary>One meter row: <see cref="Share"/> of the boss damage taken (null: "–" under the dash rule), <see cref="Trend"/>
 /// against 10 s ago (−1, 0, 1).</summary>

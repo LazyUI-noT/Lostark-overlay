@@ -83,7 +83,7 @@ public sealed class RaidSettings : IWindowPlace
     public bool BossHpRead { get; set; } = true;
     public bool Glow { get; set; } = true;
     /// <summary>빛날 때만 표시: the 줄 수 창 draws nothing unless it is glowing (needs <see cref="Glow"/>).</summary>
-    public bool OnlyWhenGlowing { get; set; }
+    public bool OnlyWhenGlowing { get; set; } = true;
     public GlowUntil GlowUntil { get; set; } = GlowUntil.Seconds;
     public int GlowSeconds { get; set; } = 20;
     public int GlowBars { get; set; } = 5;
@@ -92,8 +92,8 @@ public sealed class RaidSettings : IWindowPlace
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 0.91;
+    public double Height { get; set; } = 1.08;
     /// <summary>Kept so an older version doesn't migrate again (the old debuff switch's move).</summary>
     public bool Migrated { get; set; } = true;
     /// <summary><see cref="Data.PhaseLinesMigration"/> has run: <see cref="GateSettings.Tiers"/> is spent.</summary>

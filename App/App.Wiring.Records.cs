@@ -106,7 +106,7 @@ public partial class App
         }
 
         // 전투 기록's second: everyone's figures (mine from this PC, as the meter shows them) and who is in the fight.
-        void RecordStep(MeterStatus status, MeterRole role, IReadOnlyList<MeterSample> samples, ulong me, int myParty, long bossTaken)
+        void RecordStep(MeterStatus status, MeterRole role, IReadOnlyList<MeterSample> samples, ulong me, int myParty, long bossTaken, PartyGate? myGate = null)
         {
             if (!_settings.Meter.Record)   // 전투 기록 off: a fight under way is dropped, not saved
             {
@@ -128,11 +128,13 @@ public partial class App
             // My name as the party knows it (a taken name gets a number there), so no member's lane is mine.
             string myName = _party.Members.FirstOrDefault(m => m.Id == me)?.Name ?? PartyName();
             (_recorder.Me, _recorder.MyClass, _recorder.MySubclass) = (myName, _characters.ClassId, _characters.Active?.Subclass);
-            var all = Everyone(status, role, samples, me, myParty);
+            bool filterGate = _settings.Meter.FilterByGate && myGate is { IsUnknown: false };
+            var usedSamples = filterGate ? [.. samples.Where(s => s.Id == me || PartyGate.Compatible(myGate, s.Gate))] : samples;
+            var all = Everyone(status, role, usedSamples, me, myParty);
             List<RecordMember> members =
             [
                 new(myName, _characters.ClassId, null, myParty),
-                .. _party.Members.Where(m => m.Id != me).Select(m => new RecordMember(m.Name, _peers.FirstOrDefault(p => p.Name == m.Name)?.Snapshot.ClassId ?? 0, null, m.Party)),
+                .. _party.Members.Where(m => m.Id != me && (!filterGate || PartyGate.Compatible(myGate, m.Gate))).Select(m => new RecordMember(m.Name, _peers.FirstOrDefault(p => p.Name == m.Name)?.Snapshot.ClassId ?? 0, null, m.Party)),
             ];
             string? gate = RaidData.Find(_raidGates, _app._raidSeen) is { } g ? RaidData.Label(g) : null;
             bool wasRecording = _recorder.Recording;

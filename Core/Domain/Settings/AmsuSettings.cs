@@ -14,7 +14,7 @@ public sealed class AmsuSettings : IWindowPlace
     public const int MaxWarnSeconds = 10;
     public const double MinOpacity = 0.1;
 
-    public bool On { get; set; }
+    public bool On { get; set; } = true;
     /// <summary>암수 창 표시 (user, 2026-12-02): false hides the window and keeps the read for the timeline's 암수 줄. Per 직업각인 in each
     /// profile with the rest of this (ProfileEntry.Amsu); true in an older file.</summary>
     public bool Show { get; set; } = true;
@@ -24,12 +24,12 @@ public sealed class AmsuSettings : IWindowPlace
     public int SearchesPerSecond { get; set; } = AmsuPace.DefaultSearches;
     /// <summary>The old two-step rate, read from older files only: 낮음 becomes 1 read a second in <see cref="Clamp"/>.</summary>
     public AmsuRate Rate { get; set; } = AmsuRate.높음;
-    public AmsuLook Look { get; set; } = AmsuLook.막대;
+    public AmsuLook Look { get; set; } = AmsuLook.세로막대;
     public BarDirection Direction { get; set; } = BarDirection.오른쪽;
     /// <summary>숫자: the seconds beside the icon instead of on it.</summary>
     public bool NumberBeside { get; set; }
     /// <summary>세로막대: the seconds left over the bar.</summary>
-    public bool ShowSeconds { get; set; } = true;
+    public bool ShowSeconds { get; set; }
     public double Opacity { get; set; } = 1.0;
     public string Color { get; set; } = "#9B6BFF";
     public string WarnColor { get; set; } = "#E05252";
@@ -38,8 +38,8 @@ public sealed class AmsuSettings : IWindowPlace
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 0.49;
+    public double Height { get; set; } = 0.3;
 
     /// <summary>A separate copy (프로필 keeps one each).</summary>
     public AmsuSettings Copy() => (AmsuSettings)MemberwiseClone();

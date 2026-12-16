@@ -292,9 +292,10 @@ public sealed partial class OverlayCanvas : Border
         if (r == _debuffs) return On((def.Left + WindowDefaults.DebuffsRight, def.Top), _s.Debuffs.Left, _s.Debuffs.Top, _s.Debuffs.At);   // as OverlayWindow.Replace
         if (r == _judgment) return On((def.Left + WindowDefaults.JudgmentRight, def.Top), _s.Judgment.Left, _s.Judgment.Top, _s.Judgment.At);
         if (r == _amsu) return On((def.Left + WindowDefaults.AmsuRight, def.Top), _s.Amsu.Left, _s.Amsu.Top, _s.Amsu.At);
-        if (r == _support) return On((def.Left - WindowDefaults.AmsuRight, def.Top), _s.SupportHp.Left, _s.SupportHp.Top, _s.SupportHp.At);   // as OverlayWindow.Replace
+        if (r == _support)
+            return On((area.Left + area.Width * WindowDefaults.SupportHpLeftRatio - r.DesiredSize.Width / 2, area.Top + area.Height * WindowDefaults.SupportHpTopRatio - (r.DesiredSize.Height + Strip) / 2), _s.SupportHp.Left, _s.SupportHp.Top, _s.SupportHp.At);
         if (r == _durability)
-            return On((area.Left + (area.Width - r.DesiredSize.Width) / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - (r.DesiredSize.Height + Strip) / 2), _s.Durability.Left, _s.Durability.Top, _s.Durability.At);
+            return On((area.Left + area.Width * WindowDefaults.DurabilityLeftRatio - r.DesiredSize.Width / 2, area.Top + area.Height * WindowDefaults.DurabilityTopRatio - (r.DesiredSize.Height + Strip) / 2), _s.Durability.Left, _s.Durability.Top, _s.Durability.At);
         if (r == _noncombat)   // as OverlayWindow.Replace
             return On((area.Left + WindowDefaults.NonCombatLeft, area.Top + area.Height * WindowDefaults.NonCombatTop), _s.NonCombat.Left, _s.NonCombat.Top, _s.NonCombat.At);
         if (r == _ring) return On((def.Left + WindowDefaults.GaugeRight, def.Top + WindowDefaults.RingBelow), _s.Ring.Left, _s.Ring.Top, _s.Ring.At);   // as OverlayWindow.Replace
@@ -468,6 +469,7 @@ public sealed partial class OverlayCanvas : Border
     void Pick(OverlayRenderer? r, Part? part)
     {
         (_picked, _pickedDebuff) = (r is null ? null : (r, part), null);
+        if (r is not null) Front(r);
         ShowPick();
         Selected?.Invoke(r is null ? null : Box(r, part));
     }
@@ -477,6 +479,7 @@ public sealed partial class OverlayCanvas : Border
     {
         if (i is not { } d) { Pick(null, null); return; }
         (_picked, _pickedDebuff) = (null, d);
+        Front(_debuffs);
         ShowPick();
         Selected?.Invoke(new("Debuff", null, d));
     }
@@ -578,13 +581,16 @@ public sealed partial class OverlayCanvas : Border
         else _hover.Stroke = Brushes.White;
     }
 
-    /// <summary>Brings <paramref name="r"/> over the other windows (user, 2026-12-07: hovering its name's arrow), with the
+    /// <summary>Brings <paramref name="r"/> over the other windows (hovering/clicking the window or its name tag), with the
     /// party windows it moves as one when 파티 묶기 binds them. It stays in front until another comes forward.</summary>
     void Front(OverlayRenderer r)
     {
         bool stack = r.Peer >= 0 && _s.Party.Together;
         foreach (var w in _world.Children.OfType<OverlayRenderer>())
-            Panel.SetZIndex(w, w == r || stack && w.Peer >= 0 ? FrontZ : BackZ);
+        {
+            int z = w == r || stack && w.Peer >= 0 ? FrontZ : BackZ;
+            if (Panel.GetZIndex(w) != z) Panel.SetZIndex(w, z);
+        }
     }
 
     /// <summary>Outlines what a click at the pointer would pick (a box, else the window), with a hand: so the canvas reads as
@@ -604,6 +610,7 @@ public sealed partial class OverlayCanvas : Border
         var r = e?.OriginalSource as OverlayRenderer;
         if (r is not null && e is not null && !Play.Running)
         {
+            Front(r);
             var at = e.GetPosition(r);
             rect = r == _debuffs ? r.DebuffAt(at) is { } i ? r.DebuffRect(i) : Whole(r)
                 : r.PartAt(at) is var (_, box) ? box : Whole(r);

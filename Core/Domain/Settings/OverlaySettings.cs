@@ -6,8 +6,8 @@ public sealed class OverlaySettings : IWindowPlace
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
     // Box width and height, each 0.3 – 2.0. A party member's window has its own (PeerDisplay).
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 0.53;
+    public double Height { get; set; } = 0.5;
     public double Opacity { get; set; } = 0.9;        // plate
     /// <summary>배경 판 표시: the plate behind your boxes and party members'; off, only the boxes, gauge and names are drawn.
     /// The detached buff window never has one.</summary>

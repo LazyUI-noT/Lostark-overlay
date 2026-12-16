@@ -333,6 +333,7 @@ public static class ScopeList
         new("DPS 미터기", "미터기 읽기", "초각스 피증", true, D.AppToUser, P),
         new("DPS 미터기", "미터기 읽기", "전투 기록", true, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "내 피해량 보내기", true, D.AppToApp, G),
+        new("DPS 미터기", "미터기 읽기", "다른 관문 파티원", false, D.AppToApp, G),
         new("DPS 미터기", "미터기 읽기", "스킬", false, D.AppToUser, C),
         new("DPS 미터기", "미터기 읽기", "표시 이름", false, D.AppToUser, C),
         new("DPS 미터기", "미터기 읽기", "그래프 범위 따라 세기", true, D.AppToUser, C),

@@ -152,7 +152,7 @@ public sealed partial class PartyService
             if (generation != _generation || !_reconnecting || _udp is not { } udp
                 || PartySession.JoinVia(code, host, name, Now, udp.Send, Updater.Current, _device, rejoin: true) is not { } again) return;
             (_session, _reconnecting, resumed) = (again, false, true);
-            if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place);
+            if (_published is { } p) again.Publish(p.Mine, p.Name, p.Send, p.Gauge, Now, p.Place, p.Gate);
             if (_look is { } look) again.PublishLook(look, Now);
             _peersDirty = _statusDirty = true;
         });

@@ -166,6 +166,8 @@ public partial class App
                 try { prop.SetValue(settings.SupportHp, prop.PropertyType.IsEnum ? Enum.Parse(prop.PropertyType, value) : Convert.ChangeType(value, prop.PropertyType, System.Globalization.CultureInfo.InvariantCulture)); }
                 catch (Exception e) when (e is ArgumentException or FormatException) { System.Diagnostics.Trace.WriteLine($"[demo] --support-look {pair}: {e.Message}"); }
         if (args.Contains("--judgment")) { settings.Judgment.Set("워로드 · 고독한기사", true); (settings.Judgment.Left, settings.Judgment.Top) = (828, 588); }   // above the demo overlay
+        if (args.Contains("--meter-mismatch")) UI.DemoSnapshots.MeterGateMismatch = (2, true);
+        else if (Flag("meter-mismatch") == "show") UI.DemoSnapshots.MeterGateMismatch = (2, false);
         if (args.Contains("--judgment-icon")) { settings.Judgment.Set("워로드 · 고독한기사", true); settings.Judgment.Display = JudgmentDisplay.ReadyIcon; }
         if (args.Contains("--cores")) settings.SetCore("워로드 · 고독한기사", new CoreChoice { Apply = true, Sun = 3 }.WithSlot("버스트 캐넌", SlotId.일반3));
         if (Flag("cores") == "전투태세")   // 전투태세 active, 해 2 with 방패 돌진 on R (일반4)

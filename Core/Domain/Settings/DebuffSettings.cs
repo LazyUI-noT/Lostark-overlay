@@ -21,8 +21,8 @@ public sealed class DebuffSettings : IWindowPlace
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 0.64;
+    public double Height { get; set; } = 0.67;
 
     public const int BoxCount = 3;
     /// <summary>Each box's own 너비 and 높이 (내 색, 교체, 번개), times the window's size; read through <see cref="Box"/>.</summary>

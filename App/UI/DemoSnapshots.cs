@@ -82,6 +82,9 @@ public sealed class DemoSnapshots
         return changed;
     }
 
+    /// <summary>When set by --demo --meter-mismatch, stamps a gate mismatch warning on the demo meter header.</summary>
+    internal static (int Count, bool Filtered) MeterGateMismatch;
+
     /// <summary>`--compare=recent|best|pick` (shot.ps1): the 비교 choice the meter's label names.</summary>
     internal static CompareMode DemoCompare { get; set; }
 
@@ -120,7 +123,16 @@ public sealed class DemoSnapshots
             BuffSplit: [Split(0.42, 0.31, 0.27), Split(0.38, 0.36, 0.26), Split(0.29, 0.51, 0.20), Split(0.45, 0.33, 0.22)], Skill: MeterSkillShown, Order: order,
             Dungeon: "세르카",
             Ghost: new([.. Enumerable.Range(1, timer).Select(t => (Sec(t), (long)(Boss * 0.27 / timer * (0.9 + 0.1 * Math.Sin(t / 5.0)))))], DemoCompare)), Services.BuffUnlock.Locked ? DemoBuffCap : null) with
-        { BrandUnread = BrandNa, BossGate = "1관문", BossLevel = "나이트메어", Character = "가나다", Waiting = MeterWaiting, Prep = MeterWaiting ? new("고통의 마녀, 세르카", "바드 · 진실된 용맹 · 가나다?", Guess: true, Difficulty: "나이트메어") : null };   // 비교: an earlier fight, a little behind
+        {
+            BrandUnread = BrandNa,
+            BossGate = "1관문",
+            BossLevel = "나이트메어",
+            Character = "가나다",
+            Waiting = MeterWaiting,
+            Prep = MeterWaiting ? new("고통의 마녀, 세르카", "바드 · 진실된 용맹 · 가나다?", Guess: true, Difficulty: "나이트메어") : null,
+            GateMismatchCount = MeterGateMismatch.Count,
+            GateFiltered = MeterGateMismatch.Filtered,
+        };   // 비교: an earlier fight, a little behind
     }
 
     /// <summary>Two 전투 기록 fights for --records: four players, a phase change, my casts and buff windows; the second a

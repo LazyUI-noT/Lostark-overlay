@@ -37,8 +37,8 @@ public sealed class NoticeOverlaySettings
     }
 
     /// <summary>Top left as a share of the game view (0–1), set on 정보 캔버스; NaN: bottom right (<see cref="NoticeFeed.Place"/>).</summary>
-    public double Left { get; set; } = double.NaN;
-    public double Top { get; set; } = double.NaN;
+    public double Left { get; set; } = 0.81686;
+    public double Top { get; set; } = 0.90625;
 
     /// <summary>크기 on top of the game's own scale.</summary>
     public double PanelScale { get; set; } = 1;

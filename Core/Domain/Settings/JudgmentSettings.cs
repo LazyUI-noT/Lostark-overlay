@@ -21,7 +21,7 @@ public sealed class JudgmentSettings : IWindowPlace
         if (shown) Hidden.Remove(key);
         else Hidden.Add(key);
     }
-    public JudgmentDisplay Display { get; set; } = JudgmentDisplay.Bar;
+    public JudgmentDisplay Display { get; set; } = JudgmentDisplay.ReadyIcon;
     /// <summary>세로: the bar stands upright and drains downward, as the buff bars' 세로.</summary>
     public bool Side { get; set; }
     /// <summary>비었을 때 숨기기: the bar disappears while 심판 is ready (nothing to count).</summary>
@@ -36,15 +36,15 @@ public sealed class JudgmentSettings : IWindowPlace
     public double Opacity { get; set; } = 1;
     /// <summary>자동 (user, 2026-11-18): the 단심 창 only in a raid, and 단심 read only there, as the buff bars'
     /// <see cref="BuffSettings.RaidOnly"/>.</summary>
-    public bool RaidOnly { get; set; }
+    public bool RaidOnly { get; set; } = true;
 
     public bool OutOfRaid(bool inDungeon) => RaidOnly && !inDungeon;
 
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 0.65;
+    public double Height { get; set; } = 0.91;
 
     public const double MinOpacity = 0.2;
 

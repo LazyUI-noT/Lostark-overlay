@@ -16,23 +16,15 @@ public sealed record HelloBody(byte Version, string Name, byte[] SessionKey, Sys
 /// Times cross PCs only as remaining ms and are rebuilt on the receiver's clock (PLAN §7 item 8).</summary>
 public static class Protocol
 {
-    /// <summary>2: the 아덴 게이지 travels inside State (protocol 1 had a separate Gauge message). 3: a stack skill's
-    /// use left travels in the phase byte (0x40), which a version 2 reader would reject as an unknown phase.
-    /// 4: the class number follows the gauge. 5: per-member keys (the Hello carries the joiner's public key, the
-    /// Welcome the host's, and the token pins the host's). 6: the Welcome adds a per-join cookie to the pair key, and
-    /// the gold frame (0x20) and whether the slot is a stack skill (0x10) travel in the phase byte. 7: Colors and
-    /// ColorsAck (a member's own box colours, for 파티원 설정 따르기). 8: they became Look and LookAck, which add the box
-    /// size and free layout (파티원 크기 받기, 파티원 배치 받기). 9: the Hello ends with the joiner's app version (major,
-    /// minor, patch), and the host refuses another major.minor (<see cref="Membership.AppRefusal"/>). 10: the Hello adds the
-    /// joiner's device key and its signature (<see cref="DeviceIdentity"/>), and Pending says the host is deciding. 11: a 공대
-    /// of 8 in two parties (the Roster adds each member's party) and Meter (the DPS 미터기's 1 Hz figures). 12: the Look ends
-    /// with 빈 칸 줄이기 and the 칸 맞춤 arrangements (a version 11 Look still reads, as the default order). 13: State ends
+    /// <summary>… 13: State ends
     /// with the member's own game party, slot and class (<see cref="GamePlace"/>) and the Roster with who the host moved by
-    /// hand (게임 순서 따르기; a State or Roster without them still reads, as nothing sent, for robustness and test bodies only: a 0.26 member is refused at the Hello, major.minor must match).</summary>
-    public const byte Version = 13;
+    /// hand (게임 순서 따르기). 14: State and Meter end with the member's <see cref="PartyGate"/> (gate id, difficulty, boss max HP)
+    /// for 다른 관문 파티원 filtering and warnings; a v13 body without the tail still reads as <see cref="PartyGate.Unknown"/>.</summary>
+    public const byte Version = 14;
     const int Estimated = 0x80, Stacked = 0x40, Gold = 0x20, StackSkill = 0x10, PhaseBits = 0x0F;
-    const int MaxName = 16;
-    const int PlaceSize = 4;   // the State's tail: read, party, slot, class
+    const int MaxName = 16, MaxGateId = 32, MaxGateDiff = 16;
+    const byte GateHasId = 1, GateHasDiff = 2, GateHasBossMax = 4, GateFlagsMask = GateHasId | GateHasDiff | GateHasBossMax;
+    const int PlaceSize = 4;   // the State's tail before PartyGate: read, party, slot, class
 
     // ── Hello / Welcome / Refuse / Roster / Heartbeat ───────────────────────────────────
 
@@ -130,12 +122,13 @@ public static class Protocol
     const int MaxTimer = 24 * 3600;
 
     /// <summary>A member's DPS 미터기 figures: <c>[8B id][name][1B class][1B role][1B party][8B damage][8B dps][4B timer, −1 none]
-    /// [1B running][4B fight][8B boss taken][8B damage under own 공증, −1 none]</c>.</summary>
+    /// [1B running][4B fight][8B boss taken][8B damage under own 공증, −1 none][PartyGate]</c>.</summary>
     public static byte[] Meter(MeterSample s) => Write(w =>
     {
         w.Write(s.Id); w.Write(Clip(s.Name)); w.Write((byte)Math.Clamp(s.ClassId, 0, 255)); w.Write((byte)s.Role); w.Write((byte)s.Party);
         w.Write(s.Damage); w.Write(s.Dps); w.Write(s.Timer ?? -1); w.Write(s.Running); w.Write(s.Fight); w.Write(s.BossTaken);
         w.Write(s.AtkBuffed ?? -1);
+        WriteGate(w, s.Gate);
     });
 
     /// <summary>False on a short body or anything out of range (raw wire data from a member).</summary>
@@ -154,7 +147,8 @@ public static class Protocol
             long boss = b.ReadInt64(), atk = b.ReadInt64();
             if (!Enum.IsDefined((MeterRole)role) || party is not (1 or 2) || timer is < -1 or > MaxTimer || fight < 0) return;
             if (new[] { damage, dps, boss }.Any(v => v is < 0 or > MaxMeterValue) || atk is < -1 or > MaxMeterValue) return;
-            s = new(id, name, cls, (MeterRole)role, party, damage, dps, timer < 0 ? null : timer, running, fight, boss, atk < 0 ? null : atk);
+            var gate = ReadGate(b, body.Length);
+            s = new(id, name, cls, (MeterRole)role, party, damage, dps, timer < 0 ? null : timer, running, fight, boss, atk < 0 ? null : atk, gate.IsUnknown ? null : gate);
         });
         sample = s ?? new(0, "", 0, MeterRole.딜러, 1, 0, 0, null, false, 0, 0);
         return ok && s is not null;
@@ -188,7 +182,7 @@ public static class Protocol
     /// + n × [1B slot][1B phase | 0x80 estimated | 0x40 stacked | 0x20 gold][4B remaining ms][4B total ms][1B minutes]
     /// + [1B read][1B party, 0 none][1B slot][1B class]</c>. Other slots are not sent. The last four bytes are the member's own
     /// <paramref name="place"/> in the game party (protocol 13; unread when null): the receiver checks it against its own panel.</summary>
-    public static byte[] State(ulong origin, Snapshot s, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now, GamePlace? place = null) => Write(w =>
+    public static byte[] State(ulong origin, Snapshot s, IReadOnlySet<SlotGroup> send, bool sendGauge, TimeSpan now, GamePlace? place = null, PartyGate? gate = null) => Write(w =>
     {
         w.Write(origin);
         var groups = Enum.GetValues<SlotGroup>().Where(g => send.Contains(g) && s.Groups.Contains(g)).ToList();
@@ -212,20 +206,25 @@ public static class Protocol
         var at = place ?? GamePlace.Unread;
         if (at.Read) { w.Write(true); w.Write((byte)(at.Party ?? 0)); w.Write((byte)at.Slot); w.Write((byte)at.ClassId); }
         else w.Write(new byte[PlaceSize]);   // unread: all zero
+        WriteGate(w, gate);
     });
 
     /// <summary>Rebuilds a State on the receiver's clock: <c>EndsAt = now + remaining − rttHalf</c>.
     /// Slots that were not sent are Unknown and their groups are absent from <see cref="Snapshot.Groups"/>.</summary>
     public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot) =>
-        TryReadState(body, now, rttHalf, out origin, out snapshot, out _);
+        TryReadState(body, now, rttHalf, out origin, out snapshot, out _, out _);
 
-    /// <summary>As above, and the member's own game place from the end of the body: unread when a State from before protocol 13
-    /// has none. False for a tail that is part of one, longer than one, or out of range (party 1 or 2 or none, slot 1–4).</summary>
-    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot, out GamePlace place)
+    /// <summary>As above, and the member's own game place from the end of the body.</summary>
+    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot, out GamePlace place) =>
+        TryReadState(body, now, rttHalf, out origin, out snapshot, out place, out _);
+
+    /// <summary>As above, and the member's <see cref="PartyGate"/> (protocol 14; <see cref="PartyGate.Unknown"/> for v13 bodies).</summary>
+    public static bool TryReadState(byte[] body, TimeSpan now, TimeSpan rttHalf, out ulong origin, out Snapshot snapshot, out GamePlace place, out PartyGate gate)
     {
         ulong o = 0;
         Snapshot? snap = null;
         var at = GamePlace.Unread;
+        var pg = PartyGate.Unknown;
         bool ok = Read(body, b =>
         {
             o = b.ReadUInt64();
@@ -253,17 +252,68 @@ public static class Protocol
             }
             var groups = Enum.GetValues<SlotGroup>().Where(g => (groupMask & 1 << (int)g) != 0).ToImmutableHashSet();
             snap = new Snapshot(now, [.. slots], changed, gauge == ushort.MaxValue ? null : gauge / 65534.0, groups, [.. aden], classId);
-            if (b.BaseStream.Position == body.Length) return;   // a body without a place: not sent by any 0.27 build (older ones are refused at the Hello); read for robustness and test bodies
-            if (body.Length - b.BaseStream.Position != PlaceSize) throw new FormatException();
+            if (b.BaseStream.Position == body.Length) return;   // a body without a place: read for robustness and test bodies
+            if (body.Length - b.BaseStream.Position < PlaceSize) throw new FormatException();
             int read = b.ReadByte(), party = b.ReadByte(), slot = b.ReadByte(), cls = b.ReadByte();
             if (read > 1) throw new FormatException();
-            if (read == 0) { if (party + slot + cls != 0) throw new FormatException(); return; }   // one way to say unread
-            if (party > 2 || slot is < 1 or > 4) throw new FormatException();
-            at = new GamePlace(party == 0 ? null : party, slot, cls, true);
+            if (read == 0) { if (party + slot + cls != 0) throw new FormatException(); }   // one way to say unread
+            else
+            {
+                if (party > 2 || slot is < 1 or > 4) throw new FormatException();
+                at = new GamePlace(party == 0 ? null : party, slot, cls, true);
+            }
+            pg = ReadGate(b, body.Length);
         });
-        // A refused body leaves nothing behind: no origin, an empty snapshot, an unread place.
-        (origin, snapshot, place) = ok ? (o, snap ?? Snapshot.Empty(now), at) : (0, Snapshot.Empty(now), GamePlace.Unread);
+        // A refused body leaves nothing behind: no origin, an empty snapshot, an unread place, unknown gate.
+        (origin, snapshot, place, gate) = ok ? (o, snap ?? Snapshot.Empty(now), at, pg) : (0, Snapshot.Empty(now), GamePlace.Unread, PartyGate.Unknown);
         return ok;
+    }
+
+    static void WriteGate(BinaryWriter w, PartyGate? gate)
+    {
+        if (gate is null || gate.IsUnknown) { w.Write((byte)0); return; }
+        string? id = SanitizeGateText(gate.Gate, MaxGateId);
+        string? diff = SanitizeGateText(gate.Difficulty, MaxGateDiff);
+        long? max = gate.BossMax is > 0 and <= MaxMeterValue ? gate.BossMax : null;
+        byte flags = (byte)((id is not null ? GateHasId : 0) | (diff is not null ? GateHasDiff : 0) | (max is not null ? GateHasBossMax : 0));
+        w.Write(flags);
+        if (id is not null) w.Write(id);
+        if (diff is not null) w.Write(diff);
+        if (max is { } m) w.Write(m);
+    }
+
+    static PartyGate ReadGate(BinaryReader b, int length)
+    {
+        if (b.BaseStream.Position == length) return PartyGate.Unknown;   // v13 body without PartyGate tail
+        byte flags = b.ReadByte();
+        if ((flags & ~GateFlagsMask) != 0) throw new FormatException();
+        string? id = (flags & GateHasId) != 0 ? ReadGateText(b, MaxGateId) : null;
+        string? diff = (flags & GateHasDiff) != 0 ? ReadGateText(b, MaxGateDiff) : null;
+        long? max = null;
+        if ((flags & GateHasBossMax) != 0)
+        {
+            long v = b.ReadInt64();
+            if (v is <= 0 or > MaxMeterValue) throw new FormatException();
+            max = v;
+        }
+        if (b.BaseStream.Position != length) throw new FormatException();
+        return flags == 0 ? PartyGate.Unknown : new PartyGate(id, diff, max);
+    }
+
+    static string? SanitizeGateText(string? s, int max)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        string clean = new([.. s.Trim().Where(c => !char.IsControl(c) && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)]);
+        return clean.Length == 0 ? null : clean.Length <= max ? clean : clean[..max];
+    }
+
+    static string ReadGateText(BinaryReader b, int max)
+    {
+        string s = b.ReadString();
+        if (string.IsNullOrWhiteSpace(s) || s.Length > max
+            || s.Any(c => char.IsControl(c) || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format))
+            throw new FormatException();
+        return s;
     }
 
     // ── Look / LookAck ───────────────────────────────────────────────────────────────

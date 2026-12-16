@@ -9,8 +9,8 @@ public sealed class DurabilitySettings : IWindowPlace
     public const double MinScale = 0.5, MaxScale = 2.0;
     public const int MinRate = 1, MaxRate = 5, DefaultRate = 1;
 
-    /// <summary>내구도 오버레이 켜기/끄기 (off by default).</summary>
-    public bool On { get; set; }
+    /// <summary>내구도 오버레이 켜기/끄기 (on by default).</summary>
+    public bool On { get; set; } = true;
     /// <summary>노랑 (손상) 표시 조건: 비전투 시 (전분 카운트 X) / 항상 표시 / 끄기.</summary>
     public DurabilityYellowMode YellowMode { get; set; } = DurabilityYellowMode.OutOfCombat;
     /// <summary>빨강 (파손) 항상 표시 (전투 중에도 즉시 표시, 피해량 -90%).</summary>

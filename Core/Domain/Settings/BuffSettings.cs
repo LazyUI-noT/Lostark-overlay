@@ -5,12 +5,12 @@ public sealed class BuffSettings : IWindowPlace
 {
     /// <summary>버프 막대 따로 두기: the bars leave the plate for a window of their own, placed and sized on its own
     /// (<see cref="Left"/> … <see cref="Height"/>; NaN = next to the overlay, until first placed).</summary>
-    public bool Detached { get; set; }
+    public bool Detached { get; set; } = true;
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }
-    public double Width { get; set; } = 1.0;
-    public double Height { get; set; } = 1.0;
+    public double Width { get; set; } = 1.13;
+    public double Height { get; set; } = 0.72;
     /// <summary>The game's 버프 크기 setting (%), usually one of <see cref="Settings.BuffSizes"/> (위치 조정's ± sets any whole %): where the buff and debuff rows sit and
     /// how big their icons are. 스킬창 맞추기 doesn't detect it; 120 is the size the reads are measured best at.</summary>
     public int Size { get; set; } = 120;
@@ -35,7 +35,7 @@ public sealed class BuffSettings : IWindowPlace
     /// <summary>세로: the bars stand upright side by side instead of lying flat one under another. In the fixed grid they stand
     /// left of the plate, outside it (flat: under the grid, two to a row); in their own window they fill it (flat: one to a
     /// row). A free layout keeps them where they were put.</summary>
-    public bool Side { get; set; }
+    public bool Side { get; set; } = true;
     /// <summary>버프 막대 줄어듦: the bar drains as the buff runs out; off, it stays full while the buff is on.</summary>
     public bool Drain { get; set; } = true;
     /// <summary>비었을 때 숨기기 (user, 2026-10-13): a bar disappears while its buff isn't on; the others keep their place.</summary>

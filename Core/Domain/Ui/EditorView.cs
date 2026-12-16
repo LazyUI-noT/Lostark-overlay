@@ -99,7 +99,8 @@ public static class WindowDefaults
     public const double AmsuRight = -400;           // the 암수 창 further left
     public const double RingBelow = 24;             // the 기력·충격 창 this far under the gauge window's default spot
     public const double RaidRight = 420, RaidTop = 110;
-    public const double DurabilityTopRatio = 0.42;   // 내구도: centred horizontally over the character's head
+    public const double DurabilityLeftRatio = 0.491, DurabilityTopRatio = 0.422;   // 내구도: centred over the character's head (ratio of screen)
+    public const double SupportHpLeftRatio = 0.462, SupportHpTopRatio = 0.365;     // 서포터 체력 창: above buff bars (ratio of screen)
     public const double NonCombatLeft = 40, NonCombatTop = 0.3;   // 비전투 오버레이: the left edge, a third down (a share of the height)
     // The DPS 미터기: at the screen's right edge, its bottom this far above your default spot's bottom, so it stays clear of
     // the game's 전분 panel (bottom right), which it must not cover: it is read from the screen.

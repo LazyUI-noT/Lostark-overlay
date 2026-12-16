@@ -8,7 +8,7 @@ GaugeOverlay
 
 ## 설명 (Description)
 
-로스트아크 전용 화면 오버레이입니다. 로스트아크(KR) PC 클라이언트가 있어야 쓸 수 있습니다.
+로스트아크(KR) 전용 화면 오버레이입니다. 게임이 켜져 있지 않아도 동영상(테스트 모드)으로 미리 써 보거나 저장된 전투 기록·설정을 열 수 있습니다.
 
 게임 화면을 읽어 스킬 쿨타임, 아덴 게이지, 버프, 단심, 암수를 캐릭터 가까이에 작게 띄웁니다. 보스 체력을 숫자로 보여 주고,
 전투마다 기록을 남겨 타임라인과 미터기로 다시 보고 비교합니다. 이번 주 숙제는 ESC 메뉴의 다른 캐릭터 접속 창에 띄웁니다.
@@ -19,7 +19,7 @@ GaugeOverlay
 화면의 픽셀만 읽습니다. 게임 파일, 메모리, 패킷은 건드리지 않고 게임에 입력을 보내지도 않습니다. 이런 화면 인식 도구에
 대한 스마일게이트의 공식 판단은 찾지 못했습니다. 사용에 따른 책임은 사용자에게 있습니다.
 
-무료이고 광고가 없습니다. Microsoft Store 판은 Store가 업데이트합니다. 새 기능이 담긴 버전(0.Y.0)이 Store에 올라오고,
+무료 앱입니다. Microsoft Store 판은 Store가 업데이트합니다. 새 기능이 담긴 버전(0.Y.0)이 Store에 올라오고,
 GitHub의 zip 판보다 며칠 늦을 수 있습니다.
 
 ## 주요 기능 (Product features)
@@ -58,8 +58,7 @@ read or change game files or memory and does not send input to the game.
 
 ## Notes for certification (English)
 
-The app needs the Lost Ark (Korea) PC client running to show anything on the overlays; without it, the settings window
-still opens from the tray icon (double-click), with every setting and the 기능 맵. Game names and skill icons belong to Smilegate RPG and are
+In-game overlays read the Lost Ark (Korea) PC client when running; without the game running, you can still open the settings window from the tray icon (double-click), inspect timelines/settings, or test overlays over videos using Video (Test Mode, Ctrl+Shift+T). Game names and skill icons belong to Smilegate RPG and are
 shown only to match what the game shows.
 
 ## Screenshots

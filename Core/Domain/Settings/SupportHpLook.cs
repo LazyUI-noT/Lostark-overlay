@@ -24,10 +24,10 @@ public sealed partial class SupportHpSettings
     const double MinDistance = 70;
 
     public SupportView View { get; set; } = SupportView.막대;
-    public SupportFill Fill { get; set; } = SupportFill.가로;
-    public SupportPlacement Placement { get; set; } = SupportPlacement.위아래;
-    public IconSide IconSide { get; set; } = IconSide.왼쪽;
-    public SlotSpot SlotPos { get; set; } = SlotSpot.왼쪽위;
+    public SupportFill Fill { get; set; } = SupportFill.세로;
+    public SupportPlacement Placement { get; set; } = SupportPlacement.나란히;
+    public IconSide IconSide { get; set; } = IconSide.위;
+    public SlotSpot SlotPos { get; set; } = SlotSpot.위;
     public HpNumber HpNumberBar { get; set; } = HpNumber.끄기;
     public HpNumber HpNumberBox { get; set; } = HpNumber.백;
     public string GreenColor { get; set; } = Green;

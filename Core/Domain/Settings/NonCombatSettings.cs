@@ -7,7 +7,7 @@ namespace GaugeOverlay.Core.Domain;
 /// the bar was removed; older files' "Skills" and "Known" are ignored). Defaults: off, every kind, every field, 5 s.</summary>
 public sealed class NonCombatSettings : IWindowPlace
 {
-    public bool On { get; set; }
+    public bool On { get; set; } = true;
 
     /// <summary>표시할 스킬 by kind: 일반 스킬, 초각성 스킬, 각성기 (off: that kind isn't listed).</summary>
     public bool Normal { get; set; } = true;
