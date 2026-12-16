@@ -32,6 +32,7 @@ public partial class SettingsWindow
     /// folds adds its own here.</summary>
     void RegisterSummaries()
     {
+        RegisterOnStates();
         RegisterOtherSummaries();
         AddSummary(AreaSkills, "창 구성", () => $"{(_s.Apart ? "따로" : "합쳐서")} · 빈 칸 줄이기 {(Target.Overlay.CloseGaps ? "켬" : "끔")}");
         AddSummary(AreaSkills, "내 스킬", () =>
@@ -56,6 +57,27 @@ public partial class SettingsWindow
         AddSummary(AreaGauge, SecGaugeBar, () =>
             !ClassProfiles.Of(_s, ShownClass).Mine.Gauge ? "꺼짐"
             : ShownSubclass is { } picked ? $"{picked.Class.Name} · {picked.Sub}" : "편집할 직업각인을 고르면 나옵니다");
+    }
+
+    /// <summary>The sections that follow a switch outside their own header: what turns their title bright or dimmed. A section
+    /// with a header switch and an isOn needs nothing here (<see cref="CardStack.IsOn"/>).</summary>
+    void RegisterOnStates()
+    {
+        bool Gauge() => ClassProfiles.Of(_s, ShownClass).Mine.Gauge;
+        GaugeBox.Follows(Gauge);
+        GaugeBox.KeepOpenWhile(() => EditedHasRing() && _s.Ring.On);   // 전투자원 창 is in this section, with its own switch
+        GaugeBarBox.Follows(Gauge);
+        _secSkillLook.Follows(() => TrayToggles.IsShown(_s, OverlayPart.Skills));
+        _secBuffs.Follows(() => BuffOrder.Shown.Any(_s.Buffs.Shows));
+        _secDebuffs.Follows(() => _s.Debuffs.Raid != Raid.없음 || _s.Raids.DebuffsAuto);
+    }
+
+    /// <summary>The page was just entered: its open section starts folded while off (<see cref="SectionDefault"/>).</summary>
+    void FoldOffSection()
+    {
+        var cards = _area.Sections.FirstOrDefault(s => s.Name == _area.Shown).Panel as CardStack;
+        (_area.AllFolded, _area.FoldedForOff) = SectionDefault.OnEntry(_area.AllFolded, _area.FoldedForOff,
+            cards is null || cards.IsOn || cards.KeepsOpen, _sectionAsked);
     }
 
     /// <summary>A mark for <paramref name="scope"/>, kept current with the profile and 편집 중.</summary>
@@ -101,6 +123,7 @@ public partial class SettingsWindow
         Dispatcher.BeginInvoke(() =>
         {
             _scopeRowsQueued = false;
+            _fold?.RefreshLit();
             foreach (var (name, panel) in ShownSections()) AddRowMarks(panel, _area.Name, name);
         }, DispatcherPriority.Loaded);
     }
@@ -111,6 +134,8 @@ public partial class SettingsWindow
     void ShowFoldedBody()
     {
         string area = _area.Name;
+        if (_pageEntered) FoldOffSection();
+        (_pageEntered, _sectionAsked) = (false, false);
         if (_demoFold == "all") _area.AllFolded = true;
         else if (_demoFold is { } open && _area.Sections.Any(s => s.Name == open)) (_area.Shown, _area.AllFolded) = (open, false);
         var entries = _area.Sections.Select(s =>
@@ -122,7 +147,7 @@ public partial class SettingsWindow
         }).ToList();
         _fold = new SectionFold(entries, _area.AllFolded ? null : _area.Shown, name =>
         {
-            _area.AllFolded = name is null;
+            (_area.AllFolded, _area.FoldedForOff) = (name is null, false);
             if (name is null) return;   // folded shut: the preview stays on the section last open
             _area.Shown = name;
             _shownPage = (area, name);
@@ -185,11 +210,18 @@ public partial class SettingsWindow
             Apply();
         }
 
+        /// <summary>The group's own switch is on (<see cref="FoldHeader.Lit"/>).</summary>
+        public bool Lit { set => _header.Lit = value; }
+
+        /// <summary>The one line on the title while folded.</summary>
+        public string Summary { set => _header.Summary = value; }
+
         /// <summary>Adds a row (or a note) that belongs to the group.</summary>
         public void Add(UIElement row)
         {
             _rows.Add(row);
             _panel.Children.Add(row);
+            SettingsRegistry.Unfold.AddOrUpdate(row, () => { if (_folded) Toggle(); });
             row.Visibility = _folded ? Visibility.Collapsed : Visibility.Visible;
         }
 

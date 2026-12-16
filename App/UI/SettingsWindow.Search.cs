@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using GaugeOverlay.Core.Domain;
 
 using static GaugeOverlay.App.UI.UiBuild;
@@ -42,6 +44,7 @@ public partial class SettingsWindow
         : p == _secAppCard ? new(AreaAppCard, AreaAppCard, null)
         : p == _secNotices ? new(AreaNotices, AreaNotices, null)
         : p == _secRecords ? new(AreaRecords, AreaRecords, null)
+        : p == _secRoster ? new(AreaHomework, AreaHomework, null)
         : p == _secSupportLook ? new(AreaSupportHp, "막대·상자 모양", null)
         : p == _secSupportHp ? new(AreaSupportHp, "체력 창", null)
         : p == _secDurability ? new(AreaDurability, AreaDurability, new("Durability", null, null))
@@ -63,21 +66,42 @@ public partial class SettingsWindow
         : p == _secWarnings ? new(AreaWarnings, AreaWarnings, null)
         : null;
 
-    /// <summary>The rows built from now on belong to <paramref name="p"/> (null: to nothing). Only while BuildAll collects.</summary>
+    /// <summary>The rows built from now on belong to <paramref name="p"/> (null: to nothing). BuildAll lists them; a section
+    /// refilled on its own only swaps the new controls in for the listed ones (<see cref="CollectRefill"/>).</summary>
     void Collect(Panel? p)
     {
-        if (!_collecting || p is null || PlaceOf(p) is not { } place) { Report = null; return; }
+        if (p is null || PlaceOf(p) is not { } place) { Report = null; return; }
+        if (!_collecting) { CollectRefill(p, place); return; }
         Report = (label, help, element, build) =>
         {
             var entry = _registry.Add(new SettingEntry($"{place.Area}/{place.Section}/{label}", label, $"{place.Area} › {place.Section}", help, place.Box?.Kind),
-                element, build, () => GoTo(place));
+                element, build, () => GoTo(place), p);
             StarMenu(element, entry.Id);
         };
     }
 
+    /// <summary>A page shown again or a switch on it refills a section: 설정 검색 has to scroll to the new controls, not the
+    /// discarded ones (user, 2026-12-13: a picked setting only opened its page). Until this refill's end.</summary>
+    void CollectRefill(Panel p, Place place)
+    {
+        Dictionary<string, int> seen = [];
+        Report = (label, _, element, build) =>
+        {
+            string id = $"{place.Area}/{place.Section}/{label}";
+            int nth = seen.GetValueOrDefault(id);
+            seen[id] = nth + 1;
+            if (_registry.Refilled(p, id, nth, element, build) is { } listed) StarMenu(element, listed);
+        };
+        Dispatcher.BeginInvoke(DispatcherPriority.Send, () => { if (!_collecting) Report = null; });
+    }
+
+    /// <summary>Another 편집 중 was picked since BuildAll: its refill registers no rows, so the list is still the one before.</summary>
+    bool _registryStale;
+
     void StartCollecting()
     {
         _registry.Clear();
+        _registryStale = false;
         _collecting = true;
     }
 
@@ -89,10 +113,90 @@ public partial class SettingsWindow
 
     void GoTo(Place place)
     {
-        if (place.Area == AreaRecords) _openRosterSettings?.Invoke();   // its rows sit in the folded 설정 box
-        if (!IsCanvasArea(place.Area) || _canvas is null) { Go(place.Area, place.Section); return; }
+        if (!IsCanvasArea(place.Area) || _canvas is null)
+        {
+            Go(place.Area, place.Section);
+            if (place.Area is AreaRecords or AreaHomework) ShowRecordSettings(place.Area);
+            return;
+        }
         Go(place.Area);
-        _canvas.Select(place.Box);   // the inspector follows (Selected)
+        _canvas.Select(place.Box);
+        ShowInspector(place.Box);   // also for a box the canvas can't pick, or one already picked under the 복사 page
+    }
+
+    /// <summary>타임라인's and 원정대's rows are in the page's folded 설정 box: back from an opened fight, and the box open.</summary>
+    void ShowRecordSettings(string area)
+    {
+        if (_opened is not null)
+        {
+            (_opened, _editing) = (null, null);
+            FillRecords();
+        }
+        _openSettingsBox.GetValueOrDefault(area)?.Invoke();
+    }
+
+    // ── going to a picked row ─────────────────────────────────────────────────────
+
+    SearchRing? _ringOfPick;
+    SearchRing PickRing => _ringOfPick ??= new(this, id => _registry.ElementOf(id) as FrameworkElement, RingPage, RingGold);
+
+    /// <summary>The page the ring belongs to: another area, section, canvas box or opened fight ends it.</summary>
+    string RingPage() => IsCanvasArea(_area.Name) ? $"{_area.Name}|{_inspected}" : $"{_area.Name}|{_area.Shown}|{_area.AllFolded}|{_opened}";
+
+    Brush RingGold()
+    {
+        if (SystemParameters.HighContrast) return SystemColors.HighlightBrush;
+        bool bright = UiContrast.Ratio(Tokens.Gold.OnDark, Surface(UiPalette.Card)) >= MarkContrast;
+        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(bright ? Tokens.Gold.OnDark : Tokens.Gold.OnLight));
+    }
+
+    /// <summary>WCAG's least contrast for a mark that isn't text.</summary>
+    const double MarkContrast = 3;
+
+    /// <summary>Room left round a row scrolled to, so its ring shows whole.</summary>
+    const double RevealRoom = Tokens.Space.Section;
+
+    /// <summary>After <see cref="GoTo"/>: opens what folds the row away, scrolls until it shows with room round it, rings it.</summary>
+    void Reveal(string id)
+    {
+        PickRing.End();
+        if (_registry.ElementOf(id) is not FrameworkElement row) return;
+        // A few rows are listed under another section of their page than the one holding them: open the holder.
+        if (_area.Sections.FirstOrDefault(s => Holds(s.Panel, row)) is { Panel: not null } held && (held.Name != _area.Shown || _area.AllFolded))
+            Go(_area.Name, held.Name);
+        for (DependencyObject? at = row; at is not null; at = LogicalTreeHelper.GetParent(at))
+            if (at is UIElement inside && SettingsRegistry.Unfold.TryGetValue(inside, out var open)) open();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (SearchRing.StandIn(_registry.ElementOf(id) as FrameworkElement) is { } target)
+            {
+                ScrollTo(target);
+                if (target.Focusable) target.Focus();
+            }
+            PickRing.Show(id);
+        });
+    }
+
+    /// <summary>Scrolls every area around <paramref name="row"/>, the inner one first, until it shows with room round it
+    /// (BringIntoView stops with the row flush at the edge, its ring cut off).</summary>
+    static void ScrollTo(FrameworkElement row)
+    {
+        for (var at = VisualTreeHelper.GetParent(row); at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is not ScrollContentPresenter { ScrollOwner: { } scroll } view) continue;
+            var box = row.TransformToAncestor(view).TransformBounds(new Rect(row.RenderSize));
+            double by = SearchRingRule.Scroll(box.Top, box.Height, view.ActualHeight, RevealRoom, Tokens.Space.Tight);
+            if (by == 0) continue;
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + by);
+            scroll.UpdateLayout();
+        }
+    }
+
+    static bool Holds(Panel panel, DependencyObject row)
+    {
+        for (var at = LogicalTreeHelper.GetParent(row); at is not null; at = LogicalTreeHelper.GetParent(at))
+            if (at == panel) return true;
+        return false;
     }
 
     // ── ★ ─────────────────────────────────────────────────────────────────────────
@@ -122,6 +226,7 @@ public partial class SettingsWindow
     /// <summary>The search box and its results, at the top of the rail.</summary>
     void BuildSearch()
     {
+        _registry.Arrived = Reveal;
         _searchHint = Muted(new TextBlock { Text = Strings.T("설정 검색   Ctrl+F", "Search settings   Ctrl+F"), IsHitTestVisible = false, Margin = new(Tokens.Space.Block, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         System.Windows.Automation.AutomationProperties.SetName(_search, Strings.T("설정 검색", "Search settings"));
         _search.TextChanged += (_, _) => { _searchHint.Visibility = Shown(_search.Text.Length == 0); ShowResults(); };
@@ -168,6 +273,7 @@ public partial class SettingsWindow
         bool asked = _search.Text.Trim().Length > 0;
         _results.Visibility = Shown(asked);
         if (!asked) return;
+        if (_registryStale) { BuildAll(); QueueScopeRows(); }   // the rows of the class picked now (전투자원 창 is only 브레이커's); the refill drops their marks
         var found = SettingsSearch.Find(_registry.All, _search.Text, MaxResults);
         foreach (var e in found) _results.Items.Add(ResultItem(e));
         if (found.Count == 0) _results.Items.Add(new ListBoxItem { Content = "찾은 설정이 없습니다. 다른 낱말로 찾아 보세요.", IsEnabled = false });

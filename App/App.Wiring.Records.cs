@@ -80,6 +80,13 @@ public partial class App
             _app._settingsWindow.Records = _records;
             _app._settingsWindow.TestRecords = _testRecords;
             _app._settingsWindow.ImportedRecords = _importedRecords;
+            _app._settingsWindow.BestRecordChanged += best => _app.Tell(NoticeTopic.BestRecord, $"최고 DPS 기록 바뀜: {best.Amounts}", key: RailNews.BestPrefix + best.Key);
+            Task.Run(() =>   // the fights read off the UI thread first: what is the best now, so the next save can tell a change
+            {
+                try { _records.List(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[records] list failed: {ex.Message}"); return; }
+                _app._settingsWindow.RefreshRecords();
+            });
             EmptyBins();
             new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => EmptyBins(), _app.Dispatcher).Start();
         }
@@ -115,6 +122,7 @@ public partial class App
             _recorder.ShadowOn = _latest?.Daenantu == true;
             _recorder.AmsuOn = _settings.Amsu.On;   // the bombs are recorded (and their gain shown) only while read
             _recorder.Support = role == MeterRole.서포터;
+            _recorder.BrandRead = _engine.BrandReading;   // 낙인 N/A for a fight not read through (BrandRecord)
             (_recorder.Panel, _recorder.SupportClass, _recorder.Classes) = (_latest?.PartyPanel, _engine.SupportClass, _characters.Classes);   // 파티 자리
             _recorder.PauseLimit = TimeSpan.FromSeconds(Math.Clamp(_settings.RecordPauseSeconds, Settings.MinRecordPause, Settings.MaxRecordPause));
             // My name as the party knows it (a taken name gets a number there), so no member's lane is mine.

@@ -43,7 +43,7 @@ public partial class SettingsWindow
     public void ApiUpdated()
     {
         if (_shownArea == AreaApi) FillApi();
-        if (_shownArea == AreaRecords && _opened is null) FillRecords();
+        if (_shownArea is AreaRecords or AreaHomework && _opened is null) FillRecords();
     }
 
     void ApiLookupRows(Panel p, ApiService api)

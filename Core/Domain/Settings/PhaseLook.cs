@@ -3,8 +3,8 @@ namespace GaugeOverlay.Core.Domain;
 /// <summary>A tier line's stroke on the timeline.</summary>
 public enum PhaseDash { Solid, Dashed, Dotted }
 
-/// <summary>One tier's look on the timeline (구간 비교): its colour, stroke and thickness, whether its lines show, and whether they
-/// cut the fight into phases (구간 계산).</summary>
+/// <summary>A line's look on the timeline (구간 비교): its colour, stroke and thickness. <see cref="Shown"/> and <see cref="Cuts"/>
+/// are the old per-tier switches: nothing draws or splits by them, <see cref="Data.PhaseLinesMigration"/> reads Cuts once.</summary>
 public sealed class TierLook
 {
     public string Colour { get; set; } = "#e0a050";
@@ -24,14 +24,23 @@ public sealed class TierLook
     }
 }
 
-/// <summary>구간 비교 (user, 2026-12-11), one per profile (<see cref="ProfileShows"/>): the switch and the look of tiers 1–3. T0 is
-/// fixed and T4 is a fixed event mark that never cuts, so neither has a look here.</summary>
+/// <summary>구간 비교 (user, 2026-12-11), one per profile (<see cref="ProfileShows"/>): the switch, the one look of all lines and
+/// the clock. Which lines split is each line's 타임라인, one for all (<see cref="GateLines"/>; user, 2026-12-14). The per-tier looks
+/// and cut switches stay for an older file.</summary>
 public sealed class PhaseLook
 {
     public const double MinWidth = 0.5, MaxWidth = 3;
+    /// <summary>The tiers with a look.</summary>
     public const int Tiers = 3;
 
     public bool On { get; set; }
+    /// <summary>The look of every line; an older file's starts as its T1 look (<see cref="Normalize"/>).</summary>
+    public TierLook LineLook { get => _line ??= Looks[0].Clone(); set => _line = value; }
+    TierLook? _line;   // unset until first asked for: a file without one takes its T1 look, read after Looks
+    // Old: read once by PhaseLinesMigration.
+    public bool T4Cuts { get; set; }
+    /// <summary>The clock starts at 0:00 in every 구간; off, it is the recorded fight time.</summary>
+    public bool ClockPerPhase { get; set; }
     /// <summary>Tier 1, 2, 3 in that order; always three entries after <see cref="Normalize"/>.</summary>
     public TierLook[] Looks { get; set; } = Defaults();   // an array: the file's Populate mode would append to a default list
 
@@ -46,9 +55,10 @@ public sealed class PhaseLook
     /// <summary>Tier 1–3's look; null for T0, T4 or anything else.</summary>
     public TierLook? Of(int tier) => tier is >= 1 and <= Tiers && Looks.Length >= tier ? Looks[tier - 1] : null;
 
-    public PhaseLook Clone() => new() { On = On, Looks = [.. Looks.Select(l => l.Clone())] };
+    public PhaseLook Clone() => new() { On = On, LineLook = LineLook.Clone(), T4Cuts = T4Cuts, ClockPerPhase = ClockPerPhase, Looks = [.. Looks.Select(l => l.Clone())] };
 
-    /// <summary>Hand edits repaired: exactly three looks, colours and widths valid. Returns this.</summary>
+    /// <summary>Hand edits repaired: exactly three old looks and the one look (T1's where a file has none), colours and widths
+    /// valid. Returns this.</summary>
     public PhaseLook Normalize()
     {
         var d = Defaults();
@@ -56,6 +66,7 @@ public sealed class PhaseLook
         for (int i = 0; i < Tiers; i++)
             if (i < looks.Count) looks[i] = looks[i].Normalized(d[i]); else looks.Add(d[i]);
         Looks = [.. looks];
+        LineLook = LineLook.Normalized(d[0]);
         return this;
     }
 

@@ -229,9 +229,17 @@ public sealed class RecordStore(string dir, bool isBin = false)
             var files = Directory.EnumerateFiles(dir, "*" + Ext).Select(Path.GetFileName).OfType<string>()
                 .OrderByDescending(f => f, StringComparer.Ordinal).ToList();
             foreach (var gone in _parsed.Keys.Except(files).ToList()) _parsed.Remove(gone);
-            return [.. files.Select(f => (File: f, Record: Cached(f))).Where(x => x.Record is not null).Select(x => (x.File, x.Record!))];
+            IReadOnlyList<(string, FightRecord)> read = [.. files.Select(f => (File: f, Record: Cached(f))).Where(x => x.Record is not null).Select(x => (x.File, x.Record!))];
+            _skipped = read.Count < files.Count;
+            return read;
         }
     }
+
+    volatile bool _skipped;
+
+    /// <summary>Whether the last <see cref="List"/> left out a file it couldn't read (held by another program, broken): a fight missing
+    /// from it may still be there.</summary>
+    public bool Skipped => _skipped;
 
     /// <summary>보관 on or off. Off on a fight past the newest <paramref name="keep"/>, it goes to the bin at once.</summary>
     public void SetKept(string file, bool kept, int keep = Keep)

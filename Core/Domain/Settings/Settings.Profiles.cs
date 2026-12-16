@@ -73,6 +73,18 @@ public sealed partial class Settings
         if (liveFollows) profile.ApplyTo(this);
     }
 
+    /// <summary>설정's 칸 개별 이동 and 배치 row: <paramref name="copy"/> is 편집 중's copy (<see cref="EditTarget"/>), null when the
+    /// live settings are edited.</summary>
+    public void SetFreePlacement(Settings? copy, bool free) => (copy ?? this).Overlay.FreePlacement = free;
+
+    /// <summary>Before 칸 배치 기본값으로: 배치 stays as <paramref name="key"/>'s boxes were drawn, also when it was never set
+    /// (<see cref="ClassProfiles.IsFree(Settings, string?)"/> reads saved cells, which the reset removes).</summary>
+    public void KeepFreePlacement(Settings? copy, string? key) => (copy ?? this).Overlay.FreePlacement ??= ClassProfiles.IsFree(copy ?? this, key);
+
+    /// <summary>설정's canvas shows the 미터기 as on: 읽기 (one for all, the live one) and 편집 중's 표시
+    /// (<paramref name="copy"/>; null: the live settings are edited).</summary>
+    public bool CanvasMeterShown(Settings? copy) => Meter.On && (copy ?? this).Meter.Show;
+
     static string? EntryKey(string? key) => key is ClassProfiles.Template ? null : key;
 
     /// <summary><paramref name="target"/>'s places and looks, with the one-per-profile ones (버프 막대, 줄 수 창, 디버프 숨김)

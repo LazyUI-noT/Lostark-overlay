@@ -30,6 +30,12 @@ public partial class SettingsWindow
     /// rows keep editing <see cref="_s"/>.</summary>
     Settings Target => _copy ?? _s;
 
+    /// <summary>편집 중's key as the canvas draws my window (<see cref="OverlayCanvas.Free"/>).</summary>
+    string? EditedKey => PreviewTarget?.Key ?? ClassProfiles.ActiveKey(Target);
+
+    /// <summary>편집 중's 배치 is 자유 배치: the 배치 row says what the canvas card says.</summary>
+    bool EditedFree => ClassProfiles.IsFree(Target, EditedKey);
+
     /// <summary>Stores an edit made through <see cref="Target"/> as 편집 중's entry; the live settings need nothing.</summary>
     void KeepCopy()
     {
@@ -66,12 +72,14 @@ public partial class SettingsWindow
     {
         if (key != ShownClass) { FlushSync(); RecordStep(); _box = null; }   // FlushSync: a change still waiting goes to the others from the 직업각인 it was made in   // a slot of the 직업각인 left must not stay selected
         _classShown = key;
+        _registryStale = true;
         ResetBaseline();
         RefreshPick();
         RefreshBadges();
         Dispatcher.BeginInvoke(() =>
         {
-            FillClassSections(); FillBox(); FillDisplay(); FillMeter(); FillGauge(); FillCharacter(); FillFit(); RefreshInspector();   // FillDisplay: 칸 모양, 단심, 암수; FillMeter: its look; FillCharacter: 코어 빌드            _pickCombo?.Focus();   // the rebuild replaced the combo the keyboard was on
+            FillClassSections(); FillBox(); FillDisplay(); FillMeter(); FillGauge(); FillCharacter(); FillFit(); RefreshInspector(); _fold?.RefreshLit();   // FillDisplay: 칸 모양, 단심, 암수; FillMeter: its look; FillCharacter: 코어 빌드
+            _pickCombo?.Focus();   // the rebuild replaced the combo the keyboard was on
         });
     }
 

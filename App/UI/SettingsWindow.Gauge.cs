@@ -21,6 +21,7 @@ public partial class SettingsWindow
     void FillGauge()
     {
         GaugeBox.ClearHeaderSwitch();
+        Collect(GaugeBox);
         GaugeBox.Children.Clear();
         GaugeBox.Children.Add(GaugePanel(out bool gaugeOn));
         Collect(GaugeBarBox);
@@ -95,9 +96,10 @@ public partial class SettingsWindow
     void RingRows(Panel p)
     {
         var r = _s.Ring;
-        p.Children.Add(Heading("전투자원 창"));
+        // Its own fold in the section (user, 2026-12-13): folded while off, unless opened this window session.
+        var group = new FoldGroup(p, _groupFolded, "전투자원 창", "전투자원 창", r.On ? "켜짐" : "꺼짐", startFolded: !r.On) { Lit = r.On };
         var rows = new List<UIElement>();
-        p.Children.Add(Check("켜기", r.On, v => { r.On = v; foreach (var row in rows) row.IsEnabled = v; }, Changed, "링의 기력(왼쪽)과 충격(오른쪽)을 막대 하나로 보여 줍니다. 아덴 게이지를 꺼도 따로 켜집니다."));
+        group.Add(Check("전투자원 창 켜기", r.On, v => { r.On = v; group.Lit = v; group.Summary = v ? "켜짐" : "꺼짐"; foreach (var row in rows) row.IsEnabled = v; }, Changed, "링의 기력(왼쪽)과 충격(오른쪽)을 막대 하나로 보여 줍니다. 아덴 게이지를 꺼도 따로 켜집니다."));
         int from = p.Children.Count;
         p.Children.Add(Row("표시", RingAutoCheck()));
         p.Children.Add(HelpRow("빛나는 테두리", "수라의길: 다음에 쓸 쪽(기력 또는 충격)을 테두리로 보여 줍니다. Z를 쓰면 다음 스킬까지 굵게 깜빡입니다.",
@@ -107,7 +109,14 @@ public partial class SettingsWindow
         p.Children.Add(ColorRow(Label("빈 색"), r.Empty, v => r.Empty = v, swatch: false));
         p.Children.Add(SliderRow("불투명도", 0.2, 1, r.Opacity, 0.05, v => $"{v * 100:0}%", v => r.Opacity = v, Changed));
         p.Children.Add(Note("위치와 크기는 편집 모드에서 창을 끌어 바꿉니다."));
-        for (int i = from; i < p.Children.Count; i++) { rows.Add(p.Children[i]); p.Children[i].IsEnabled = r.On; }
+        var added = p.Children.Cast<UIElement>().Skip(from).ToList();
+        foreach (var row in added)
+        {
+            p.Children.Remove(row);
+            group.Add(row);
+            rows.Add(row);
+            row.IsEnabled = r.On;
+        }
     }
 
     /// <summary>막대: the class shown's split marks, segment colours and glow (GaugeBar), over its classes.json default.

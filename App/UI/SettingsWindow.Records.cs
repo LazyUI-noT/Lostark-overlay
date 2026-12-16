@@ -20,7 +20,7 @@ namespace GaugeOverlay.App.UI;
 /// (SettingsWindow.RecordView.cs).</summary>
 public partial class SettingsWindow
 {
-    const string AreaRecords = "원정대 · 타임라인";   // was 타임라인 and 원정대, two pages (roster-timeline.plan.md, user 2026-12-07)
+    const string AreaRecords = "타임라인";   // one page with 원정대 from 2026-12-07 to 2026-12-15 (user)
     const string TestChip = RecordCharacter.TestClass;   // the 테스트 모드 fights' chip, "[Test]" (user, 2026-11-05): no character is named that
     const string TestKey = "test/";   // a test record's key in the list (_opened, _compare): its own file names may repeat the game's
     const string RecordsLead = "DPS 미터기가 따라간 전투를 저장합니다. 캐릭터마다 최근 기록을 정한 개수까지 남기고 오래된 것부터 지웁니다. 보관한 기록도 최근 개수에 들지만 밀려나도 보관 탭에 남습니다. 밀려난 기록과 삭제한 기록은 휴지통으로 갑니다. 휴지통은 매주 정한 시각에 비웁니다. " +
@@ -28,10 +28,12 @@ public partial class SettingsWindow
         "\n\n레이드·던전에서 기록합니다(가디언 토벌 제외). 콘텐츠 이름을 못 읽으면 '알 수 없음'으로 저장되고, 줄의 편집에서 콘텐츠 · 난이도 · 결과 · 클래스를 고칠 수 있습니다." +
         "\n\n전분이 새로 시작되면 앞 전투를 저장합니다. 새 보스가 같으면(재도전) 실패, 다르면(다음 관문) 클리어입니다." +
         "\n\n다음 기록이 없으면, 보스의 마지막 HP가 500억(작은 보스는 최대 HP의 5%) 아래이거나 보스 체력바가 3초 넘게 사라졌을 때 클리어입니다.";
+    const string TimelineLead = "저장된 전투를 봅니다. 캐릭터를 고르고 전투를 누르면 시간 순으로 열립니다.";
     readonly CardStack _secRecords = new();
     readonly TimelineView _timeline = new() { Margin = new(0, Tokens.Space.Gap, 0, Tokens.Space.Tight) };
     readonly List<string> _compare = [];
     string? _opened, _timelineShows, _recordChar;
+    string? _recordWanted;   // the character a 원정대 card opens this page on
     int _comparePhase;
     bool _keptTab, _hasIcons, _recordsHooked;
     bool? _useIcons;   // 아이콘 / 키 as picked on this fight; null: icons when the fight has any
@@ -133,10 +135,12 @@ public partial class SettingsWindow
     /// <summary>A fight was saved: the list again (from any thread).</summary>
     public void RefreshRecords() => Dispatcher.BeginInvoke(FillRecords);
 
-    /// <summary>The page was entered from the menu: the list, with the current character's chip picked.</summary>
+    /// <summary>타임라인 or 원정대 was entered: the list, with the current character's chip picked, or the one whose 원정대 card was pressed.</summary>
     void EnterRecords()
     {
-        (_recordChar, _opened, _editing) = (null, null, null);   // back from another page: an unapplied edit is 취소
+        if (_recordWanted is not null) _allChars = false;
+        (_recordChar, _opened, _editing) = (_recordWanted, null, null);   // back from another page: an unapplied edit is 취소
+        (_recordWanted, _rosterChar) = (null, null);
         _compare.Clear();
         ResetListPicks();
         FillRecords();
@@ -153,48 +157,49 @@ public partial class SettingsWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[records] list failed: {ex.Message}"); return []; }
     }
 
+    /// <summary>The page on screen again, 타임라인 or 원정대 (both while 설정 is built: 설정 검색 needs the rows). The other is filled
+    /// when it is entered.</summary>
     void FillRecords()
     {
+        StepBests();   // also for a page not on screen: the rail's dot and the notice
+        bool roster = _area?.Name == AreaHomework;
+        if (_collecting || roster) FillRoster();
+        if (roster && !_collecting) return;
         var all = AllRecords();
         if (_opened is not null && all.All(x => x.File != _opened)) _opened = null;
         _compare.RemoveAll(f => all.All(x => x.File != f));
+        _meterUses = MeterUses(all);
+        KeepMovedLines();
         if (_opened is null) FillList(all);
         else FillTimeline(all);
     }
 
-    /// <summary>원정대 · 타임라인 (roster-timeline.plan.md): the 원정대 cards, the picked character's fights (or, in ✎ 원정대 편집, its
-    /// editor), then 설정 folded at the bottom.</summary>
+    /// <summary>The 타임라인 page: a chip per character in the 원정대's order, the picked one's fights, then 설정 folded at the bottom.</summary>
     void FillList(IReadOnlyList<(string File, FightRecord Record)> all)
     {
-        var p = Refill(_secRecords, AreaRecords, RosterLead);
+        var p = Refill(_secRecords, AreaRecords, TimelineLead);
         var chips = ChipsOf(all);
         var bin = BinRecords();
         string? picked = PickedOf(chips, bin.Count);
         _recordChar = picked;
-        p.Children.Add(RosterArea(all, picked));
-        if (OtherChips(chips, picked, bin.Count) is { } others) p.Children.Add(others);
-        if (_rosterEdit) RosterEditor(p, picked);
-        else if (picked == BinChip) FillBin(p, bin);
+        foreach (var line in BestLines(all, null)) p.Children.Add(line);
+        p.Children.Add(CharacterChips(all, chips, picked, bin.Count));
+        if (picked == BinChip) FillBin(p, bin);
         else FightsArea(p, all, picked);
-        var settings = RosterSettings(p);
+        var settings = SettingsBox(p, AreaRecords, "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 구간 비교");
         settings.Children.Add(SliderRow("글자 크기", Settings.MinRecordFont, Settings.MaxRecordFont,
             Math.Clamp(_s.RecordFontPercent, Settings.MinRecordFont, Settings.MaxRecordFont), 10, v => $"{v:0}%", v => _s.RecordFontPercent = (int)v, Changed));
         settings.Children.Add(SliderRow("멈춤 허용", Settings.MinRecordPause, Settings.MaxRecordPause, Math.Clamp(_s.RecordPauseSeconds, Settings.MinRecordPause, Settings.MaxRecordPause), 10,
             v => $"{v:0}초", v => _s.RecordPauseSeconds = (int)v, Changed,
             "전멸 등으로 타이머가 멈추거나 컷신 · 인벤토리에 가려지면 이 시간만큼 기다렸다가 전투를 끝냅니다."));
         settings.Children.Add(KeepSlider());
-        settings.Children.Add(Check("고른 기록이 없으면 최신과 비교", _s.MeterCompareOn, v => _s.MeterCompareOn = v, Changed, MeterCompareHelp));
-        settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
-            "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
         PhaseSettings(settings);
         settings.Children.Add(Note(RecordsLead));
-        settings.Children.Add(Note(HomeworkLead));
-        settings.Children.Add(CapsulePalette());
     }
 
-    /// <summary>The character shown: the one picked before while it still has a card or fights, else the one being played, else the
-    /// first card, else the first with fights. A hidden character without its card (숨긴 캐릭터 보기 off) is never kept picked: its
-    /// fights would show under no highlighted card.</summary>
+    /// <summary>The character shown: the one picked before while it still has a chip, else the one being played, else the first
+    /// listed one, else the first with fights. A hidden character (숨긴 캐릭터 보기 off) is never kept picked: its fights would show
+    /// under no highlighted chip.</summary>
     string? PickedOf(IReadOnlyList<RecordChip> chips, int binCount)
     {
         var listed = CardOrder.TabOrder(_s.Homework.Characters, _s.Homework.Order, _s.Homework.FollowGameOrder).Where(c => !c.Hidden || _rosterShowHidden).Select(c => c.Name).ToList();
@@ -206,12 +211,11 @@ public partial class SettingsWindow
         return pinned ?? listed.FirstOrDefault() ?? chips.FirstOrDefault()?.Character;
     }
 
-    /// <summary>The picked character's fights: 정렬, the raid filter, 모든 캐릭터, then 최근 and 보관 each in its own scrolling box.</summary>
+    /// <summary>The picked character's fights: 정렬, the raid filter, then 최근 and 보관 each in its own scrolling box.</summary>
     void FightsArea(StackPanel p, IReadOnlyList<(string File, FightRecord Record)> all, string? picked)
     {
         if (picked is null) { p.Children.Add(SortRow([], [])); p.Children.Add(Note("저장된 기록이 없습니다.")); return; }
-        bool imported = picked == ImportChip, test = picked == TestChip;
-        bool everyone = _allChars && !imported && !test;
+        bool everyone = _allChars, imported = !everyone && picked == ImportChip, test = !everyone && picked == TestChip;
         var fights = all.Where(x => everyone ? !x.File.StartsWith(TestKey) && !IsImported(x.File) : ChipOf(x) == picked).ToList();
         var byCharacter = fights.GroupBy(ChipOf).Select(g => g.ToList()).ToList();
         var recent = imported ? fights : [.. byCharacter.SelectMany(RecentOf)];
@@ -222,7 +226,6 @@ public partial class SettingsWindow
         var raidChips = RecordFilter.Raids(pool, x => x.Record, RaidGates, raids, _s.RecordRaidOrder);
         if (_raidFilter is not null && raidChips.All(c => c.Key != _raidFilter)) _raidFilter = null;
         p.Children.Add(SortRow(raidChips, pool));
-        if (!everyone && !imported && !test) p.Children.Add(SelectedCharacterBar(picked, fights));
         recent = Sorted(RecordFilter.ByRaid(recent, x => x.Record, RaidGates, raids, _raidFilter));
         kept = Sorted(RecordFilter.ByRaid(kept, x => x.Record, RaidGates, raids, _raidFilter));
         bool prunes = !imported && !test;   // 테스트 mixes characters
@@ -251,7 +254,7 @@ public partial class SettingsWindow
             // Not focusable (user, 2026-12-10): a press inside took focus and WPF scrolled the page to show the whole box, a jump
             // on the first click after ← 목록. The wheel and the bar scroll it without focus; its rows open on a click as before.
             Focusable = false, Content = column, MaxHeight = FightsBoxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly, Padding = new(0, 0, Tokens.Space.Tight, 0),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly, Padding = new(0, 0, Tokens.Space.Block, 0),   // the bar's room: it lay over the delete button
         };
         // At an end, after a 0.2 s pause (or a fresh scroll at the end), the wheel goes on to the page.
         ChainScrollWheel(view);
@@ -301,19 +304,87 @@ public partial class SettingsWindow
         return chips;
     }
 
-    /// <summary>[Test], [가져옴] and 휴지통 under the cards: kept apart from the characters.</summary>
-    UIElement? OtherChips(IReadOnlyList<RecordChip> chips, string? picked, int binCount)
+    const string AllChip = "전체";
+
+    /// <summary>Whose fights the list shows (user, 2026-12-15: icon and name only): 전체, the characters in the 원정대's order, then
+    /// with a dashed outline the names only the records know (캐릭터 불명, a deleted one), then [Test], [가져옴] and 휴지통.</summary>
+    UIElement CharacterChips(IReadOnlyList<(string File, FightRecord Record)> all, IReadOnlyList<RecordChip> chips, string? picked, int binCount)
     {
         var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Gap) };
-        void Add(string key, string text)
+        RadioButton Chip(object face, string name, bool on, Action press)
         {
-            var chip = Toggle(text, "recordChip", key == picked);
-            chip.Checked += (_, _) => PickCharacter(key);
-            row.Children.Add(chip);
+            var chip = Toggle("", "recordChip", on);
+            chip.Content = face;
+            System.Windows.Automation.AutomationProperties.SetName(chip, name);
+            chip.Checked += (_, _) => press();
+            return chip;
         }
-        foreach (var c in chips.Where(c => c.Character is TestChip or ImportChip)) Add(c.Character, $"{c.Character} {c.Auto + c.Kept}");
-        if (binCount > 0) Add(BinChip, $"휴지통 {binCount}");
-        return row.Children.Count == 0 ? null : row;
+        void Other(string key, string text) => row.Children.Add(Chip(text, text, !_allChars && key == picked, () => PickCharacter(key)));
+        var everyone = Chip(AllChip, AllChip, _allChars, PickEveryone);
+        everyone.ToolTip = "모든 캐릭터의 전투를 함께 봅니다. 줄마다 캐릭터 이름이 나옵니다.";
+        row.Children.Add(everyone);
+        var split = RosterOrder(chips.Where(c => c.Character is not (TestChip or ImportChip)).ToDictionary(c => c.Character, c => c.Auto + c.Kept));
+        foreach (var c in split.Pinned.Concat(split.Rest))
+            row.Children.Add(Chip(NameFace(c.Name, c.ClassName), c.Name, !_allChars && c.Name == picked, () => PickCharacter(c.Name)));
+        foreach (var o in split.Orphans)
+        {
+            int? myClass = all.FirstOrDefault(x => ChipOf(x) == o.Name).Record?.MyClass;
+            var chip = Chip(NameFace(o.Name, _chars.Classes.FirstOrDefault(c => c.Id == myClass)?.Name), $"{o.Name}, 원정대에 없음",
+                !_allChars && o.Name == picked, () => PickCharacter(o.Name));
+            chip.ToolTip = "원정대에 없는 캐릭터입니다. 저장된 전투만 있습니다.";
+            row.Children.Add(DashedChip(chip));
+        }
+        foreach (var c in chips.Where(c => c.Character is TestChip or ImportChip)) Other(c.Character, $"{c.Character} {c.Auto + c.Kept}");
+        if (binCount > 0) Other(BinChip, $"휴지통 {binCount}");
+        return row;
+    }
+
+    /// <summary>A character's chip: the class emblem (none when the class isn't known) and the name.</summary>
+    static StackPanel NameFace(string name, string? className)
+    {
+        var face = new StackPanel { Orientation = Orientation.Horizontal };
+        if (Emblems.For(className) is { } emblem)
+            face.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 18, Height = 18, Margin = new(0, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center });
+        face.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        return face;
+    }
+
+    /// <summary>The chip with a dashed outline in place of its border: a character the 원정대 doesn't list.</summary>
+    static Grid DashedChip(RadioButton chip)
+    {
+        var outline = new System.Windows.Shapes.Rectangle
+        {
+            StrokeThickness = 1, StrokeDashArray = [4, 3], RadiusX = Tokens.Radius.Control, RadiusY = Tokens.Radius.Control, IsHitTestVisible = false, SnapsToDevicePixels = true,
+        };
+        outline.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextFillColorSecondaryBrush");
+        var grid = new Grid { Margin = chip.Margin, Children = { chip, outline } };
+        chip.Margin = new(0);
+        chip.BorderBrush = Brushes.Transparent;
+        return grid;
+    }
+
+    void PickCharacter(string name)
+    {
+        if (name == _recordChar && !_allChars) return;
+        (_recordChar, _allChars) = (name, false);
+        ShowPicked();
+    }
+
+    /// <summary>전체 (user, 2026-12-07 as 모든 캐릭터, 2026-12-15 as the first chip): every character's fights in one list.</summary>
+    void PickEveryone()
+    {
+        if (_allChars) return;
+        if (_recordChar is TestChip or ImportChip or BinChip) _recordChar = null;   // not a character: 전체 is of the characters'
+        _allChars = true;
+        ShowPicked();
+    }
+
+    void ShowPicked()
+    {
+        (_editing, _raidFilter) = (null, null);
+        _compare.Clear();
+        ResetListPicks();
+        FillRecords();
     }
 
     /// <summary>최근 기록 남기기. Lowered (on release: a drag passes many numbers), every character's unkept fights past the new
@@ -401,7 +472,7 @@ public partial class SettingsWindow
         var (store, name) = StoreOf(file);
         bool imported = IsImported(file);
         string held = (store == TestRecords ? "[테스트]   " : "") + (imported ? $"{ImportChip} [{RecordCharacter.ClassOf(r)}]   " : "")
-            + (RecordStore.IsHeld(name) ? "[저장 안 됨]   " : "") + (r.Cleared switch { true => "클리어   ", false => "실패   ", _ => "" });
+            + (RecordStore.IsHeld(name) ? "[저장 안 됨]   " : "");
         // [logo] raid [difficulty] (user, 2026-11-10)
         var logo = RaidBadgeView.Of(r.Gate, null);
         logo.Margin = new(Tokens.Space.Gap, 0, 0, 0);
@@ -412,6 +483,7 @@ public partial class SettingsWindow
             Orientation = Orientation.Horizontal,
             Children =
             {
+                ResultBadge.Of(r.Cleared),
                 new TextBlock { Text = $"{held}{r.StartedAt:MM-dd HH:mm}", VerticalAlignment = VerticalAlignment.Center },
                 logo,
                 new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center },
@@ -482,6 +554,7 @@ public partial class SettingsWindow
         if (_opened is null) _listScroll = Body.VerticalOffset;   // from the list, not from the timeline's side list
         (_opened, _useIcons, _editing) = (file, null, null);
         _compare.Clear();
+        OpenBest(file);
         FillRecords();
         Body.ScrollToTop();
     }
@@ -489,7 +562,7 @@ public partial class SettingsWindow
     /// <summary>← 목록: the list again, as it was (same chip, tab and scroll).</summary>
     void CloseRecord()
     {
-        _opened = null;
+        (_opened, _bestOpen) = (null, null);
         _compare.Clear();
         FillRecords();
         // After layout and focus have settled: an earlier restore was undone when focus went back into the list (user, 2026-12-08).

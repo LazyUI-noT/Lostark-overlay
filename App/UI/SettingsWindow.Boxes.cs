@@ -170,8 +170,8 @@ public partial class SettingsWindow
         var more = Stack([Check("남은 초", i.ShowLabel, v => b.Edit(k).ShowLabel = v, Changed),
             Check("끊기기 1초 전 깜빡임", b.EndFlash(k), v => b.Edit(k).EndFlash = v, Changed),
             ColorRow(Label("색"), i.Color, v => b.Edit(k).Color = v, swatch: false), .. BuffSizeSliders(k)]);
-        more.Visibility = Shown(i.Visible);
-        p.Children.Add(Row("표시", BuffShowCombo(k, on => more.Visibility = Shown(on)), BuffHideHere(k)));
+        more.Visibility = Shown(b.Shows(k));
+        p.Children.Add(BuffShowRow(k, on => more.Visibility = Shown(on), BuffHideHere(k)));
         p.Children.Add(Row("모든 버프", BuffAutoCheck()));
         p.Children.Add(more);
     }
@@ -196,10 +196,24 @@ public partial class SettingsWindow
         });   // per profile (OverlayProfile.HiddenBuffs, user 2026-12-02)
     }
 
-    /// <summary>A buff bar's 표시: 끄기 or 켜기 (자동 is the page's one switch, <see cref="BuffAutoCheck"/>).
-    /// <paramref name="shown"/> hears whether the bar's other rows apply.</summary>
+    /// <summary>A buff's 표시 row: its combo, then <paramref name="rest"/>; 낙인's says what its three choices read.</summary>
+    UIElement BuffShowRow(BuffKind k, Action<bool> shown, params UIElement[] rest) => k != BuffKind.낙인
+        ? Row("표시", [BuffShowCombo(k, shown), .. rest])
+        : HelpRow("표시", "표시 안 함 (읽기만): 막대 없이 읽어 DPS 미터기와 타임라인에 씁니다. DPS 미터기가 꺼져 있으면 읽지 않습니다. 읽지 않음은 모든 프로필에 적용됩니다.",
+            [BuffShowCombo(k, shown), .. rest]);
+
+    /// <summary>A buff bar's 표시: 끄기 or 켜기 (자동 is the page's one switch, <see cref="BuffAutoCheck"/>). 낙인's reads too:
+    /// 표시 / 표시 안 함 (읽기만) / 읽지 않음 (<see cref="BuffSettings.BrandMode"/>). <paramref name="shown"/> hears whether the
+    /// bar's other rows apply.</summary>
     ComboBox BuffShowCombo(BuffKind k, Action<bool> shown)
     {
+        if (k == BuffKind.낙인)
+        {
+            var brand = EnumCombo([(ThreeWay.켜기, "표시"), (ThreeWay.표시안함, "표시 안 함 (읽기만)"), (ThreeWay.끄기, "읽지 않음")],
+                _s.Buffs.BrandMode(), v => { _s.Buffs.SetBrandMode(v); shown(v == ThreeWay.켜기); });
+            brand.MinWidth = 150;
+            return brand;
+        }
         var combo = Combo();
         combo.MinWidth = 150;
         combo.ItemsSource = new[] { "끄기", "켜기" };

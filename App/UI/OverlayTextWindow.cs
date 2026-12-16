@@ -34,6 +34,7 @@ sealed class OverlayTextWindow : Window
         brush.Freeze();
         Content = _line = new OutlinedText(brush, centred, textShare, perfPart);
         _fade = new WindowFade(this, _line, settings, () => { if (!IsVisible) Show(); }, () => { if (IsVisible) Hide(); });
+        WindowStyles.FollowCapture(this);
     }
 
     protected override void OnSourceInitialized(EventArgs e)

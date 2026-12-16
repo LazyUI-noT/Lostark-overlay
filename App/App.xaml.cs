@@ -35,6 +35,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        UI.HandCursor.Register();
         DispatcherUnhandledException += OnUnhandled;
 
         if (e.Args.Contains("--demo")) { StartDemo(e.Args); return; }   // it checks its flags itself, after its log is open
@@ -194,6 +195,7 @@ public partial class App : Application
         (_settings, _characters) = (settings, characters);
         Strings.Current = settings.Language;
         _changed = changed;
+        WindowStyles.HideFromCapture = () => settings.Overlay.ExcludeFromCapture;   // every overlay window's (FollowCapture)
         _overlay = new OverlayWindow(settings);
         OverlayWindow.GameAreaNow = FollowedArea;   // window-anchor.plan.md: placed windows keep their share of the game area
         OverlayWindow.ScaleNow = FollowScale;   // and are drawn at its share of its monitor's height
@@ -295,9 +297,8 @@ public partial class App : Application
     void ApplyUi()
     {
         _overlay.Refresh();
-        _overlay.ApplyCaptureExclusion();
-        foreach (var w in Others) { w.Refresh(); w.ApplyCaptureExclusion(); }
-        _homeworkTags.SetCaptureExcluded(_settings.Overlay.ExcludeFromCapture);
+        foreach (var w in Others) w.Refresh();
+        WindowStyles.ApplyCapture();   // 방송·캡처에서 숨김: every overlay window, open ones at once
         StackParty();
         var failed = string.Join(", ", _hotkeys.Apply(_settings.Hotkeys));
         if (failed != _failedHotkeys && failed != "")

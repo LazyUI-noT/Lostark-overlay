@@ -51,7 +51,7 @@ public static class Timeline
     /// known (RaidData.HpPerLine). Not judged under a ??? bar, whose HP can't be read, nor the stall the fight ends on (a dead boss, a wiped party).</summary>
     public static IReadOnlyList<(double From, double To)> BossUnhittable(FightRecord r, Func<long, double?> hpPerLine)
     {
-        var boss = r.Boss.OrderBy(b => b.T).ToList();
+        var boss = BossHpGraph.Believed(r);
         var line = new double?[boss.Count];
         double? current = null;
         for (int i = 0; i < boss.Count; i++)
@@ -130,6 +130,19 @@ public static class Timeline
         return marks.Count > 0 || !shadowGate ? marks : [.. r.Phases.Select(p => (p, true))];
     }
 
+    /// <summary>A timer stop this close to 대난투's 입장 or 종료 is part of it: the 전분 timer stops 1 to 3 s off the recorded
+    /// marks (user, 2026-12-14; the 5 s is Claude's choice).</summary>
+    public const double GimmickStop = 5;
+
+    /// <summary>The timer stops (<see cref="FightRecord.Phases"/>) the chart draws with a red line of their own: not one
+    /// within <see cref="GimmickStop"/> of a line of <paramref name="marks"/> (<see cref="GimmickMarks"/>) or inside a zone of
+    /// 대난투. Only the drawing: the record keeps them all.</summary>
+    public static IReadOnlyList<double> PhaseStops(FightRecord r, IReadOnlyList<(double T, bool Enter)> marks)
+    {
+        var zones = GimmickZones(r);
+        return [.. r.Phases.Where(p => !marks.Any(m => Math.Abs(m.T - p) <= GimmickStop) && !zones.Any(z => p >= z.From && p <= z.To))];
+    }
+
     /// <summary>대난투's zones, from its recorded start to its end, or the fight's end when it ended inside one. Only what was recorded: an
     /// older fight's end is not known.</summary>
     public static IReadOnlyList<(double From, double To)> GimmickZones(FightRecord r)
@@ -182,8 +195,10 @@ public static class Timeline
         [.. Enumerable.Range(0, lefts.Count).Where(i => lefts[i] <= x && x < lefts[i] + size)];
 
     /// <summary>The share of my damage in <paramref name="w"/> dealt while my <paramref name="kind"/> buff was up, as the DPS
-    /// 미터기's 버프 적용률 counts it (MeterMath.Cover); 0 when I dealt none in it.</summary>
-    public static double BuffShare(FightRecord r, BuffKind kind, TimeWindow w) => Share(MyDamage(r), Covered(r, kind), LeftOut(r), w) ?? 0;
+    /// 미터기's 버프 적용률 counts it (MeterMath.Cover); 0 when I dealt none in it, null when the record has no figure for
+    /// <paramref name="kind"/> (<see cref="BrandRecord"/>: N/A, zoomed too).</summary>
+    public static double? BuffShare(FightRecord r, BuffKind kind, TimeWindow w) =>
+        BrandRecord.Shown(r, kind) ? Share(MyDamage(r), Covered(r, kind), LeftOut(r), w) ?? 0 : null;
 
     /// <summary>The stretches left out of 버프 적용률 (<see cref="FightRecord.Assumed"/>: the boss bar unread, or my skill bar
     /// tinted and 5 s after), overlaps merged: out of the buffed part and out of the whole. The timeline's band.</summary>
@@ -213,7 +228,7 @@ public static class Timeline
     /// 4-man raid (MeterView.BuffParty), whose damage is all the boss takes; null when no boss HP was lost in it (what was
     /// lost in a left-out stretch doesn't count).</summary>
     public static double? PartyBuffShare(FightRecord r, BuffKind kind, TimeWindow w) =>
-        Share([.. r.Boss.OrderBy(b => b.T).Select(b => (b.T, (double)b.Taken))], Covered(r, kind), LeftOut(r), w);
+        BrandRecord.Shown(r, kind) ? Share(BossLine(r), Covered(r, kind), LeftOut(r), w) : null;
 
     /// <summary>The part of <paramref name="line"/>'s rise in <paramref name="w"/> that fell in <paramref name="spans"/>, both
     /// without what fell in <paramref name="cuts"/> (the left-out stretches); null when nothing is left to share.
@@ -279,7 +294,7 @@ public static class Timeline
         if (!r.AmsuOn) return null;
         var spans = AmsuSpans(r);
         var mine = MyDamage(r);
-        var boss = r.Boss.OrderBy(b => b.T).Select(b => (b.T, (double)b.Taken)).ToList();
+        var boss = BossLine(r);
         double Within(List<(double T, double V)> line) => spans.Sum(s => At(line, s.To) - At(line, s.From));
         double gain = Within(mine) * AmsuShare, all = At(mine, r.Duration) - At(mine, 0);
         return (gain, Within(boss) * AmsuShare, all > 0 ? gain / all : 0);
@@ -288,6 +303,9 @@ public static class Timeline
     /// <summary>My running 피해량 through the fight, for <see cref="At"/>.</summary>
     static List<(double T, double V)> MyDamage(FightRecord r) =>
         [.. r.Samples.Where(s => s.Name == r.Me).OrderBy(s => s.T).Select(s => (s.T, (double)s.Damage))];
+
+    /// <summary>The boss's damage taken through the fight, for <see cref="At"/>, without the false drops (<see cref="BossHpGraph.Believed"/>).</summary>
+    internal static List<(double T, double V)> BossLine(FightRecord r) => [.. BossHpGraph.Believed(r).Select(b => (b.T, (double)b.Taken))];
 
     /// <summary>A running total at second <paramref name="t"/>: linear between samples, held past the ends.</summary>
     internal static double At(List<(double T, double V)> line, double t)

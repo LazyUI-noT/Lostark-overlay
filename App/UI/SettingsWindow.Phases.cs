@@ -7,14 +7,16 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>구간 비교 (phase-timeline.plan.md, job 4): its switch on the timeline's top bar, the click and right click on a line mark,
-/// the table under the timeline, and the 설정 rows (the switch, T1–T3's look, each gate line's 단계 and 알림).</summary>
+/// <summary>구간 비교 (phase-timeline.plan.md, phase-lines.plan.md): its switch on the timeline's top bar, a line circle's press, the
+/// clock row, the button to the gate's line bar and the 설정 rows (the switch, the one look of the split lines, the clock).</summary>
 public partial class SettingsWindow
 {
     PhaseScene? _phaseScene;
-    RaidGate? _phaseGate;   // the opened fight's gate, which the marks' menu and flash change
+    RaidGate? _phaseGate;   // the opened fight's gate, whose lines the circles change
     bool _phasesHooked;
-    string? _lineListGate;   // the gate the 설정 line list shows (RaidGate.Id)
+    RaidSettings? _lineRaids;   // the saved lines with the moved ones applied: what the chart on the page is split by
+    readonly Dictionary<string, int> _movedLines = [];   // lines dragged on the opened fight's timeline, never saved (user, 2026-12-15)
+    string? _movedOf;   // the fight they were moved on
 
     /// <summary>The gate a record belongs to: by its label, else by the boss HP it showed.</summary>
     RaidGate? GateOf(FightRecord f) =>
@@ -26,18 +28,61 @@ public partial class SettingsWindow
         if (!_phasesHooked)
         {
             _phasesHooked = true;
-            _timeline.MarkClicked += ShowTierMenu;
-            _timeline.MarkFlashed += ToggleFlash;
+            _timeline.MarkClicked += ToggleLine;
+            _timeline.LineMoved += MoveLine;
         }
         _phaseGate = GateOf(whole);
+        _timeline.PhaseGate = _phaseGate;
+        _timeline.LineMemos = _phaseGate is { } shown ? GateLines.Of(shown, _s.Raids).Where(l => l.Memo is not null).ToDictionary(l => l.Key, l => l.Memo!) : null;
         var skill = ClassProfiles.WindowsOf(_s, RecordCharacter.ClassOf(whole)).TimelineSkill;
-        return _phaseScene = PhaseScene.Of(whole, compared, _phaseGate, _s.Raids, _s.Phases, skill is { } s ? [s] : []);
+        _lineRaids = _phaseGate is { } moving ? LineTrial.With(_s.Raids, moving, _movedLines) : _s.Raids;
+        var scene = PhaseScene.Of(whole, compared, _phaseGate, _lineRaids, _s.Phases, skill is { } s ? [s] : []);
+        FightRecord[] fights = [whole, .. compared];
+        if (_phaseGate is { } gate && _lineRaids is { } now)
+        {
+            scene = LineTrial.Tell(scene, fights, gate, _s.Raids, _s.Phases, _movedLines);
+            _timeline.LineStops = line => LineTrial.Stops(scene, line, fights, gate, now, _s.Phases);
+        }
+        else _timeline.LineStops = null;
+        return _phaseScene = scene;
+    }
+
+    /// <summary>The moved lines stay until the fight is left (user, 2026-12-15): another one opened, ← 목록, another page.</summary>
+    void KeepMovedLines()
+    {
+        if (_movedOf == _opened) return;
+        _movedLines.Clear();
+        _movedOf = _opened;
+    }
+
+    void MoveLine(PhaseLine line, int number)
+    {
+        if (_phaseGate is not { } gate) return;
+        LineTrial.Put(_movedLines, _s.Raids, gate, line.Key, number);
+        FillRecords();
+    }
+
+    /// <summary>On the top bar while a line is moved: that it isn't saved, and the way back.</summary>
+    void AddMovedLines(Panel actions)
+    {
+        if (_movedLines.Count == 0) return;
+        var note = Muted(BarText($"옮긴 줄 {_movedLines.Count}개는 저장하지 않습니다."));
+        note.Margin = new(0, 0, Tokens.Space.Gap, 0);
+        var back = new Button { Content = "옮긴 줄 되돌리기", Margin = new(0, 0, Tokens.Space.Block, 0), ToolTip = "옮긴 줄을 저장된 자리로 되돌립니다. 줄을 계속 바꿔 두려면 줄 수 창 설정에서 옮기세요." };
+        back.Click += (_, _) =>
+        {
+            _movedLines.Clear();
+            FillRecords();
+            _timeline.Focus();
+        };
+        actions.Children.Add(note);
+        actions.Children.Add(back);
     }
 
     /// <summary>The 구간 비교 switch on the top bar: the same setting as the 설정 row and the 기능 맵 box.</summary>
     UIElement PhasesToggle()
     {
-        var toggle = RaisedToggle.Of("구간 비교", _s.Phases.On, "켜면 보스 체력 줄과 지역이 바뀐 곳에서 전투를 구간으로 나눠 번호를 붙이고, 컷신을 깃발로 보여 줍니다. 구간별 표도 같이 나옵니다.");
+        var toggle = RaisedToggle.Of("구간 비교", _s.Phases.On, "켜면 보스 체력 줄과 지역이 바뀐 곳에서 전투를 구간으로 나눠 번호를 붙이고, 컷신을 깃발로 보여 줍니다. 구간마다 DPS와 고른 스킬 사용도 나옵니다.");
         toggle.Margin = new(0, 0, Tokens.Space.Gap, 0);
         toggle.Click += (_, _) =>
         {
@@ -48,123 +93,103 @@ public partial class SettingsWindow
         return toggle;
     }
 
-    static readonly (string Name, string What)[] TierNames = [("T1", "형태가 바뀝니다"), ("T2", "패턴이 강해지거나 지형이 바뀝니다"), ("T3", "달라지는 것이 없습니다"), ("T4", "이벤트 표시입니다")];
+    string? _levelFocus;   // the timeline control pressed last: the page is filled again, and it keeps the keyboard
 
-    // A click on a line's mark: which tier it is. The change is for everyone (the line is a fact about the raid) and splits at once.
-    void ShowTierMenu(PhaseLine line)
+    /// <summary>The timeline's 구간마다 0:00부터 box: the same setting as 설정's.</summary>
+    UIElement PhaseClockRow()
     {
-        if (_phaseGate is not { } gate || GateLines.Of(gate, _s.Raids).FirstOrDefault(l => l.Key == line.Key) is not { } now) return;
-        var menu = new ContextMenu { PlacementTarget = _timeline, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
-        for (int tier = 1; tier <= PhaseLook.Tiers; tier++)
+        var clock = new CheckBox
         {
-            int t = tier;
-            var item = new MenuItem { Header = $"{TierNames[t - 1].Name} · {TierNames[t - 1].What}", IsCheckable = true, IsChecked = now.Tier == t, StaysOpenOnClick = false };
-            item.Click += (_, _) => SetLineTier(gate, line.Key, t);
-            menu.Items.Add(item);
+            Content = "구간마다 0:00부터", IsChecked = _s.Phases.ClockPerPhase, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new(0, 0, 0, Tokens.Space.Tight), ToolTip = ClockHelp,
+        };
+        clock.Click += (_, _) =>
+        {
+            _s.Phases.ClockPerPhase = clock.IsChecked == true;
+            _levelFocus = "clock";
+            Changed();
+            FillRecords();
+        };
+        if (_levelFocus == "clock")
+        {
+            _levelFocus = null;
+            Dispatcher.BeginInvoke(() => clock.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
-        menu.Items.Add(new Separator());
-        var reset = new MenuItem { Header = $"기본값 (T{now.ShippedTier})", IsEnabled = now.TierEdited };
-        reset.Click += (_, _) => SetLineTier(gate, line.Key, now.ShippedTier);
-        menu.Items.Add(reset);
-        menu.IsOpen = true;
+        return clock;
     }
 
-    void SetLineTier(RaidGate gate, string key, int tier)
+    const string ClockHelp = "켜면 구간이 바뀔 때마다 시계를 0:00부터 다시 셉니다. 끄면 전투를 시작한 때부터 셉니다.";
+
+    // A circle on the timeline pressed: the line starts or stops splitting, the same value as its 타임라인 switch in 설정 → 레이드
+    // (a fact about the raid, one for all).
+    void ToggleLine(PhaseLine line)
     {
-        GateLines.SetTier(_s.Raids, gate, key, tier);
+        if (_phaseGate is not { } gate) return;
+        GateLines.SetTimeline(_s.Raids, gate, line.Key, PhaseView.SplitAfterPress(gate, _s.Raids, line));
         Changed();
         FillRecords();
     }
 
-    // A right click on a mark: the 줄 수 창 alert at this line, on or off; the same list as 설정 → 레이드's.
-    void ToggleFlash(PhaseLine line)
+    /// <summary>줄 수 창 설정: 설정 → 레이드 at the gate's line bar; its top where the gate is unknown.</summary>
+    Button LinesButton(RaidGate? gate)
     {
-        if (_phaseGate is not { } gate || line.Line is not { } n) return;
-        GateLines.ToggleFlash(_s.Raids, gate, n);
-        Changed();
-        FillRecords();
+        var button = new Button
+        {
+            Content = "줄 수 창 설정",
+            ToolTip = gate is null ? "설정 → 레이드를 엽니다. 관문마다 줄, 알림, 타임라인을 바꿉니다." : "설정 → 레이드에서 이 관문의 줄, 알림, 타임라인을 바꿉니다.",
+        };
+        button.Click += (_, _) => OpenLines(gate);
+        return button;
     }
 
-    /// <summary>The table under the timeline (null while 구간 비교 is off).</summary>
-    UIElement? PhaseTable((string File, FightRecord Record) opened) =>
-        _phaseScene is { On: true } scene
-            ? PhaseTablePanel.Of(scene, s => SkillNameOf(_timelineWhole ?? opened.Record, s), share => BuffLock.Figure(share, BuffLock.CapOf(BuffKind.공증, _timeline.BuffCap)))
-            : null;
+    void OpenLines(RaidGate? gate)
+    {
+        if (gate is not null)
+        {
+            _raidTab = gate.TabName;
+            (_raidOpen ??= []).Add(gate.Raid);
+        }
+        GoTo(new(AreaRaid, "관문별 창", null));
+        FillRaid();
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_raidBars.FirstOrDefault(b => b.GateId == gate?.Id) is { } bar) ScrollTo(bar);
+            else Body.ScrollToTop();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
 
     static readonly (PhaseDash Dash, string Name)[] DashNames = [(PhaseDash.Solid, "실선"), (PhaseDash.Dashed, "파선"), (PhaseDash.Dotted, "점선")];
 
-    /// <summary>구간 비교's rows in 원정대 · 타임라인's 설정 box: the switch, one block of look rows per tier T1–T3 (프로필마다), then
-    /// the gate line list (단계 and 줄 수 창 알림 of each line, 모든 프로필 · 캐릭터).</summary>
+    /// <summary>구간 비교's rows in 타임라인's 설정 box: the switch, the look of the split lines and the clock (all 프로필마다),
+    /// then the button to 설정 → 레이드, where each line says whether it splits (모든 프로필 · 캐릭터).</summary>
     void PhaseSettings(StackPanel settings)
     {
         settings.Children.Add(new TextBlock { Text = "구간 비교", FontWeight = FontWeights.SemiBold, Margin = new(0, Tokens.Space.Block, 0, Tokens.Space.Hair) });
         settings.Children.Add(Check("구간 비교", _s.Phases.On, v => _s.Phases.On = v, Changed,
             "전투를 연 타임라인에서 보스 체력 줄과 지역이 바뀐 곳으로 구간을 나눕니다. 타임라인 맨 위의 구간 비교 버튼과 같은 설정입니다."));
-        for (int tier = 1; tier <= PhaseLook.Tiers; tier++)
-        {
-            int n = tier;
-            var look = _s.Phases.Looks[n - 1];
-            settings.Children.Add(ColorRow(Label($"T{n} 색"), look.Colour, v => look.Colour = v, swatch: false));
-            var dash = Combo();
-            dash.ItemsSource = DashNames.Select(d => d.Name).ToList();
-            dash.SelectedIndex = Array.FindIndex(DashNames, d => d.Dash == look.Dash);
-            dash.SelectionChanged += (_, _) => { if (dash.SelectedIndex >= 0) { look.Dash = DashNames[dash.SelectedIndex].Dash; Changed(); } };
-            settings.Children.Add(Row($"T{n} 선 모양", dash));
-            settings.Children.Add(SliderRow($"T{n} 두께", PhaseLook.MinWidth, PhaseLook.MaxWidth, look.Width, 0.1, v => $"{v:0.0}", v => look.Width = Math.Round(v, 1), Changed));
-            settings.Children.Add(Row("",
-                Check($"T{n} 표시", look.Shown, v => look.Shown = v, Changed, "끄면 이 단계의 선을 그리지 않습니다. 구간은 계속 나눕니다."),
-                Check($"T{n} 구간 계산", look.Cuts, v => look.Cuts = v, Changed, "끄면 이 단계의 선이 구간을 나누지 않습니다. 선은 그대로 보이고, 선 양쪽 구간이 하나로 합쳐집니다.")));
-        }
-        settings.Children.Add(GateLineList());
+        var look = _s.Phases.LineLook;
+        settings.Children.Add(ColorRow(Label("선 색"), look.Colour, v => look.Colour = v, swatch: false));
+        var dash = Combo();
+        dash.ItemsSource = DashNames.Select(d => d.Name).ToList();
+        dash.SelectedIndex = Array.FindIndex(DashNames, d => d.Dash == look.Dash);
+        dash.SelectionChanged += (_, _) => { if (dash.SelectedIndex >= 0) { look.Dash = DashNames[dash.SelectedIndex].Dash; Changed(); } };
+        settings.Children.Add(Row("선 모양", dash));
+        settings.Children.Add(SliderRow("선 두께", PhaseLook.MinWidth, PhaseLook.MaxWidth, look.Width, 0.1, v => $"{v:0.0}", v => look.Width = Math.Round(v, 1), Changed));
+        settings.Children.Add(Check("구간마다 0:00부터", _s.Phases.ClockPerPhase, v => _s.Phases.ClockPerPhase = v, Changed, ClockHelp));
+        var lines = LinesButton(null);
+        lines.HorizontalAlignment = HorizontalAlignment.Left;
+        lines.Margin = new(0, Tokens.Space.Gap, 0, 0);
+        settings.Children.Add(lines);
     }
 
-    /// <summary>The lines of one gate: its 단계 and whether the 줄 수 창 glows there. Both are facts about the raid, so one for all.</summary>
-    UIElement GateLineList()
+    const string LineHelp = "표식을 끌어 옮기고, 막대의 빈 곳을 눌러 추가합니다. 두 번 누르면 메모를 쓰고, 오른쪽 클릭하면 알림과 타임라인을 바꿉니다. 타임라인을 켠 줄에서 전투를 구간으로 나눕니다. 노란 표식은 알림이 켜진 줄, 점선 표식은 타임라인에서 뺀 줄입니다.";
+
+    /// <summary>A gate's line bar under its name, the full width of the form; 설정 검색 finds it by the name and the help.</summary>
+    static UIElement LineRow(RaidGate gate, GateLineBar bar)
     {
-        var panel = new StackPanel { Margin = new(0, Tokens.Space.Gap, 0, 0) };
-        var gates = RaidGates.Where(g => g.Phases.Count > 0).ToList();
-        if (gates.Count == 0) return panel;
-        if (_lineListGate is null || gates.All(g => g.Id != _lineListGate)) _lineListGate = (_timelineWhole is { } w ? GateOf(w) : null) is { } own && gates.Any(g => g.Id == own.Id) ? own.Id : gates[0].Id;
-        var pick = Combo();
-        pick.MinWidth = 220;
-        pick.ItemsSource = gates.Select(RaidData.Label).ToList();
-        pick.SelectedIndex = gates.FindIndex(g => g.Id == _lineListGate);
-        pick.SelectionChanged += (_, _) =>
-        {
-            if (pick.SelectedIndex < 0 || gates[pick.SelectedIndex].Id == _lineListGate) return;
-            _lineListGate = gates[pick.SelectedIndex].Id;
-            FillRecords();
-        };
-        panel.Children.Add(Row("관문", pick));
-        var gate = gates.First(g => g.Id == _lineListGate);
-        foreach (var line in GateLines.Of(gate, _s.Raids))
-        {
-            string name = line.Line is { } n ? $"{n}줄" : $"지역 {line.Place}";
-            var tier = Combo();
-            tier.Width = 130;
-            tier.ItemsSource = Enumerable.Range(GateLines.MinTier, GateLines.MaxTier).Select(t => $"T{t}{(t == line.ShippedTier ? " (기본)" : "")}").ToList();
-            tier.SelectedIndex = line.Tier - GateLines.MinTier;
-            string key = line.Key;
-            tier.SelectionChanged += (_, _) => { if (tier.SelectedIndex >= 0) { GateLines.SetTier(_s.Raids, gate, key, tier.SelectedIndex + GateLines.MinTier); Changed(); } };
-            // Fixed columns, so every row's dropdown, 알림 box and 종류 word line up whatever the line's name is.
-            var cells = new Grid { HorizontalAlignment = HorizontalAlignment.Right };
-            cells.ColumnDefinitions.Add(new() { Width = new(138) });
-            cells.ColumnDefinitions.Add(new() { Width = new(130) });
-            cells.ColumnDefinitions.Add(new() { Width = new(76) });
-            Grid.SetColumn(tier, 0);
-            cells.Children.Add(tier);
-            if (line.Line is { } number)
-                Put(Check($"{name} 알림", line.Flash, _ => GateLines.ToggleFlash(_s.Raids, gate, number), Changed, "켜면 보스 체력이 이 줄에 닿을 때 줄 수 창이 빛납니다. 설정 → 레이드의 알림 목록과 같은 설정입니다."), 1);
-            if (KindText(line.Kind) is { Length: > 0 } kind) Put(Muted(new TextBlock { Text = kind, VerticalAlignment = VerticalAlignment.Center }), 2);
-            panel.Children.Add(Row($"{name} 단계", cells));
-            void Put(UIElement e, int col)
-            {
-                Grid.SetColumn(e, col);
-                cells.Children.Add(e);
-            }
-        }
-        return panel;
+        string label = gate.Hidden ? "HP % · 알림" : "줄 · 알림";
+        var row = Stack(HelpLabel(label, LineHelp), bar);
+        Report?.Invoke(label, LineHelp, row, null);
+        return row;
     }
-
-    static string KindText(LineKind kind) => kind switch { LineKind.A => "맵 변화", LineKind.B => "컷신", LineKind.C => "기믹", _ => "" };
 }

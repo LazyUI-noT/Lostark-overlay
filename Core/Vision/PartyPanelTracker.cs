@@ -215,7 +215,13 @@ public sealed class PartyPanelTracker
         if (_spots.Count > 0 && (hold || !Due(at, eightMan)))
         {
             using var near = new PanelMask(img, Region(_spots, area));
-            if (_spots.Select((s, i) => Holds(near, s, _below[i])).All(ok => ok)) return [.. _spots.Select(s => Read(near, s, classes))];
+            if (_spots.Select((s, i) => Holds(near, s, _below[i])).All(ok => ok))
+                return [.. _spots.Select(s =>
+                {
+                    var r = Read(near, s, classes);
+                    Note(s, r);
+                    return r;
+                })];
             // In a fight no search comes for up to FightGap: a panel that still stands (its header, or layout C's gear) is read
             // where it was meanwhile, as a kept one is, not left unread (C_110.mp4: one failed check, a teal flash, left the
             // 서포터 창 stale for 10 s; 60 of 157 reads).
@@ -223,10 +229,10 @@ public sealed class PartyPanelTracker
             // Each panel on its own: in 8-man content my layout C column stands beside the other party's A panel (cut-0-18m.mp4
             // 905–913 s: the A panel's check made the whole read wait 9 s, over two deaths). An A or B panel is read
             // only while its header and every bar stand (Holds, standing), so one whose member left isn't (review).
-            if (hold && Standing(near) is { Count: > 0 } standing)
+            if (hold && Standing(near, eightMan) is { Count: > 0 } standing)
             {
                 if (!standing.Any(s => s.Mine)) LastMiss = "held, mine fell: " + Checks(near);
-                return [.. standing.Select(s => Read(near, s, classes))];
+                return [.. standing.Select(s => Unread(near, s, Read(near, s, classes), eightMan))];
             }
             if (hold) { (LastHeld, LastMiss) = (true, "held, none stood: " + Checks(near)); return []; }
             // My panel's gear still matches where it was: the panel hasn't moved (party-gear-anchor.plan.md phase 2), so the search
@@ -246,7 +252,7 @@ public sealed class PartyPanelTracker
                 (area, local) = (Region(_spots, area), true);
             }
         }
-        else if (_spots.Count == 0 && _kept.Count > 0 && KeptStand(img, area, classes) is { } back)   // the kept panels back (the HUD shown again)
+        else if (_spots.Count == 0 && _kept.Count > 0 && KeptStand(img, area, classes, eightMan) is { } back)   // the kept panels back (the HUD shown again)
             return back;
         else if (_spots.Count == 0 && at is not null && (hold || !Due(at, eightMan)))   // nothing held: wait out the back-off
         {
@@ -260,10 +266,11 @@ public sealed class PartyPanelTracker
         _lastFull = _lastSearch = at;
         using var m = new PanelMask(img, area);
         _spots = PitchChecked(PartyPanelReader.Locate(m, Size));
-        NoteGears(img);
         _below = [.. _spots.Select(sp => sp.Bars.Select(b => Below(m, sp, b)).ToArray())];
         KeepReadable(m);
         KeepDead(m);
+        KeepShown(m, eightMan);
+        NoteGears(img);   // after the Keeps: a spot they give other bars is a new key, and needs its gear box
         var reads = _spots.Select(s => Read(m, s, classes)).ToList();
         int numbers = Numbers(reads);
         _foundNumbers = numbers;
@@ -312,6 +319,8 @@ public sealed class PartyPanelTracker
         }
         else if (_spots.Count > 0 && (numbers > 0 || _keptNumbers == 0))
             (_kept, _keptBelow, _keptNumbers) = (_spots, _below, numbers);   // a find that reads no slot number isn't kept over one that did (B and some narrow ones read none: kept as found)
+        reads = [.. _spots.Zip(reads).Select(x => Unread(m, x.First, x.Second, eightMan))];
+        foreach (var (sp, r) in _spots.Zip(reads)) Note(sp, r);
         LastFewer = Fewer(m, keptBefore, _spots);
         _gap = _spots.Zip(reads).Any(x => Gapped(x.First, x.Second));
         var held = string.Join(";", _spots.Select(s => $"{s.Mine}{s.Layout}{s.Bars.Count}{s.Bars[0].X0},{s.Bars[0].Y0}"));
@@ -377,7 +386,11 @@ public sealed class PartyPanelTracker
 
     /// <summary>The party's roster changed (a member joined or left): the panels may have changed, so the back-off starts over
     /// and the next timed call searches.</summary>
-    public void RosterChanged() => (_lastFull, _wait, _held, _kept, _keptBelow, _gap, _resetWhy) = (null, BackoffStart, null, [], [], false, "roster");
+    public void RosterChanged()
+    {
+        _seen.Clear();
+        (_lastFull, _wait, _held, _kept, _keptBelow, _gap, _resetWhy) = (null, BackoffStart, null, [], [], false, "roster");
+    }
 
     /// <summary>The next image covers another area of the screen, its origin (<paramref name="dx"/>, <paramref name="dy"/>) from
     /// the last one's in the old image's terms (8-man content's area set from the saved spots, the dungeon read dropping out). The
@@ -390,8 +403,10 @@ public sealed class PartyPanelTracker
     {
         var gears = new Dictionary<PartyPanelReader.PanelSpot, PixelRect>(_gearAt);
         int numbers = _foundNumbers;
+        var seen = _seen.Select(x => (Bar: new PanelBar(x.Bar.X0 + dx, x.Bar.Y0 + dy, x.Bar.X1 + dx, x.Bar.Y1 + dy), x.Slot)).ToList();
         var kept = _kept.Zip(_keptBelow).Select(k => (Was: k.First, Spot: k.First.Moved(dx, dy), Below: k.Second)).Where(k => k.Spot.Inside(width, height)).ToList();
         Reset(why);
+        _seen.AddRange(seen);
         (_kept, _keptBelow) = ([.. kept.Select(k => k.Spot)], [.. kept.Select(k => k.Below)]);
         // My gear's place moves too (review): the gear-stands hold and the anchored rescan stay on for the kept panel.
         foreach (var k in kept)
@@ -406,6 +421,7 @@ public sealed class PartyPanelTracker
         _spots = [];
         _icons.Clear();   // another area, layout or stay: no icon is the one last matched
         (_kept, _keptBelow, _tealFewer) = ([], [], 0);
+        _seen.Clear();
         _gearAt.Clear();   // the gears noted belong to the panels dropped (review; tidy only: with no spot held none is asked)
         _foundNumbers = 0;
         _lastFull = null;
@@ -511,8 +527,9 @@ public sealed class PartyPanelTracker
 
     /// <summary>The held panels read while the fight floor holds the search: each one whose check passes, or a layout C column
     /// whose bars show and gear stands (C_110.mp4: a teal flash fails the check).</summary>
-    List<PartyPanelReader.PanelSpot> Standing(PanelMask m) =>
-        [.. _spots.Where((s, i) => Holds(m, s, _below[i]) || (s.Teal ? BarsShow(m, s) && Stands(m, s) : Holds(m, s, _below[i], standing: true)))];
+    List<PartyPanelReader.PanelSpot> Standing(PanelMask m, bool eightMan) =>
+        [.. _spots.Where((s, i) => Holds(m, s, _below[i]) || (s.Teal ? BarsShow(m, s) && Stands(m, s) : Holds(m, s, _below[i], standing: true))
+            || PartlyStands(m, s, eightMan))];
 
     /// <summary>Each held panel's check for the log: a layout C column's bars showing and its gear, an A or B panel's header and
     /// bars (<see cref="Holds"/>).</summary>
@@ -610,12 +627,12 @@ public sealed class PartyPanelTracker
     const double GearHolds = 0.75;
 
     /// <summary>The kept panels' reads when every kept header stands (they are held again), else null.</summary>
-    IReadOnlyList<PanelRead>? KeptStand(Image img, PixelRect area, ClassAsk? classes)
+    IReadOnlyList<PanelRead>? KeptStand(Image img, PixelRect area, ClassAsk? classes, bool eightMan)
     {
         using var near = new PanelMask(img, Region(_kept, area));
         if (!_kept.All(s => BarsShow(near, s) && Edged(near, s) && Stands(near, s))) return null;   // the bars first: the gear match costs more
         (_spots, _below) = (_kept, _keptBelow);
-        return [.. _spots.Select(s => Read(near, s, classes))];
+        return [.. _spots.Select(s => Unread(near, s, Read(near, s, classes), eightMan))];
     }
 
     /// <summary>The panel's header where it was found: its colour inside its left end and not just outside it, and over half of
@@ -692,26 +709,8 @@ public sealed class PartyPanelTracker
         for (int i = 0; i < s.Bars.Count; i++)
         {
             var b = s.Bars[i];
-            // A teal bar is checked at its start only: it is the panel's longest bar's width (PartyPanelFinder.Widest), and a
-            // hurt member's lost HP past the fill is drawn dark (C_110.mp4 150 s: red 10 px of 45). Its first columns can be the
-            // frame's dark teal on some rows only (lc110_120: 0.29), so only the start's share and the column left of it count.
-            int from = s.Teal ? b.X0 : b.X0 + b.W * 2 / 5, to = s.Teal ? b.X0 + Math.Max(4, b.W / 4) : b.X1;
             ushort own = s.Teal ? fill : Own(m, b);   // once per bar: BarThere reads about a bar height squared of pixels
-            bool there = standing ? BarThere(m, b) && LeftEnd(m, b, fill, need)
-                : m.Share(from, b.Y0, to - 1, b.Y1, fill) >= need
-                    && (s.Teal ? Edges(m, b.X0, b.Y0, to, b.Y1, fill, 0, need) : LeftEnd(m, b, fill, need, own));
-            // A dead member's bar, or a hurt one whose see-through lost HP shows a dark scene, has no bar colour past its start
-            // (PartyPanelFinder.Faint; partypanel_ingame_test 78-86 s): a hurt one still by its left end (a panel moved sideways),
-            // a dead one by its emblem. An alive member at ~0% HP (belgardin 270–271 s bar 4, 273 s bar 3) shows an empty
-            // translucent bar with no dead emblem; while my panel's gear stands, its bright gold slot digit still marks the slot.
-            there = there || !s.Teal && PartyPanelFinder.Faint(m, b) && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own))
-                // Bar colour gone past its start (dead, drained, or a bright scene through the lost HP, as at 20 % over sky) while my
-                // panel's gear stands: icon layouts by class icon or death emblem + digit (user, 2026-12-10: the icon decides, not the
-                // bar), layouts without the icon box (B, Narrow) by digit. A bar whose start is still HP red, white or grey (Own) needs
-                // its left end too, so a live bar moved sideways isn't held here (HurtMemberHeldTests).
-                || !s.Teal && s.Mine && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own)) && gear?.Invoke(s) == true
-                    && (Emblems(s) ? PartyPanelFinder.IconShows(m, b) : PanelGlyphs.ReadMark(m, PartyPanelReader.MarkBox(b)).Digit is not null);
-            if (!there) return $"bar {i + 1}";
+            if (!BarStands(m, s, b, own, standing, gear)) return $"bar {i + 1}";
             // Bar colour where the bar ended: one made taller in place keeps its top left. Not while my panel's gear stands where it
             // was: a red scene under the last bar (세르카's fire at 92 s) is bar colour there, and the bars can't grow under a gear
             // that stayed (their height follows HUD 크기 with the gear's; party-gear-anchor.plan.md phase 2).
@@ -734,6 +733,113 @@ public sealed class PartyPanelTracker
         }
         int pitch = Pitch(s);
         return m.Share(last.X0 + last.W * 2 / 5, last.Y0 + pitch, last.X1 - 1, last.Y1 + pitch, s.Teal ? fill : Own(m, last)) < need ? null : "added";
+    }
+
+    /// <summary>One bar of a held panel still where it was (<see cref="Fails"/>'s test of it).</summary>
+    static bool BarStands(PanelMask m, PartyPanelReader.PanelSpot s, PanelBar b, ushort own, bool standing, Func<PartyPanelReader.PanelSpot, bool>? gear)
+    {
+        ushort fill = s.Teal ? (ushort)(PanelMask.TealFill | PanelMask.DimTeal | PanelMask.Grey) : PanelMask.Bar;
+        double need = s.Teal ? 0.6 : Held;
+        // A teal bar is checked at its start only: it is the panel's longest bar's width (PartyPanelFinder.Widest), and a
+        // hurt member's lost HP past the fill is drawn dark (C_110.mp4 150 s: red 10 px of 45). Its first columns can be the
+        // frame's dark teal on some rows only (lc110_120: 0.29), so only the start's share and the column left of it count.
+        int from = s.Teal ? b.X0 : b.X0 + b.W * 2 / 5, to = s.Teal ? b.X0 + Math.Max(4, b.W / 4) : b.X1;
+        bool there = standing ? BarThere(m, b) && LeftEnd(m, b, fill, need)
+            : m.Share(from, b.Y0, to - 1, b.Y1, fill) >= need
+                && (s.Teal ? Edges(m, b.X0, b.Y0, to, b.Y1, fill, 0, need) : LeftEnd(m, b, fill, need, own));
+        // A dead member's bar, or a hurt one whose see-through lost HP shows a dark scene, has no bar colour past its start
+        // (PartyPanelFinder.Faint; partypanel_ingame_test 78-86 s): a hurt one still by its left end (a panel moved sideways),
+        // a dead one by its emblem. An alive member at ~0% HP (belgardin 270–271 s bar 4, 273 s bar 3) shows an empty
+        // translucent bar with no dead emblem; while my panel's gear stands, its bright gold slot digit still marks the slot.
+        there = there || !s.Teal && PartyPanelFinder.Faint(m, b) && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own))
+            // Bar colour gone past its start (dead, drained, or a bright scene through the lost HP, as at 20 % over sky) while my
+            // panel's gear stands: icon layouts by class icon or death emblem + digit (user, 2026-12-10: the icon decides, not the
+            // bar), layouts without the icon box (B, Narrow) by digit. A bar whose start is still HP red, white or grey (Own) needs
+            // its left end too, so a live bar moved sideways isn't held here (HurtMemberHeldTests).
+            || !s.Teal && s.Mine && (own == PanelMask.Bar || LeftEnd(m, b, fill, need, own)) && gear?.Invoke(s) == true
+                && (Emblems(s) ? PartyPanelFinder.IconShows(m, b) : PanelGlyphs.ReadMark(m, PartyPanelReader.MarkBox(b)).Digit is not null);
+        return there;
+    }
+
+    // One slot not readable while the panel stands (user, 2026-12-13): 8-man content, my layout A panel only; B, C, the other
+    // party and 4-man content stay as they were. The header lit: a fade to a cutscene dims it, and nothing is read then.
+    bool Partial(PanelMask m, PartyPanelReader.PanelSpot s, bool eightMan) =>
+        eightMan && s is { Mine: true, Teal: false, Layout: PanelLayout.IconBarBuffs, Header: { } h }
+        && HeaderLit(m.Img, h.Rect) && (Stands(m, s) || GearStands(m.Img, s));
+
+    // Down only when it fails both tests: the left-end test of a held panel counts the away colour left of a bar (Own), so a dim
+    // red floor alone would take a live bar for lost.
+    bool Down(PanelMask m, PartyPanelReader.PanelSpot s, PanelBar b)
+    {
+        var own = Own(m, b);
+        return !BarStands(m, s, b, own, standing: true, x => GearStands(m.Img, x)) && !BarStands(m, s, b, own, standing: false, x => GearStands(m.Img, x));
+    }
+
+    // Half the slots or more still read: with most of them lost, it is no panel to read.
+    bool PartlyStands(PanelMask m, PartyPanelReader.PanelSpot s, bool eightMan) =>
+        Partial(m, s, eightMan) && s.Bars.Count(b => Down(m, s, b)) is var down && down > 0 && down * 2 <= s.Bars.Count;
+
+    // What each slot of my panel last read, by its bar: a slot not readable keeps its number, class and place.
+    readonly List<(PanelBar Bar, PanelSlotRead Slot)> _seen = [];
+
+    void Note(PartyPanelReader.PanelSpot s, PanelRead r)
+    {
+        if (!s.Mine || s.Teal || r.Slots.Count != s.Bars.Count) return;
+        for (int i = 0; i < s.Bars.Count; i++)
+        {
+            if (r.Slots[i].Number is null) continue;
+            var bar = s.Bars[i];
+            _seen.RemoveAll(x => SameSlot(x.Bar, bar));
+            _seen.Add((bar, r.Slots[i]));
+        }
+    }
+
+    /// <summary>The read with no HP for each slot read before whose bar no longer stands (the caller keeps its last, dimmed),
+    /// its number and class as last seen: also a bar a search placed, as a bright cover reads as an empty one. A first read is
+    /// taken as found, and the death emblem and the away bar say what they are.</summary>
+    PanelRead Unread(PanelMask m, PartyPanelReader.PanelSpot s, PanelRead r, bool eightMan)
+    {
+        if (r.Slots.Count != s.Bars.Count || !Partial(m, s, eightMan)) return r;
+        return r with
+        {
+            Slots = [.. r.Slots.Select((slot, i) =>
+            {
+                var bar = s.Bars[i];
+                if (slot.Dead || slot.Away || _seen.FirstOrDefault(x => SameSlot(x.Bar, bar)).Slot is not { } was || !Down(m, s, bar)) return slot;
+                return slot with { Number = was.Number, Leader = was.Leader, Support = was.Support, Class = was.Class, Hp = null, Fill = null, Bar = null };
+            })],
+        };
+    }
+
+    /// <summary>Something of a slot's member left while its bar can't be read: its slot digit, bright or dim, or the death
+    /// emblem or a class icon in its icon box. Any one of them (<see cref="PartyPanelFinder.IconShows"/> asks the digit and the
+    /// icon both; a cover over the bar takes the digit with it).</summary>
+    static bool SlotShows(PanelMask m, PanelBar b)
+    {
+        var mark = PartyPanelReader.MarkBox(b);
+        if (PanelGlyphs.ReadMark(m, mark).Digit is not null
+            || PartyPanelReader.BarGround(m, mark) && PanelGlyphs.ReadMark(m, mark, dim: true).Digit is not null) return true;
+        int h = b.H;
+        var box = new PixelRect((int)Math.Round(b.X0 - 2.1 * h), (int)Math.Round(b.Y0 - 0.73 * h), (int)Math.Round(2.1 * h), (int)Math.Round(2.1 * h));   // layout A's icon, as the slot read places it
+        return DeadCheck.IsDead(m.Img, box) || PartyIcons.Read(m.Img, box).Class is not null;
+    }
+
+    /// <summary>A find of my panel with fewer slots than the kept one under the same header: each kept slot it left out stays
+    /// while its bar stands, or its class icon, death emblem or digit shows (user, 2026-12-13). A member who left shows none.</summary>
+    void KeepShown(PanelMask m, bool eightMan)
+    {
+        for (int i = 0; i < _spots.Count; i++)
+        {
+            var found = _spots[i];
+            if (found.Header is not { } fh) continue;
+            var kept = _kept.FirstOrDefault(k => k.Mine == found.Mine && k.Layout == found.Layout && k.Header is { } kh
+                && Math.Abs(kh.Rect.X - fh.Rect.X) <= 3 && Math.Abs(kh.Rect.Y - fh.Rect.Y) <= 3);
+            if (kept is null || !Partial(m, kept, eightMan)) continue;
+            var back = kept.Bars.Where(b => !found.Bars.Any(f => SameSlot(b, f)) && (!Down(m, kept, b) || SlotShows(m, b))).ToList();
+            if (back.Count == 0) continue;
+            _spots[i] = found with { Bars = [.. found.Bars.Concat(back).OrderBy(b => b.Y0)] };
+            _below[i] = [.. _spots[i].Bars.Select(b => Below(m, _spots[i], b))];
+        }
     }
 
     /// <summary>The colours that count as an A or B bar past its own rect (left of it, under it, a bar added below): a live member's

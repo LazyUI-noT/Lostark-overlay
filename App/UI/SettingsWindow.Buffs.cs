@@ -15,7 +15,7 @@ public partial class SettingsWindow
     void FillBuffs()
     {
         var b = _s.Buffs;
-        var p = Refill(_secBuffs, "버프 막대", "내 버프 줄에서 공증, 아덴피증, 초각스 피증, 초각성기 뎀증을 찾아 남은 시간을 막대로 보여 줍니다. 낙인은 보스 체력바 아래 디버프 줄에서 찾고, 보이는 동안 막대를 가득 채웁니다. 파티원에게는 보내지 않습니다. 모두 끄면 버프 줄을 읽지 않습니다.");
+        var p = Refill(_secBuffs, "버프 막대", "내 버프 줄에서 공증, 아덴피증, 초각스 피증, 초각성기 뎀증을 찾아 남은 시간을 막대로 보여 줍니다. 낙인은 보스 체력바 아래 디버프 줄에서 찾고, 보이는 동안 막대를 가득 채웁니다. 파티원에게는 보내지 않습니다. 모두 끄면 버프 줄을 읽지 않습니다. 낙인만은 DPS 미터기를 켜 두면 계속 읽고, 낙인의 표시에서 읽지 않음을 고르면 멈춥니다.");
         _buffHeads.Clear();
         _debuffHeads.Clear();
         p.Children.Add(Defaulted(HelpRow("모든 버프", "버프 막대 모두에 적용됩니다. 막대마다는 아래에서 켜기 / 끄기만 고릅니다.", BuffAutoCheck()),
@@ -44,12 +44,19 @@ public partial class SettingsWindow
             var more = Stack([Defaulted(ColorRow(Label("색"), i.Color, v => b.Edit(k).Color = v, swatch: false), s => s.Buffs.Of(k).Color, (s, v) => s.Buffs.Edit(k).Color = v),
                 .. BuffSizeSliders(k)]);
             void Show(bool on) => (label.Visibility, flash.Visibility, more.Visibility) = (Shown(on && timed), Shown(on && timed), Shown(on));
-            Show(i.Visible);
+            Show(b.Shows(k));
             p.Children.Add(_buffHeads[k] = SubHeading(name));
             // One ↺ for 표시 · 남은 초 · 깜빡임; 이 캐릭터에서 숨김 is the character's, not a default to put back.
-            p.Children.Add(Defaulted(Row("표시", BuffShowCombo(k, Show), BuffHideHere(k), label, flash),
-                s => (s.Buffs.Of(k).Visible, s.Buffs.Of(k).ShowLabel, s.Buffs.EndFlash(k)),
-                (s, v) => { var e = s.Buffs.Edit(k); bool f; (e.Visible, e.ShowLabel, f) = v; e.EndFlash = f == new BuffSettings().EndFlash(k) ? null : f; }));
+            p.Children.Add(Defaulted(BuffShowRow(k, Show, BuffHideHere(k), label, flash),
+                s => (s.Buffs.Of(k).Visible, s.Buffs.Of(k).ShowLabel, s.Buffs.EndFlash(k), k == BuffKind.낙인 && s.Buffs.BrandOff),
+                (s, v) =>
+                {
+                    var e = s.Buffs.Edit(k);
+                    bool f, off;
+                    (e.Visible, e.ShowLabel, f, off) = v;
+                    e.EndFlash = f == new BuffSettings().EndFlash(k) ? null : f;
+                    if (k == BuffKind.낙인) s.Buffs.BrandOff = off;
+                }));
             p.Children.Add(more);
         }
 

@@ -45,7 +45,7 @@ internal sealed class SectionFold
             if (entry.Panel is CardStack cards)
             {
                 cards.HidesLeadHeading = true;   // the header names the section, and shows its main switch
-                void Take() => header.SetSwitch(cards.HeaderSwitch);
+                void Take() { header.SetSwitch(cards.HeaderSwitch); header.Lit = cards.IsOn; }
                 Take();
                 cards.HeaderSwitchChanged += Take;
                 void Help() => header.Help = cards.LeadHelp;   // a refill puts the heading back after this header was built
@@ -59,6 +59,7 @@ internal sealed class SectionFold
                 Open(next, animate: true);
                 _opened(next);
             };
+            header.Lit ??= true;
             var host = new Border { BorderThickness = new(0, 1, 0, 0), Child = new StackPanel { Children = { header, body } } };
             host.SetResourceReference(Border.BorderBrushProperty, Themes.StrokeBrushKey);
             Root.Children.Add(host);
@@ -90,6 +91,16 @@ internal sealed class SectionFold
             }
             if (animate) UiMotion.Slide(body, open, Done);
             else { body.Visibility = open ? Visibility.Visible : Visibility.Collapsed; Done(); }
+        }
+    }
+
+    /// <summary>The headers' colour and folded summaries again, after an edit or another 편집 중 pick.</summary>
+    public void RefreshLit()
+    {
+        foreach (var (entry, header, _) in _parts)
+        {
+            header.Lit = (entry.Panel as CardStack)?.IsOn ?? true;
+            header.Summary = header.Open ? "" : entry.Summary?.Invoke() ?? "";
         }
     }
 

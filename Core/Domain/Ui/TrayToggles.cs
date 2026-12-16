@@ -42,7 +42,7 @@ public static class TrayToggles
                 var hidden = ClassProfiles.EditWindows(s, ClassProfiles.ActiveKey(s)).Buffs;
                 if (!on) { hidden.UnionWith(Enum.GetValues<BuffKind>()); break; }
                 hidden.Clear();
-                if (!Enum.GetValues<BuffKind>().Any(k => s.Buffs.Of(k).Visible))   // off for everyone: on comes back with every bar
+                if (!Enum.GetValues<BuffKind>().Any(s.Buffs.Shows))   // off for everyone: on comes back with every bar
                     foreach (var k in Enum.GetValues<BuffKind>()) s.Buffs.Edit(k).Visible = true;
                 break;
             case OverlayPart.Gauge:
@@ -93,7 +93,7 @@ public static class TrayToggles
     public static bool Reads(Settings s, OverlayPart part) => part switch
     {
         OverlayPart.Skills or OverlayPart.Gauge => s.Overlay.SkillRead,
-        OverlayPart.Buffs => Enum.GetValues<BuffKind>().Any(k => s.Buffs.Of(k).Visible),
+        OverlayPart.Buffs => Enum.GetValues<BuffKind>().Any(s.Buffs.Shows) || MeterSettings.BrandRead(s),   // the row is read for 낙인 too
         OverlayPart.Judgment => s.Judgment.On(s.ActiveCharacter),
         OverlayPart.Meter => s.Meter.On,
         OverlayPart.Amsu => s.Amsu.On,

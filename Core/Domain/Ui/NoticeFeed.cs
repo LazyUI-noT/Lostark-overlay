@@ -11,6 +11,7 @@ public enum NoticeTopic
     Party, PartyPanel,
     Profile, Capture, Reread,
     App,
+    BestRecord,   // picked by its own switch, never in the saved set (NoticeOverlaySettings.BestRecord)
 }
 
 /// <param name="AfterFight">Fight-related: kept through a fight (with 전투 중에도 표시 off) and shown at its end; else dropped.</param>
@@ -31,6 +32,7 @@ public static class NoticeTopics
         new(NoticeTopic.RaidEntered, "레이드", "레이드 입장", true, false),
         new(NoticeTopic.Gate, "레이드", "관문 인식", false, true),
         new(NoticeTopic.HomeworkDone, "레이드", "숙제 완료", false, true),
+        new(NoticeTopic.BestRecord, "레이드", "최고 DPS 기록 바뀜", true, true),
         new(NoticeTopic.Party, "파티", "파티 공유", false, false),
         new(NoticeTopic.PartyPanel, "파티", "파티 창 못 찾음", false, true),
         new(NoticeTopic.Profile, "기타", "프로필 전환", true, false),
@@ -40,7 +42,8 @@ public static class NoticeTopics
         new(NoticeTopic.App, "기타", "앱 알림 (오류 · 업데이트 · 단축키 · 테스트 모드)", true, true),
     ];
 
-    public static IEnumerable<NoticeTopic> Defaults => All.Where(t => t.Default).Select(t => t.Topic);
+    /// <summary>What the saved set starts from; not <see cref="NoticeTopic.BestRecord"/>, which has its own switch.</summary>
+    public static IEnumerable<NoticeTopic> Defaults => All.Where(t => t.Default && t.Topic != NoticeTopic.BestRecord).Select(t => t.Topic);
 
     public static NoticeTopicInfo Of(NoticeTopic topic) => All.First(t => t.Topic == topic);
 }

@@ -11,7 +11,7 @@ public enum Scope { Profile, Class, Global, Character }
 public static class ScopeMarks
 {
     public const string Skills = "스킬창", Gauge = "아덴 게이지", Judgment = "단심", Buffs = "버프 줄", Amsu = "암수", Durability = "내구도", Meter = "DPS 미터기",
-        Raid = "레이드", Support = "서포터 보조", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이", Records = "원정대 · 타임라인";
+        Raid = "레이드", Support = "서포터 보조", Party = "파티 공유", PartyMembers = "파티원 모양", Character = "직업 인식", NonCombat = "캐릭 정보 오버레이", AppCard = "앱 설정 오버레이", Notices = "알림 오버레이", Records = "타임라인";
 
     /// <summary>A checkbox's label is keyed with this in front, so a checkbox and a row sharing a label (기타) get their own marks.</summary>
     const string CheckPrefix = "[v] ";
@@ -86,7 +86,8 @@ public static class ScopeMarks
             // 스킬 사용 횟수 (스킬, 표시 이름, 그래프 범위 따라 세기) is per 직업각인 in each profile (OverlayProfile.MeterSkills, user 2026-12-02).
             [(Meter, "미터기 읽기")] = new Dictionary<string, Scope>
             {
-                ["버프 적용률 표시"] = Scope.Profile, ["스킬"] = Scope.Class, ["표시 이름"] = Scope.Class, [CheckPrefix + "그래프 범위 따라 세기"] = Scope.Class,
+                ["버프 적용률 표시"] = Scope.Profile, ["표시할 버프"] = Scope.Profile, [CheckPrefix + "공증"] = Scope.Profile, [CheckPrefix + "낙인"] = Scope.Profile,
+                [CheckPrefix + "아덴 피증"] = Scope.Profile, [CheckPrefix + "초각스 피증"] = Scope.Profile, ["스킬"] = Scope.Class, ["표시 이름"] = Scope.Class, [CheckPrefix + "그래프 범위 따라 세기"] = Scope.Class,
             },
             // 오버레이 표시's 자동일 때, one per profile (OverlayProfile.Shows).
             [("기능 맵", "기능 맵")] = new Dictionary<string, Scope> { ["자동일 때"] = Scope.Profile },
@@ -97,13 +98,11 @@ public static class ScopeMarks
             // 암수 is a 직업각인 look, its 읽기 빈도 and 암흑수류탄 읽기 one for all (user, 2026-12-02; ProfileEntry.ApplyTo keeps the live ones).
             [(Amsu, Amsu)] = new Dictionary<string, Scope> { [CheckPrefix + "암흑수류탄 읽기"] = Scope.Global, ["읽기 빈도"] = Scope.Global, ["폭탄 찾기"] = Scope.Global },
             [(Durability, Durability)] = new Dictionary<string, Scope> { ["내구도 인식"] = Scope.Global },
-            // 구간 비교 (Settings.Phases, one per profile): its switch and T1–T3's look. A gate line's 단계 and 알림 are the page's one for all.
+            // 구간 비교 (Settings.Phases, one per profile): its switch, the look of all lines and the clock.
             [(Records, Records)] = new Dictionary<string, Scope>
             {
                 [CheckPrefix + "구간 비교"] = Scope.Profile,
-                ["T1 색"] = Scope.Profile, ["T1 선 모양"] = Scope.Profile, ["T1 두께"] = Scope.Profile, [CheckPrefix + "T1 표시"] = Scope.Profile, [CheckPrefix + "T1 구간 계산"] = Scope.Profile,
-                ["T2 색"] = Scope.Profile, ["T2 선 모양"] = Scope.Profile, ["T2 두께"] = Scope.Profile, [CheckPrefix + "T2 표시"] = Scope.Profile, [CheckPrefix + "T2 구간 계산"] = Scope.Profile,
-                ["T3 색"] = Scope.Profile, ["T3 선 모양"] = Scope.Profile, ["T3 두께"] = Scope.Profile, [CheckPrefix + "T3 표시"] = Scope.Profile, [CheckPrefix + "T3 구간 계산"] = Scope.Profile,
+                ["선 색"] = Scope.Profile, ["선 모양"] = Scope.Profile, ["선 두께"] = Scope.Profile, [CheckPrefix + "구간마다 0:00부터"] = Scope.Profile,
             },
         };
 

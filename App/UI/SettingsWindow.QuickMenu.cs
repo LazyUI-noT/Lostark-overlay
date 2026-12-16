@@ -1,3 +1,4 @@
+using GaugeOverlay.App.Platform;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -70,6 +71,7 @@ public partial class SettingsWindow
             PlacementTarget = over, Placement = PlacementMode.MousePoint, StaysOpen = true, AllowsTransparency = true,
             Child = QuickMenuCard(),
         };
+        WindowStyles.FollowCapturePopup(_quickMenu);   // over an in-game window it follows 방송·캡처에서 숨김; over 설정 it doesn't
         _quickMenu.IsOpen = true;
     }
 

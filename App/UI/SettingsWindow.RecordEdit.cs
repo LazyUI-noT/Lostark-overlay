@@ -128,7 +128,15 @@ public partial class SettingsWindow
                     try { test.Erase(name); }   // moved, not deleted: no copy in the 휴지통
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { real.Erase(moved); throw; }   // not in both lists
                 });
-            else RecordAction(() => store?.Edit(name, edited, _s.RecordKeep));
+            else RecordAction(() =>
+            {
+                if (store is null) return;
+                var written = store.Edit(name, edited, _s.RecordKeep);
+                var picks = MeterCompare.Renamed(_s.MeterCompare, r, name, edited, written);   // a new class is a new file name
+                if (picks.GetValueOrDefault(MeterCompare.Key(edited.Character ?? "", edited.Gate ?? "", edited.Difficulty)) != written) return;
+                _s.MeterCompare = picks;
+                Changed();
+            });
             if (homework) Homework!.Edited(r, edited);
         };
 

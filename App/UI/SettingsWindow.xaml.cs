@@ -190,6 +190,7 @@ public partial class SettingsWindow : Window
         RefreshInspector();
         RefreshPlacement();   // the canvas card's ticks: another profile, an undo
         ResetBaseline();   // an edit from elsewhere (tray, first run, undo) is where the next step starts
+        _fold?.RefreshLit();   // a section with no header switch hears of the change only here
         RefreshRailOrbs();
     }
 
@@ -204,7 +205,6 @@ public partial class SettingsWindow : Window
         FillDetect();
         FillDisplay();
         FillApart();
-        Collect(GaugeBox);
         FillGauge();
         FillConnect();
         FillOrder();

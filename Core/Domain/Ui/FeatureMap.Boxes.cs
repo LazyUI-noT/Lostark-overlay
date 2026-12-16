@@ -204,7 +204,7 @@ public static partial class FeatureMap
         "skillview" => !s.Overlay.SkillRead ? BoxState.Off : TrayToggles.IsShown(s, OverlayPart.Skills) ? BoxState.On : BoxState.Hidden,
         "aden" => TrayToggles.IsShown(s, OverlayPart.Gauge) ? BoxState.On : BoxState.Hidden,
         "judg" => TrayToggles.State(s, OverlayPart.Judgment),
-        "buff" => !Enum.GetValues<BuffKind>().Any(k => s.Buffs.Of(k).Visible) ? BoxState.Off
+        "buff" => !TrayToggles.Reads(s, OverlayPart.Buffs) ? BoxState.Off
             : TrayToggles.IsShown(s, OverlayPart.Buffs) ? BoxState.On : BoxState.Hidden,
         "g-jeonbun" => On(s.Meter.On),
         "boss" => !s.Raids.BossHpRead ? BoxState.Off : s.Raids.BossHpEasy ? BoxState.On : BoxState.Hidden,

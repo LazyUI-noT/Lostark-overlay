@@ -1,27 +1,38 @@
 namespace GaugeOverlay.Core.Domain;
 
+/// <summary>Which saved fight is compared with (user, 2026-12-15), one for all: per character × raid · gate · difficulty, the
+/// newest clear (최근), the clear with the highest DPS (최고DPS), or the one the user pressed (선택,
+/// <see cref="Settings.MeterCompare"/>).</summary>
+public enum CompareMode { 최근, 최고DPS, 선택 }
+
 /// <summary>The meter's 비교 line (lostark-api.plan.md phase 6): a saved fight of the same raid (<see cref="Timeline.SameRaid"/>)
-/// and character, its my-DPS drawn dashed under my live line on the same 전분 seconds. 자동 = the most recent, failed fights
-/// included; 선택 = one ticked 실시간 비교 in the list, kept per character × raid (<see cref="Settings.MeterCompare"/>) until
-/// 「자동으로」. Pure.</summary>
+/// and character, its my-DPS drawn dashed under my live line on the same 전분 seconds. Which one is the
+/// <see cref="CompareMode"/>'s; the list's gold icon, the timeline's ★ and its gold ring follow the same choice. Pure.</summary>
 public static class MeterCompare
 {
-    public enum Kind { 자동, 선택 }
-
     /// <summary>The <see cref="Settings.MeterCompare"/> key of a character's raid.</summary>
     public static string Key(string character, string gate, string? difficulty) => $"{character}|{gate}|{difficulty}";
 
-    /// <summary>The fight to compare with: <paramref name="chosen"/> (the one ticked 비교 in the list) while it is still a
-    /// candidate, else the most recent one while 실시간 비교 is on (<paramref name="newest"/>, user 2026-12-06); null with no
-    /// character, no gate or no candidate (then no line and no label).</summary>
-    public static (string File, FightRecord Record, Kind How)? Pick(IReadOnlyList<(string File, FightRecord Record)> records,
-        string? character, string? gate, string? difficulty, string? chosen, bool newest = true)
+    /// <summary>The fight to compare with: in 선택 <paramref name="chosen"/> (the one pressed) while it is still a candidate, else
+    /// the <see cref="Best{T}"/> clear; null with no character, no gate or nothing that fits (then no line and no label).</summary>
+    public static (string File, FightRecord Record)? Pick(IReadOnlyList<(string File, FightRecord Record)> records,
+        string? character, string? gate, string? difficulty, string? chosen, CompareMode mode)
     {
         if (string.IsNullOrEmpty(character) || string.IsNullOrEmpty(gate)) return null;
-        var candidates = records.Where(x => x.Record.Character == character && x.Record.Gate == gate && x.Record.Difficulty == difficulty).ToList();
-        if (chosen is not null && candidates.FirstOrDefault(x => x.File == chosen) is { Record: not null } picked) return (picked.File, picked.Record, Kind.선택);
-        if (!newest) return null;
-        return candidates.OrderByDescending(x => x.Record.StartedAt).FirstOrDefault() is { Record: not null } last ? (last.File, last.Record, Kind.자동) : null;
+        var candidates = records.Where(x => x.Record.Character == character && x.Record.Gate == gate && x.Record.Difficulty == difficulty);
+        if (mode != CompareMode.선택)
+            return Best(candidates.Where(x => x.Record.Cleared == true).OrderByDescending(x => x.Record.StartedAt), mode);
+        return candidates.FirstOrDefault(x => x.File == chosen) is { Record: not null } picked ? picked : null;
+    }
+
+    /// <summary>A 자동 choice among clears given newest first: the first (최근), or the one where my DPS ended highest (최고DPS,
+    /// the newer of two alike; a fight without my figures is none).</summary>
+    internal static (string File, FightRecord Record)? Best(IOrderedEnumerable<(string File, FightRecord Record)> clears, CompareMode mode)
+    {
+        var best = mode == CompareMode.최고DPS
+            ? clears.Select(x => (Fight: x, Dps: Timeline.MyDps(x.Record))).Where(x => x.Dps is not null).OrderByDescending(x => x.Dps).Select(x => x.Fight)   // stable: the newer first
+            : clears.AsEnumerable();
+        return best.FirstOrDefault() is { Record: not null } found ? found : null;
     }
 
     /// <summary>My DPS per 전분 second in <paramref name="r"/>, in time order: the samples are on the 전분 timer, as the live graph.</summary>
@@ -55,16 +66,30 @@ public static class MeterCompare
     public static Dictionary<string, string> Choose(IReadOnlyDictionary<string, string> picks, FightRecord r, string file) =>
         new(picks) { [KeyOf(r)] = file };
 
-    /// <summary>The file the meter compares with for <paramref name="r"/>'s character × gate × difficulty: its pick, else the
-    /// newest while <paramref name="newest"/> (실시간 비교 on).</summary>
-    public static string? InUse(IReadOnlyList<(string File, FightRecord Record)> records, IReadOnlyDictionary<string, string> picks, FightRecord r, bool newest = true) =>
-        CanChoose(r) ? Pick(records, r.Character, r.Gate, r.Difficulty, picks.GetValueOrDefault(KeyOf(r)), newest)?.File : null;
+    /// <summary>Every file of <paramref name="records"/> (one store's) the meter would compare with now, one per character × gate ×
+    /// difficulty at most.</summary>
+    public static IReadOnlySet<string> InUse(IReadOnlyList<(string File, FightRecord Record)> records, IReadOnlyDictionary<string, string> picks, CompareMode mode) =>
+        records.Where(x => CanChoose(x.Record)).GroupBy(x => (x.Record.Character!, x.Record.Gate!, x.Record.Difficulty))
+            .Select(g => Pick([.. g], g.Key.Item1, g.Key.Item2, g.Key.Difficulty, picks.GetValueOrDefault(Key(g.Key.Item1, g.Key.Item2, g.Key.Difficulty)), mode)?.File)
+            .OfType<string>().ToHashSet();
 
-    /// <summary>The list's 실시간 비교 clicked on a fight (user, 2026-12-08: the list's tick is the meter's pick only; timeline
+    /// <summary>The list's compare icon pressed on a fight: during a 자동 choice it turns to 선택 with that fight; in 선택 it is
+    /// <see cref="Toggle"/>. A fight without its character or gate changes nothing.</summary>
+    public static (CompareMode Mode, Dictionary<string, string> Picks) Press(CompareMode mode, IReadOnlyDictionary<string, string> picks, FightRecord r, string name) =>
+        !CanChoose(r) ? (mode, new(picks))
+        : mode == CompareMode.선택 ? (mode, Toggle(picks, r, name))
+        : (CompareMode.선택, Choose(picks, r, name));
+
+    /// <summary>A press in 선택 (user, 2026-12-08: the list's tick is the meter's pick only; timeline
     /// 비교 lives on the timeline page): the picked fight lets go, another becomes its character × raid's pick, in a new map.
     /// <paramref name="name"/>: the fight's file in its store.</summary>
     public static Dictionary<string, string> Toggle(IReadOnlyDictionary<string, string> picks, FightRecord r, string name) =>
         IsChosen(picks, r, name) ? Auto(picks, r) : CanChoose(r) ? Choose(picks, r, name) : new(picks);
+
+    /// <summary>A saved fight written anew under another file name (편집): a pick on it follows while it is of the same character and
+    /// raid. A new map.</summary>
+    public static Dictionary<string, string> Renamed(IReadOnlyDictionary<string, string> picks, FightRecord before, string oldName, FightRecord after, string newName) =>
+        IsChosen(picks, before, oldName) && CanChoose(after) && KeyOf(after) == KeyOf(before) ? Choose(picks, after, newName) : new(picks);
 
     /// <summary>The raid's pick dropped, in a new map.</summary>
     public static Dictionary<string, string> Auto(IReadOnlyDictionary<string, string> picks, FightRecord r)
@@ -75,8 +100,8 @@ public static class MeterCompare
     }
 
     /// <summary>The text beside the graph.</summary>
-    public static string Label(Kind how) => $"비교 · {how}";
+    public static string Label(CompareMode how) => $"비교 · {(how == CompareMode.최고DPS ? "최고 DPS" : how.ToString())}";
 }
 
 /// <summary>What the meter's graph draws for 비교: the saved fight's my-DPS and how it was picked.</summary>
-public sealed record MeterGhost(IReadOnlyList<(TimeSpan At, long Dps)> Points, MeterCompare.Kind How);
+public sealed record MeterGhost(IReadOnlyList<(TimeSpan At, long Dps)> Points, CompareMode How);

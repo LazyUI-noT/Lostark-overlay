@@ -57,7 +57,7 @@ public static class Strings
         // Rail areas
         ["즐겨찾기"] = "Favorites",
         ["기능 맵"] = "Feature Map",
-        ["원정대 · 타임라인"] = "Roster · Timeline",
+        ["타임라인"] = "Timeline", ["원정대"] = "Roster",
         ["인게임 설정"] = "In-Game Settings",
         ["화면 인식 설정"] = "Screen Detection",
         ["직업 인식"] = "Class Detection",

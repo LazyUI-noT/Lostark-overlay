@@ -3,7 +3,7 @@ namespace GaugeOverlay.Core.Domain;
 /// <summary>The fights' order (user, 2026-12-07): 날짜순, 순서: DPS/찬조, 기여도 %, 전투력.</summary>
 public enum RecordOrder { Date, Dps, Share, Power }
 
-/// <summary>원정대 · 타임라인's sort buttons (roster-timeline.plan.md). Every order but <see cref="RecordOrder.Date"/> puts one role's
+/// <summary>타임라인's sort buttons (roster-timeline.plan.md). Every order but <see cref="RecordOrder.Date"/> puts one role's
 /// fights first (dealers unless the button was flipped), then within it the highest value first; a fight without the value
 /// goes last in its role; ties, and 날짜순, newest first. Pure.</summary>
 public static class RecordSort

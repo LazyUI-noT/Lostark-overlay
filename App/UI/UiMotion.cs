@@ -111,6 +111,20 @@ static class UiMotion
         if (On) e.BeginAnimation(UIElement.OpacityProperty, Eased(FlashFrom, 1, FlashTime));
     }
 
+    /// <summary>The search ring (user, 2026-12-13): a slow blink, once a second, until it is removed; steady with motion off.
+    /// Never under <see cref="BlinkLow"/>, so it can be found at any moment.</summary>
+    const double BlinkLow = 0.3;
+    static readonly TimeSpan BlinkHalf = TimeSpan.FromMilliseconds(500);
+    const int BlinkFrames = 20;
+
+    public static void Blink(UIElement e)
+    {
+        if (!On) return;
+        var blink = new DoubleAnimation(1, BlinkLow, BlinkHalf) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(blink, BlinkFrames);   // it runs for as long as the ring is up
+        e.BeginAnimation(UIElement.OpacityProperty, blink);
+    }
+
     /// <summary>system.md "Motion", button press: scale 0.98, 100 ms down, 160 ms back on release.</summary>
     const double PressScale = 0.98;
     static readonly TimeSpan PressDown = TimeSpan.FromMilliseconds(100), PressUp = TimeSpan.FromMilliseconds(160);

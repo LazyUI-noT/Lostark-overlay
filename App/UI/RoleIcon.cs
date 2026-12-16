@@ -5,7 +5,7 @@ using GaugeOverlay.Core.Domain;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>The game's role marks, drawn (user, 2026-12-07): crossed swords for 딜러, a cross for 서포터. Used by the 원정대 · 타임라인
+/// <summary>The game's role marks, drawn (user, 2026-12-07): crossed swords for 딜러, a cross for 서포터. Used by the 타임라인
 /// page's 전투력 and the 정렬 buttons 기여도 % and 전투력; the 게임 메뉴's tags write the same pair as ⚔ / ✚ (HomeworkWindow).</summary>
 static class RoleIcon
 {

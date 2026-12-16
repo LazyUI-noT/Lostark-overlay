@@ -44,6 +44,10 @@ public partial class App
 
         bool CardOn => _settings.StatusCard && !GameWindow.TestMode;
 
+        /// <summary>The app's own windows are in the frames it reads: 방송·캡처에서 숨김 off and the source is Desktop Duplication
+        /// (Windows 10, or WGC refused), which sees whatever is on top.</summary>
+        bool ReadsSeeOverlays => !_settings.Overlay.ExcludeFromCapture && !_engine.CapturesWindowAlone;
+
         /// <summary>Every read is ✓ and no size is ✗ now (<see cref="SettingsCard.AllSeen"/>).</summary>
         bool AllSeenNow() => SettingsCard.AllSeen(CardView(_latest?.Sizes, GameWindow.ClientRect(GameWindow.Find()) ?? PrimaryWorkArea(), Clock.Now()));
 
@@ -102,7 +106,7 @@ public partial class App
             {
                 _card ??= new StatusCardWindow(_settings);
                 var view = GameWindow.ClientRect(GameWindow.Find()) ?? PrimaryWorkArea();
-                _card.Show(CardView(marks, view, now), view, _latest?.DetectAreas.GetValueOrDefault("g-jeonbun") is { Width: > 0 } panel ? panel : null);
+                _card.Show(CardView(marks, view, now), view, _latest?.DetectAreas.GetValueOrDefault("g-jeonbun") is { Width: > 0 } panel ? panel : null, ReadsSeeOverlays);
             }
             else if (was) _card?.Hide(atOnce: !calm || !screen);
             _statusTimer.IsEnabled = _cardState.Busy;

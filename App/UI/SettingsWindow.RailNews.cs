@@ -88,6 +88,7 @@ public partial class SettingsWindow
         }
         Add(AreaHomework, _s.Homework.Characters.Select(c => $"char:{c.Name}"));
         Add(AreaHomework, _s.Homework.Order.Select((name, place) => $"place:{place}:{name}"));
+        Add(AreaRecords, _bests.Select(b => RailNews.BestPrefix + b.Id));
         return now;
     }
 

@@ -101,6 +101,11 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     double? _leftFrom;
     List<RecordSpan> _leftOut = [];
 
+    /// <summary>The engine reads 낙인 now, set by the app before each <see cref="Step"/> and <see cref="ObserveMine"/>: a fight
+    /// is saved as read (<see cref="FightRecord.BrandRead"/>) only if it was on from its first second to its last.</summary>
+    public bool BrandRead { get; set; }
+    bool _brandMissed;
+
     /// <summary>I play a support: my own dead time stays in 버프 적용률, so the tint leaves nothing out (user, 2026-11-11).</summary>
     public bool Support { get; set; }
 
@@ -127,10 +132,12 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
     {
         Casts(snap, now);
         Bombs(snap, now);   // before the buffs' guard: with every buff bar hidden the snapshot has no buffs, but the bombs still count
-        if (snap.Buffs.Length != _buffs.Length) return;
+        if (_started && !_stopped && !BrandRead) _brandMissed = true;   // switched between two timer moves
+        // Empty: the row isn't read at all (every read of it is off, Engine._buffsOn; a hidden HUD or a cutscene keeps the full
+        // list), so nothing is up: a window left open would run to the fight's end and into the later ones.
         foreach (var kind in Windows)
         {
-            bool on = snap.Buffs[(int)kind].Active;
+            bool on = (int)kind < snap.Buffs.Length && snap.Buffs[(int)kind].Active;
             if (on != _buffs[(int)kind]) Hold(now, Me, on ? RecordEventKind.버프시작 : RecordEventKind.버프끝, (int)kind);
             _buffs[(int)kind] = on;
         }
@@ -204,7 +211,9 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
         {
             if (!_started && !InRaid) return null;
             if (_stopped && _started) _phases.Add(before);   // a stop before the fight (the preparation) is no phase
+            if (!_started) _brandMissed = false;
             if (!_started) (_started, _startedAt, _gate, _startedOn, _rejoined, _diedIn, Part) = (true, wall, gate, now, _diedIn == c.Fight, null, Part + 1);
+            _brandMissed |= !BrandRead;
             _stopped = false;
             _dead = false;
             _tintMoves = status.Tinted(now) ? _tintMoves + 1 : 0;   // the bar tinted over several timer moves: a death, not what a clear's stop brings
@@ -377,7 +386,7 @@ public sealed class FightRecorder(int maxEntries = FightRecorder.MaxEntries)
         var r = new FightRecord(_startedAt, _gate, end, _phases, Me, MyClass, MySubclass,
             [.. _members.Values], _samples, _boss, _events, Cleared: cleared, AmsuOn: AmsuOn, Assumed: _leftOut.Count > 0 ? _leftOut : null,
             Mates: _mates.Any(m => m is not null) ? _mates : null, Proof: _proof,
-            Places: _places.Count > 0 ? _places : null, Cutscenes: cutscenes.Count > 0 ? cutscenes : null);
+            Places: _places.Count > 0 ? _places : null, Cutscenes: cutscenes.Count > 0 ? cutscenes : null, BrandRead: !_brandMissed);
         _proof = null;
         (_events, _samples, _boss, _phases, _members, _gate, _hpSeen, _leftOut, _leftFrom) = ([], [], [], [], [], null, null, [], null);
         (_places, _placeLast) = ([], null);

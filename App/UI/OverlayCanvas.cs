@@ -10,7 +10,7 @@ using GaugeOverlay.Core.Domain;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>What was picked on the canvas. <c>Kind</c>: "Skills", "BuffBar", "Gauge", "Judgment", "Debuff", "Party" or
-/// "Plate" (a window's plate, not a box); <c>Debuff</c> is the debuff box's index.</summary>
+/// "Meter", "Plate" (a window's plate, not a box); <c>Debuff</c> is the debuff box's index.</summary>
 public readonly record struct CanvasBox(string Kind, Part? Part, int? Debuff);
 
 /// <summary>The game screen (a screenshot) with every overlay drawn where it stands. The wheel zooms around the cursor, a
@@ -22,8 +22,9 @@ public sealed partial class OverlayCanvas : Border
     const double Grip = 10, ZoomStep = 1.15;
     const double Strip = OverlayWindow.StripHeight, Bleed = OverlayRenderer.Bleed;
 
-    /// <summary>Said when a box of my window is grabbed while 편집 중 shows another 직업각인: it can't move.</summary>
-    public const string PreviewNote = "다른 직업각인을 편집하는 중입니다. 칸 배치는 그 캐릭터로 접속해야 바꿀 수 있고, 창은 지금도 옮길 수 있습니다.";
+    /// <summary>Said when a box of my window is grabbed while 편집 중 shows another 직업각인 and it can't move
+    /// or resize alone (칸 맞춤's swaps still work).</summary>
+    public const string PreviewNote = "다른 직업각인을 편집하는 중입니다. 칸 하나씩 옮기거나 크기를 바꾸려면 그 캐릭터로 접속하세요. 창은 지금도 옮길 수 있습니다.";
 
     /// <summary>Said when a box of a member drawn from a received layout is grabbed: it can't move.</summary>
     public const string ReceivedNote = "이 파티원은 보내 준 칸 배치 그대로 그려집니다. 직접 옮기려면 파티 공유 → 보내기·받기에서 '배치 받기'를 끄세요.";
@@ -34,7 +35,7 @@ public sealed partial class OverlayCanvas : Border
     readonly Canvas _world = new();
     readonly System.Windows.Controls.Image _shot = new() { Stretch = Stretch.UniformToFill, ClipToBounds = true };   // placed by ShowPicture: cropped to its rect, never stretched (base-image.plan.md)
     readonly OverlayRenderer _mine, _buffs, _gauge, _debuffs, _judgment, _amsu, _raid, _ring, _support, _durability, _noncombat;
-    readonly OverlayRenderer _meter;   // the DPS 미터기 as the overlay draws it; picked and moved only in a page preview (창 위치 옮기기)
+    readonly OverlayRenderer _meter;   // the DPS 미터기 as the overlay draws it; moved as a whole, never sized here (편집 모드's corner)
     readonly OverlayRenderer[] _peers;
     readonly bool _scene;
     // ponytail: the primary screen stands for the game's; take the game window's monitor when a screenshot is linked (phase D)
@@ -43,8 +44,8 @@ public sealed partial class OverlayCanvas : Border
     readonly Rectangle _gripRight = Handle(), _gripBottom = Handle();   // a picked window's edge handles, where it has two sizes
     static Rectangle Handle() => new() { Fill = Brushes.White, Stroke = Brushes.Black, StrokeThickness = 1, Visibility = Visibility.Collapsed };
     // The picked box in the accent gold, as its chip in the inspector (user, 2026-11-12); the box under the pointer dashed white.
-    readonly Rectangle _pick = new() { StrokeThickness = 3, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    readonly Rectangle _hover = new() { Stroke = Brushes.White, StrokeThickness = 1.5, StrokeDashArray = [3, 2], Opacity = 0.8, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    readonly Rectangle _pick = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    readonly Rectangle _hover = new() { Stroke = Brushes.White, StrokeDashArray = [6, 4], Opacity = 0.8, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     (OverlayRenderer R, Part? Part)? _picked;
     int? _pickedDebuff;   // a debuff box picked instead
     EditorView? _v, _beforeFull;
@@ -92,11 +93,10 @@ public sealed partial class OverlayCanvas : Border
         _noncombat.NonCombatOnly = true;
         _raid = Renderer(-1, buffs: false);
         _raid.RaidOnly = true;
-        _raid.RaidMarkToggled += (gate, line) => { GateLines.ToggleFlash(_s.Raids, gate, line); _raid.InvalidateVisual(); Changed?.Invoke(); };   // 우클릭 on a 줄 수 창 mark: the same 알림 list as the timeline and 설정
         _ring = Renderer(-1, buffs: false);
         _ring.RingOnly = true;
         _peers = [.. Enumerable.Range(0, _s.Party.ShowOthersBySlot.Count).Select(i => Renderer(i, buffs: false))];
-        _meter = Renderer(-1, buffs: false);   // drawn where it is saved, read-only (it moves on screen): the editor too
+        _meter = Renderer(-1, buffs: false);   // drawn where it is saved: the editor and the previews
         _meter.MeterOnly = true;
         if (scene) _world.Children.Insert(0, _frame = ScreenFrame());   // under the screenshot and the windows
         if (_frame is not null) Panel.SetZIndex(_frame, PictureZ);
@@ -143,7 +143,7 @@ public sealed partial class OverlayCanvas : Border
             MouseWheel += (_, e) => { if (_pv is null) return; ZoomPreview(e.Delta > 0 ? PreviewView.ZoomStep : 1 / PreviewView.ZoomStep); e.Handled = true; };
             return;
         }
-        MouseWheel += (_, e) => { var at = e.GetPosition(this); _v?.ZoomAt(at.X, at.Y, e.Delta > 0 ? ZoomStep : 1 / ZoomStep); ShowView(); ShowPick(); ZoomFaint(); };
+        MouseWheel += (_, e) => { var at = e.GetPosition(this); _v?.ZoomAt(at.X, at.Y, e.Delta > 0 ? ZoomStep : 1 / ZoomStep); ShowView(); };
         MouseDown += OnDown;
         MouseMove += OnMove;
         MouseLeave += (_, _) => { ShowHover(null); Cursor = null; };
@@ -177,7 +177,7 @@ public sealed partial class OverlayCanvas : Border
 
     /// <summary>배치 = 자유 배치 (slot-layout.plan.md §5): a drag, nudge or Ctrl+arrow on a 내 스킬창 box moves or sizes that box
     /// (<see cref="BoxDragRule"/>); 칸 맞춤 swaps or inserts blocks instead.</summary>
-    public bool Free => ClassProfiles.IsFree(_s);
+    public bool Free => ClassProfiles.IsFree(_s, _previewTarget?.Key ?? ClassProfiles.ActiveKey(_s));
 
     bool MovesBox(OverlayRenderer r) => BoxDragRule.MovesBox(r == _mine || r == _buffs, Free);
     public bool LinkSizes { get => _live.Overlay.LayoutLinkSizes; set => _live.Overlay.LayoutLinkSizes = value; }
@@ -230,9 +230,24 @@ public sealed partial class OverlayCanvas : Border
         for (int i = 0; i < _peers.Length; i++) _peers[i].Update(peers[i % peers.Count], self.Snapshot.At);
     }
 
+    // The pick's and hover's outlines: thin, but never under a floor on screen when the view is zoomed far out.
+    const double PickStroke = 1.5, PickFloor = 1, HoverStroke = 0.75, HoverFloor = 0.5;
+
+    /// <summary>An outline's width in world px: <paramref name="world"/>, at least <paramref name="floor"/> view px at this zoom.</summary>
+    double Line(double world, double floor) => Math.Max(world, floor / (_v?.Scale ?? 1));
+
+    double _shownScale = 1;   // the scale names, outlines and grips were last sized for; 1 with no view yet (ShowFaint)
+
     void ShowView()
     {
         if (_v is { } v) _world.RenderTransform = new MatrixTransform(v.Scale, 0, 0, v.Scale, v.OffsetX, v.OffsetY);
+        _pick.StrokeThickness = Line(PickStroke, PickFloor);
+        if (_shownScale != Zoom)   // they are sized in view px: every new scale sizes them again, a pan doesn't
+        {
+            _shownScale = Zoom;
+            ZoomFaint();
+            ShowPick();
+        }
         ViewChanged?.Invoke();
     }
 
@@ -329,7 +344,7 @@ public sealed partial class OverlayCanvas : Border
         else if (r == _support) (_s.SupportHp.Left, _s.SupportHp.Top) = (left, top);
         else if (r == _durability) (_s.Durability.Left, _s.Durability.Top) = (left, top);
         else if (r == _noncombat) (_s.NonCombat.Left, _s.NonCombat.Top) = (left, top);
-        else if (r == _meter) (_s.Meter.Left, _s.Meter.Top) = (left, top);   // only the preview's 창 위치 옮기기 drags it
+        else if (r == _meter) (_s.Meter.Left, _s.Meter.Top) = (left, top);
         else if (_s.Party.Together)
         {
             // the stack moves as one: the first window by as much as this one is dragged
@@ -361,8 +376,7 @@ public sealed partial class OverlayCanvas : Border
         _noncombat.Visibility = Drawn(_noncombat, _infoOnly || _scene && _showMine);   // 정보 캔버스's own (and the map's scene)
         _ring.Visibility = Drawn(_ring, fight && RingShown);
         foreach (var p in _peers) p.Visibility = Drawn(p, _showParty && !_infoOnly);
-        _meter.Visibility = Shown(_s.Meter.On && !_infoOnly);   // the editor: not picked or moved here, and no faint outline while it is off
-        _meter.IsHitTestVisible = false;
+        _meter.Visibility = Drawn(_meter, _s.Meter.On && !_infoOnly);   // none while 끄기; 표시 안 함 is faint and still moved
         var all = All;
         if (_scene) SceneVisibility(all);
         foreach (var r in all)
@@ -414,6 +428,7 @@ public sealed partial class OverlayCanvas : Border
             case { Kind: "Support" }: Pick(_support, null); break;   // picked whole
             case { Kind: "Durability" }: Pick(_durability, null); break;   // picked whole
             case { Kind: "NonCombat" }: Pick(_noncombat, null); break;   // picked whole
+            case { Kind: "Meter" }: Pick(_meter, null); break;   // picked whole
             case { Kind: "AppCard" } or { Kind: "Notices" }: (_picked, _pickedDebuff) = (null, null); ShowPick(); break;   // the card has no gold frame (OverlayCanvas.Card.cs)
             case { Kind: "Party" } b when _peers.Length > 0: Pick(_peers[0], b.Part); break;
             case { Kind: "BuffBar" } b when _s.Buffs.Detached: Pick(_buffs, b.Part); break;
@@ -442,6 +457,7 @@ public sealed partial class OverlayCanvas : Border
         : r == _support ? new("Support", null, null)
         : r == _durability ? new("Durability", null, null)
         : r == _noncombat ? new("NonCombat", null, null)
+        : r == _meter ? new("Meter", null, null)
         : r.Peer >= 0 ? new("Party", part, null)
         : part is null ? new("Plate", null, null)
         : part == Part.게이지 ? new("Gauge", part, null)
@@ -476,6 +492,7 @@ public sealed partial class OverlayCanvas : Border
     void ShowPick()
     {
         _gripFor = GripFor.None;
+        _pick.StrokeThickness = Line(PickStroke, PickFloor);
         _grip.Visibility = _gripRight.Visibility = _gripBottom.Visibility = Visibility.Collapsed;
         (OverlayRenderer? On, Rect? Rect) shown = _pickedDebuff is { } d ? (_debuffs, _debuffs.DebuffRect(d))
             : _picked is ({ } r, { } part) && !OneSize(r) ? (r, r.PartRect(part))
@@ -555,8 +572,8 @@ public sealed partial class OverlayCanvas : Border
     void Light(bool on)
     {
         _hover.Fill = on ? HoverFill : null;
-        _hover.StrokeDashArray = on ? null : [3, 2];
-        _hover.StrokeThickness = on ? 2.5 / (_v?.Scale ?? 1) : 1.5;
+        _hover.StrokeDashArray = on ? null : [6, 4];
+        _hover.StrokeThickness = on ? 1.25 / (_v?.Scale ?? 1) : Line(HoverStroke, HoverFloor);
         if (on) _hover.SetResourceReference(Shape.StrokeProperty, "AccentFillColorDefaultBrush");
         else _hover.Stroke = Brushes.White;
     }

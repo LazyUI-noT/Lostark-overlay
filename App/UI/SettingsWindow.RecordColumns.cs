@@ -13,7 +13,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>The fights under the 원정대 cards (timeline-list.plan.md, roster-timeline.plan.md): 정렬, the raid filter, 모든 캐릭터 and
+/// <summary>The fights under 타임라인's character chips (timeline-list.plan.md, roster-timeline.plan.md): 정렬, the raid filter and
 /// 가져오기; 최근 and 보관 side by side (stacked on a narrow window) with one tick per fight across both; compact rows with icon buttons
 /// (★ 보관, 비교, 편집, 내보내기 lit on a ticked row, 삭제); the character line with pins and 다른 캐릭터; the 메모 box on an opened
 /// fight and its icon in the list.</summary>
@@ -24,14 +24,14 @@ public partial class SettingsWindow
     /// <summary>The page width from which 최근 and 보관 sit side by side; under it they stack.</summary>
     const double TwoColumnsMin = 1000;
     const string PinGlyph = "\uE718", NoteGlyph = "\uE70B", EditGlyph = "\uE70F", ExportGlyph = "\uE896", DeleteGlyph = "\uE74D",
-        SaveGlyph = "\uE74E";
+        SaveGlyph = "\uE74E", MoreGlyph = "\uE712";
     bool _editorPlaced;   // a fight in both columns opens its 편집 once, in the first
 
     RecordOrder _order = RecordOrder.Date;
     bool _supportFirst, _allChars;
     string? _raidFilter;
 
-    /// <summary>정렬 (날짜순 and three two-state buttons, user 2026-12-07), 모든 캐릭터 and 가져오기 at the right; the raid filter's chips
+    /// <summary>정렬 (날짜순 and three two-state buttons, user 2026-12-07) and 가져오기 at the right; the raid filter's chips
     /// (모든 레이드 and each raid with fights, its logo and count); the short share line.</summary>
     UIElement SortRow(IReadOnlyList<RaidChip> raidChips, IReadOnlyList<(string File, FightRecord Record)> pool)
     {
@@ -41,7 +41,7 @@ public partial class SettingsWindow
             var pick = new Microsoft.Win32.OpenFileDialog { Filter = ShareFilter, Multiselect = true };
             if (pick.ShowDialog(this) == true) ImportFiles(pick.FileNames);
         };
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { AllCharactersToggle(), import } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { import } };
         DockPanel.SetDock(right, Dock.Right);
         var left = new WrapPanel();
         left.Children.Add(Muted(new TextBlock { Text = "정렬", Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Gap), VerticalAlignment = VerticalAlignment.Center }));
@@ -52,6 +52,7 @@ public partial class SettingsWindow
             "파티 피해 중 내 몫이 큰 순서입니다. 누를 때마다 딜러 먼저와 서포터 먼저가 바뀝니다."));
         left.Children.Add(SortButton(RecordOrder.Power, "전투력", (null, Role.딜러), (null, Role.서포터),
             "전투를 시작할 때의 전투력이 높은 순서입니다. 누를 때마다 딜러 먼저와 서포터 먼저가 바뀝니다."));
+        left.Children.Add(CompareChoice());
         var dock = new DockPanel { LastChildFill = true, Children = { right, left } };
         var panel = new StackPanel { Margin = new(0, 0, 0, Tokens.Space.Gap), Children = { dock } };
         if (raidChips.Count > 0) panel.Children.Add(RaidChips(raidChips, pool.Count));
@@ -62,39 +63,6 @@ public partial class SettingsWindow
         }));
         HookDrop();
         return panel;
-    }
-
-    /// <summary>Compact strip above 최근 · 보관 showing the currently picked character: class emblem, name, class/subclass, item level and 전투력.</summary>
-    UIElement SelectedCharacterBar(string picked, IReadOnlyList<(string File, FightRecord Record)> fights)
-    {
-        var c = _s.Homework.Find(picked);
-        var latest = fights.FirstOrDefault().Record;
-        string? className = c?.ClassName ?? (latest is not null ? _chars.Classes.FirstOrDefault(x => x.Id == latest.MyClass)?.Name : null);
-        string? build = c?.Subclass ?? c?.ClassName ?? latest?.MySubclass ?? className;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (Emblems.For(className) is { } emblem)
-            row.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 20, Height = 20, Margin = new(0, 0, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(new TextBlock { Text = picked, FontWeight = FontWeights.SemiBold, FontSize = Tokens.Font.Body, VerticalAlignment = VerticalAlignment.Center });
-        if (!string.IsNullOrWhiteSpace(build))
-            row.Children.Add(Muted(new TextBlock { Text = build, FontSize = Tokens.Font.Body, Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }));
-        if (c?.ItemLevel is { } lv)
-            row.Children.Add(Muted(new TextBlock { Text = $"Lv.{lv}", FontSize = Tokens.Font.Body, Margin = new(Tokens.Space.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }));
-        if (CombatPowerBook.Shown(_s.CombatPower, picked, k => MenuPower.RoleIn(_chars.Classes, k)) is { } power)
-        {
-            var powerLine = PowerLine(power.Value, power.Role, compact: false);
-            powerLine.Margin = new(Tokens.Space.Gap, 0, 0, 0);
-            row.Children.Add(powerLine);
-        }
-        var strip = new Border
-        {
-            Child = row, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new(Tokens.Radius.Control),
-            Padding = new(Tokens.Space.Block, Tokens.Space.Tight, Tokens.Space.Block, Tokens.Space.Tight),
-            Margin = new(0, 0, 0, Tokens.Space.Gap), BorderThickness = new(1),
-        };
-        strip.SetResourceReference(Border.BackgroundProperty, Themes.CardBrushKey);
-        strip.SetResourceReference(Border.BorderBrushProperty, Themes.StrokeBrushKey);
-        System.Windows.Automation.AutomationProperties.SetName(strip, $"선택한 캐릭터 {picked}");
-        return strip;
     }
 
     /// <summary>A 정렬 button. With two parts (a word or, null, the role's mark) it is two-state: the first click puts 딜러 first, the
@@ -137,24 +105,6 @@ public partial class SettingsWindow
             FillRecords();
         };
         return button;
-    }
-
-    /// <summary>모든 캐릭터 (user, 2026-12-07): every character's fights instead of the picked one's, each row naming its character. A
-    /// raised button when off, pressed in (gold) when on.</summary>
-    System.Windows.Controls.Primitives.ToggleButton AllCharactersToggle()
-    {
-        var toggle = new System.Windows.Controls.Primitives.ToggleButton
-        {
-            Content = "모든 캐릭터", IsChecked = _allChars, Margin = new(0, 0, Tokens.Space.Gap, 0), VerticalAlignment = VerticalAlignment.Center,
-            Padding = new(Tokens.Space.Block, Tokens.Space.Gap - 2, Tokens.Space.Block, Tokens.Space.Gap - 2), Style = TryFindResource(typeof(System.Windows.Controls.Primitives.ToggleButton)) as Style,
-            ToolTip = _allChars ? "고른 캐릭터의 전투만 봅니다." : "모든 캐릭터의 전투를 함께 봅니다. 줄마다 캐릭터 이름이 나옵니다.",
-        };
-        toggle.Effect = _allChars
-            ? new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 6, Opacity = 0.6, Color = Colors.Black, Direction = 90 }   // pressed in
-            : new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 2, BlurRadius = 4, Opacity = 0.55, Color = Colors.Black, Direction = 270 };   // raised
-        if (_allChars) toggle.RenderTransform = new TranslateTransform(0, 1);
-        toggle.Click += (_, _) => { _allChars = !_allChars; _selected.Clear(); FillRecords(); };
-        return toggle;
     }
 
     /// <summary>The raid filter (user, 2026-12-07; replaces 레이드순 and 관문 · 난이도): 모든 레이드, then each raid with fights, its logo,
@@ -214,7 +164,7 @@ public partial class SettingsWindow
     /// <summary>One column: its title row, then its fights.</summary>
     FrameworkElement Column(RecordColumn kind, string title, IReadOnlyList<(string File, FightRecord Record)> rows, IReadOnlyList<(string File, FightRecord Record)> all)
     {
-        var col = new StackPanel();
+        var col = new FoldColumn();   // 편집 · 내보내기 fold into ⋯ when the column is tight
         Grid.SetIsSharedSizeScope(col, true);   // the rows' date · raid · difficulty · time line up (CompactText)
         col.Children.Add(ColumnHeader(kind, title, rows));
         if (rows.Count == 0)
@@ -226,13 +176,99 @@ public partial class SettingsWindow
         {
             (UIElement Panel, UIElement[] Buttons)? editor = file == _editing && !_editorPlaced ? RecordEditor(file, r, all) : null;
             if (editor is not null) _editorPlaced = true;
-            col.Children.Add(CompactRow(kind, file, r, editor?.Buttons));
+            var (row, parts) = CompactRow(kind, file, r, editor?.Buttons);
+            col.Rows.Add(parts);
+            col.Children.Add(row);
             if (editor is { } e) col.Children.Add(e.Panel);
         }
         return col;
     }
 
     bool Ticked((string File, FightRecord Record) x) => _selected.Contains(x.File);
+
+    /// <summary>What a row's widths are read from. <paramref name="Folding"/>: the buttons ⋯ stands for (none: no ⋯).</summary>
+    sealed record RowParts(FrameworkElement Tick, FrameworkElement Text, Grid Top, TextBlock Gate, Panel Who, Panel Buttons,
+        UIElement[] Folding, UIElement? More, bool Editing);
+
+    /// <summary>A column that folds its rows' buttons and cuts their raid names to fit its width (Core <see cref="RowFold"/>; user,
+    /// 2026-12-15). The widths are read once, before the first layout, so the answer comes from the column's width alone: it
+    /// follows a resize both ways without a rebuild (the scroll stays) and can't flicker.</summary>
+    sealed class FoldColumn : StackPanel
+    {
+        public List<RowParts> Rows { get; } = [];
+        List<FoldRow>? _widths;
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            if (Rows.Count > 0 && !double.IsInfinity(constraint.Width)) Fit(constraint.Width);
+            return base.MeasureOverride(constraint);
+        }
+
+        void Fit(double width)
+        {
+            _widths ??= Read();
+            var (fold, fits) = RowFold.Of(width, _widths);
+            double shared = Rows.Zip(fits).Where(x => !x.First.Editing).Select(x => x.Second.NameMax).DefaultIfEmpty(double.PositiveInfinity).First();
+            for (int i = 0; i < Rows.Count; i++)
+            {
+                var row = Rows[i];
+                if (row.More is { } more)
+                {
+                    more.Visibility = fold ? Visibility.Visible : Visibility.Collapsed;
+                    foreach (var b in row.Folding) b.Visibility = fold ? Visibility.Collapsed : Visibility.Visible;
+                }
+                double cap = fits[i].NameMax;
+                row.Gate.MaxWidth = cap;
+                // A cut name is whole on hover; uncut, the hover stays the row's own.
+                if (cap < _widths[i].Name) row.Gate.ToolTip = row.Gate.Text;
+                else row.Gate.ClearValue(ToolTipProperty);
+                // The row under 편집 has wider buttons: cut unlike the rest, it leaves their shared name column.
+                var name = row.Top.ColumnDefinitions[Grid.GetColumn(row.Gate)];
+                name.SharedSizeGroup = row.Editing && cap != shared ? null : "rGate";
+                // No room beside the text even so: the buttons go under it, at the right.
+                Grid.SetRow(row.Buttons, fits[i].Below ? 1 : 0);
+                Grid.SetColumn(row.Buttons, fits[i].Below ? 0 : 2);
+                Grid.SetColumnSpan(row.Buttons, fits[i].Below ? 3 : 1);
+                row.Buttons.HorizontalAlignment = fits[i].Below ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+            }
+        }
+
+        /// <summary>Each row's widths with every button out and the names whole. The top line's columns are shared by the rows, so
+        /// each counts as its widest, except the 메모 icon, which only a noted row has.</summary>
+        List<FoldRow> Read()
+        {
+            static double Wide(UIElement e)
+            {
+                e.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+                return e.DesiredSize.Width;
+            }
+            var shared = new Dictionary<int, double>();
+            var own = new double[Rows.Count];
+            var names = new double[Rows.Count];
+            for (int i = 0; i < Rows.Count; i++)
+                foreach (UIElement cell in Rows[i].Top.Children)
+                {
+                    int column = Grid.GetColumn(cell);
+                    double wide = Wide(cell);
+                    if (cell == Rows[i].Gate) names[i] = wide;
+                    else if (Rows[i].Top.ColumnDefinitions[column].SharedSizeGroup is null) own[i] += wide;
+                    else shared[column] = Math.Max(shared.GetValueOrDefault(column), wide);
+                }
+            double line = shared.Values.Sum();
+            return
+            [
+                .. Rows.Select((row, i) =>
+                {
+                    var margin = row.Text.Margin;
+                    double second = row.Who.Children.Cast<UIElement>().Select(Wide).DefaultIfEmpty(0).Max();
+                    if (row.More is { } unfolded) unfolded.Visibility = Visibility.Visible;   // read it too
+                    double buttons = row.Buttons.Children.Cast<UIElement>().Where(b => b != row.More).Sum(Wide);
+                    double folded = row.More is { } more ? buttons - row.Folding.Sum(b => b.DesiredSize.Width) + Wide(more) : buttons;
+                    return new FoldRow(Wide(row.Tick) + margin.Left + margin.Right, line + own[i], names[i], second, buttons, folded, row.Editing);
+                }),
+            ];
+        }
+    }
 
     /// <summary>A column's title row: 전체 선택 (its fights), the title, then 선택 보관 (최근 only) and 선택 삭제 at the right.</summary>
     UIElement ColumnHeader(RecordColumn kind, string title, IReadOnlyList<(string File, FightRecord Record)> rows)
@@ -338,14 +374,14 @@ public partial class SettingsWindow
     }
 
     /// <summary>A fight in a column: its tick, its two short lines (a click opens it), then its buttons at the right.</summary>
-    UIElement CompactRow(RecordColumn kind, string file, FightRecord r, UIElement[]? editing)
+    (UIElement Row, RowParts Parts) CompactRow(RecordColumn kind, string file, FightRecord r, UIElement[]? editing)
     {
         var (store, name) = StoreOf(file);
         bool imported = IsImported(file);
         var select = new CheckBox { IsChecked = _selected.Contains(file), MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(select, "체크");
         select.Click += (_, _) => { if (!_selected.Remove(file)) _selected.Add(file); FillRecords(); };
-        var text = CompactText(file, r);
+        var (text, top, gate, who) = CompactText(file, r);
         text.Cursor = Cursors.Hand;
         text.Focusable = true;
         text.MouseLeftButtonUp += (_, _) => OpenRecord(file);
@@ -356,27 +392,34 @@ public partial class SettingsWindow
         // 실시간 비교: the DPS 미터기's pick for this raid (user, 2026-12-08: the meter only; timeline 비교 is on the timeline page).
         // Not an imported fight, nor the held one.
         bool canPick = store is not null && !imported && !RecordStore.IsHeld(name) && MeterCompare.CanChoose(r);
-        bool picked = canPick && MeterCompare.IsChosen(_s.MeterCompare, r, name);
-        // An icon like 보관's (user, 2026-12-10: two lines crossing over a chart's axes, gold while picked), not a ticked box.
-        var compare = IconButton(new ToggleButton { IsChecked = picked, Style = TryFindResource(typeof(ToggleButton)) as Style }, "", "실시간 비교");
+        bool used = _meterUses.Contains(file);   // gold: the fight the meter compares with now, pressed or a 자동 choice's
+        // An icon like 보관's (user, 2026-12-10: two lines crossing over a chart's axes, gold while used), not a ticked box.
+        var compare = IconButton(new ToggleButton { IsChecked = used, Style = TryFindResource(typeof(ToggleButton)) as Style }, "", "실시간 비교");
         compare.Content = CompareIcon();
         (compare.IsEnabled, compare.Opacity) = (canPick, canPick ? 1 : 0.4);
-        compare.ToolTip = picked ? "실시간 비교 중: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 누르면 풉니다."
-            : "실시간 비교: 누르면 DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다.";
+        bool choosing = _s.CompareMode == CompareMode.선택;
+        compare.ToolTip = used
+            ? "실시간 비교 중: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. " + (choosing ? "누르면 풉니다." : "누르면 선택 비교로 바꿔 이 전투를 계속 씁니다.")
+            : "실시간 비교: 누르면 DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다." + (choosing ? "" : " 비교는 선택 비교로 바뀝니다.");
         compare.Click += (_, _) => MeterPickClicked(r, name);
         buttons.Children.Add(compare);
+        Button? edit = null;
         if (!imported)
         {
             if (editing is not null) foreach (var b in editing) buttons.Children.Add(b);
             else
             {
-                var edit = IconButton(new Button(), EditGlyph, "편집");
+                edit = IconButton(new Button(), EditGlyph, "편집");
                 edit.ToolTip = "콘텐츠 · 난이도 · 결과 · 클래스를 고칩니다.";
-                edit.Click += (_, _) => { _editing = file; FillRecords(); };   // another row's open editor closes unapplied: 취소
+                edit.Click += (_, _) => EditRow(file);
                 buttons.Children.Add(edit);
             }
         }
-        buttons.Children.Add(ExportIcon(file));
+        var export = ExportIcon(file);
+        buttons.Children.Add(export);
+        // ⋯ only where it holds two: 내보내기 alone (an imported fight, an open 편집) stays a plain button.
+        Button? more = edit is null ? null : MoreIcon(file);
+        if (more is not null) buttons.Children.Add(more);
         buttons.Children.Add(DeleteIcon(kind, file, r, store, name));
         NameButtons(buttons, r);
 
@@ -384,13 +427,54 @@ public partial class SettingsWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // the buttons, on a column too narrow for them beside the text
         Grid.SetColumn(text, 1);
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(select);
         grid.Children.Add(text);
         grid.Children.Add(buttons);
-        return grid;
+        UIElement[] folding = edit is null ? [] : [edit, export];
+        return (grid, new RowParts(select, text, top, gate, who, buttons, folding, more, editing is not null));
     }
+
+    /// <summary>편집 on a row: another row's open editor closes unapplied (취소).</summary>
+    void EditRow(string file)
+    {
+        _editing = file;
+        FillRecords();
+    }
+
+    /// <summary>⋯ in place of 편집 and 내보내기 on a tight column (user, 2026-12-15): a press (mouse, Enter, Space) opens them as a
+    /// menu; Esc closes it and focus is back on ⋯. 내보내기 not lit says why under its name.</summary>
+    Button MoreIcon(string file)
+    {
+        var more = IconButton(new Button { Visibility = Visibility.Collapsed }, MoreGlyph, "더 보기");
+        more.ToolTip = "편집 · 내보내기";
+        more.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = more, Placement = PlacementMode.Bottom };
+            var edit = new MenuItem { Header = "편집", Icon = Glyph(EditGlyph) };
+            edit.Click += (_, _) => EditRow(file);
+            menu.Items.Add(edit);
+            var (lit, count) = RecordTicks.Export(_selected.Count, _selected.Contains(file));
+            const string Why = "내보낼 기록을 체크하세요.";
+            var export = new MenuItem { Header = count > 1 ? $"모두 내보내기 ({count}개)" : "내보내기", Icon = Glyph(ExportGlyph), IsEnabled = lit };
+            if (!lit)
+            {
+                export.Header = new StackPanel { Children = { new TextBlock { Text = "내보내기" }, new TextBlock { Text = Why, FontSize = Tokens.Font.Hint } } };
+                System.Windows.Automation.AutomationProperties.SetName(export, "내보내기");
+                System.Windows.Automation.AutomationProperties.SetHelpText(export, Why);
+            }
+            export.Click += (_, _) => ExportTicked();
+            menu.Items.Add(export);
+            menu.IsOpen = true;
+        };
+        return more;
+    }
+
+    /// <summary>The ticked fights into one file, oldest first.</summary>
+    void ExportTicked() => ExportFights([.. _allRows.Where(x => _selected.Contains(x.File)).OrderBy(x => x.Record.StartedAt).Select(x => x.Record)]);
 
     /// <summary>보관 in 최근, a save icon (user, 2026-12-08): gold while kept; off on a fight past the newest N sends it to the 휴지통, after a warning.</summary>
     ToggleButton KeepIcon(string file, bool kept)
@@ -415,7 +499,7 @@ public partial class SettingsWindow
         if (!lit) export.Opacity = 0.45;
         WhyTip(export, "내보낼 기록을 체크하세요.");
         if (lit) export.ToolTip = count > 1 ? $"체크한 기록 {count}개를 모두 내보냅니다." : "이 기록을 다른 사람에게 보낼 파일로 저장합니다.";
-        export.Click += (_, _) => ExportFights([.. _allRows.Where(x => _selected.Contains(x.File)).OrderBy(x => x.Record.StartedAt).Select(x => x.Record)]);
+        export.Click += (_, _) => ExportTicked();
         return export;
     }
 
@@ -440,12 +524,12 @@ public partial class SettingsWindow
 
     /// <summary>A fight's two short lines for a column: what (result, when, raid, difficulty, length, 메모 icon), then my numbers and
     /// 전투력 (with its role mark); under 모든 캐릭터 the character first. 직업각인 · 코어 sit in the tooltip.</summary>
-    StackPanel CompactText(string file, FightRecord r)
+    (StackPanel Text, Grid Top, TextBlock Gate, WrapPanel Who) CompactText(string file, FightRecord r)
     {
         var (store, name) = StoreOf(file);
         bool imported = IsImported(file);
         string held = (store == TestRecords ? "[테스트] " : "") + (imported ? $"[{RecordCharacter.ClassOf(r)}] " : "")
-            + (RecordStore.IsHeld(name) ? "[저장 안 됨] " : "") + (r.Cleared switch { true => "클리어 ", false => "실패 ", _ => "" });
+            + (RecordStore.IsHeld(name) ? "[저장 안 됨] " : "");
         // One grid per row, its columns shared across the column (user, 2026-12-08: date, raid, difficulty and time line up).
         var top = new Grid();
         void Cell(UIElement e, string? group)
@@ -462,11 +546,13 @@ public partial class SettingsWindow
             mark.SetResourceReference(TextBlock.ForegroundProperty, GoesNextBrushKey);
         }
         Cell(mark, "rMark");
+        Cell(ResultBadge.Of(r.Cleared), "rResult");
         Cell(new TextBlock { Text = $"{held}{r.StartedAt:MM-dd HH:mm}", VerticalAlignment = VerticalAlignment.Center }, "rDate");
         var logo = RaidBadgeView.Of(r.Gate, null);
         logo.Margin = new(Tokens.Space.Gap, 0, 0, 0);
         Cell(logo, "rLogo");
-        Cell(new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center }, "rGate");
+        var gate = new TextBlock { Text = r.Gate ?? "알 수 없음", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        Cell(gate, "rGate");
         var difficulty = RaidBadgeView.Of(null, r.Difficulty);
         difficulty.Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Gap, 0);
         difficulty.HorizontalAlignment = HorizontalAlignment.Left;
@@ -477,7 +563,7 @@ public partial class SettingsWindow
         var who = new WrapPanel { Margin = new(0, Tokens.Space.Hair, 0, 0) };   // wraps in a narrow column: 전투력 is never cut
         if (Emblems.For(r.MyClassName) is { } emblem)
             who.Children.Add(new System.Windows.Controls.Image { Source = emblem, Width = 16, Height = 16, Margin = new(0, 0, Tokens.Space.Tight, 0), VerticalAlignment = VerticalAlignment.Center });
-        if (_allChars)   // 모든 캐릭터: whose fight it is (user, 2026-12-07)
+        if (_allChars)   // 전체: whose fight it is (user, 2026-12-07)
             who.Children.Add(new TextBlock { Text = RecordCharacter.Of(r), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
         var share = (FrameworkElement)ShareLine(r, ShareText(r));
         share.Margin = new(0);
@@ -488,12 +574,13 @@ public partial class SettingsWindow
             line.Margin = new(Tokens.Space.Gap, 0, 0, 0);
             who.Children.Add(line);
         }
-        return new StackPanel
+        var text = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center, Margin = new(Tokens.Space.Gap, 0, Tokens.Space.Gap, 0), Background = Brushes.Transparent,
             ToolTip = $"{RecordCharacter.Of(r)} · {RecordCharacter.ClassOf(r)}   {RecordCore.Line(r)}",
             Children = { top, who },
         };
+        return (text, top, gate, who);
     }
 
     /// <summary>The 메모 icon: the note on hover (user, 2026-12-07).</summary>

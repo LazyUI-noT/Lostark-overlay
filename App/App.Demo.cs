@@ -109,6 +109,7 @@ public partial class App
         if (int.TryParse(Flag("meter-range"), out int minutes)) settings.Meter.SetRange(minutes);   // 0 = 전체
         else if (Enum.TryParse<MeterRange>(Flag("meter-range"), out var range)) settings.Meter.SetRange(range == MeterRange.최근1분 ? 1 : 0);
         DemoSnapshots.MeterWaiting = args.Contains("--meter-waiting");
+        DemoSnapshots.BrandNa = args.Contains("--brand-na");
         if (args.Contains("--meter-solo"))   // my DPS only, no buff rows (the map's GIFs: user, 2026-11-10)
             (settings.Meter.Scope, settings.Meter.BuffBars, settings.Meter.BuffShareOff, settings.Meter.Other) = (MeterScope.나, false, true, false);
         if (Flag("meter-skill") is { } skill)
@@ -158,6 +159,8 @@ public partial class App
         if (Enum.TryParse(Flag("amsu-look"), out AmsuLook amsuLook)) settings.Amsu.Look = amsuLook;
         if ((args.Contains("--support-hp") || Flag("support-hp") is not null)) settings.SupportHp.SetMode(settings.ActiveCharacter, SupportHpMode.켜기);
         UI.DemoSnapshots.DemoSupport = Flag("support-hp");
+        settings.SetCompare(Flag("compare") switch { "best" => CompareMode.최고DPS, "pick" => CompareMode.선택, _ => settings.CompareMode });
+        UI.DemoSnapshots.DemoCompare = settings.CompareMode;
         foreach (var pair in (Flag("support-look") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))   // --support-look=View=상자,SlotPos=오른쪽: any 서포터 setting, for screenshots
             if (pair.Split('=') is [var key, var value] && typeof(SupportHpSettings).GetProperty(key) is { CanWrite: true } prop)
                 try { prop.SetValue(settings.SupportHp, prop.PropertyType.IsEnum ? Enum.Parse(prop.PropertyType, value) : Convert.ChangeType(value, prop.PropertyType, System.Globalization.CultureInfo.InvariantCulture)); }
@@ -203,6 +206,7 @@ public partial class App
             {
                 var fight = args.Contains("--records-support") ? r with { Members = [.. r.Members.Select(m => m.Name == r.Me ? m with { Role = MeterRole.서포터 } : m)] } : r;
                 if (nth == 0 && Platform.ProofKey.Demo is { } demoKey) fight = ProofSigner.Sign(fight with { Proof = new(SupportProof.AttackUp, 97.66, 60) }, demoKey);
+                if (Flag("records-gate") is { } gate) fight = fight with { Gate = gate };   // --records-gate=<name>: a long raid name in the list
                 store.Save(fight);
             }
             if (Flag("records-many") is { } many && int.TryParse(many, out int count))   // --records-many=30: other characters (the chip line, 다른 캐릭터)
@@ -211,11 +215,20 @@ public partial class App
                     var src = DemoSnapshots.DemoRecords()[i % 2];
                     store.Save(src with { Character = $"캐릭터{i + 1:00}", StartedAt = src.StartedAt.AddHours(-i - 1), Kept = i % 3 == 0 });
                 }
+            if (args.Contains("--best-changed") && store.List().Where(x => x.Record.Cleared == true && Timeline.MyDps(x.Record) is not null).OrderByDescending(x => Timeline.MyDps(x.Record)).ToList() is [var top, ..])
+            {
+                // a clear that beats the best one known, with that one still in the list
+                var dps = Timeline.MyDps(top.Record)!.Value;
+                store.Save(top.Record with { StartedAt = DateTime.Now, Samples = [.. top.Record.Samples.Select(s => s.Name == top.Record.Me ? s with { Dps = (long)(s.Dps * 1.05) } : s)] });
+                settings.SeenBests = new() { [MeterCompare.Key(top.Record.Character!, top.Record.Gate!, top.Record.Difficulty)] = new(top.Record.StartedAt, dps) };
+            }
+            if (settings.CompareMode == CompareMode.선택 && store.List().LastOrDefault(x => x.Record.Cleared == true && MeterCompare.CanChoose(x.Record)) is { Record: not null } oldest)
+                settings.MeterCompare = MeterCompare.Choose(settings.MeterCompare, oldest.Record, oldest.File);   // --compare=pick: the oldest clear pressed
             if (args.Contains("--records-note"))   // a 메모 on the newest fight (list icon, timeline box)
                 foreach (var (file, r) in store.List().Where(x => x.Record.Character == "데모캐릭").OrderByDescending(x => x.Record.StartedAt).Take(1))
                     store.SetNote(file, "2페 카운터 두 번 놓침. 다음엔 각성기를 1페 끝에 아껴 두기");
             if (Flag("records-pins") is { } pins) settings.RecordPins = [.. pins.Split(',')];   // --records-pins=캐릭터20,캐릭터25
-            if (Flag("roster-fold") is { } rosterFold) (settings.RosterPinsFolded, settings.RosterRestFolded) = (rosterFold.Contains("pins"), rosterFold.Contains("rest"));   // 원정대 · 타임라인's sections folded
+            if (Flag("roster-fold") is { } rosterFold) (settings.RosterPinsFolded, settings.RosterRestFolded) = (rosterFold.Contains("pins"), rosterFold.Contains("rest"));   // 원정대's sections folded
             if (Flag("roster") is { } roster) _settingsWindow.DemoRoster(roster);   // edit,all,settings,support,dps|share|power
             if (Flag("records-tick") is { } tick && int.TryParse(tick, out int ticks)) _settingsWindow.DemoTick(ticks);   // the first N listed fights ticked
             if (Flag("records-from") is { } extra)   // copies of saved fights beside them, to look at a real one
@@ -224,6 +237,7 @@ public partial class App
             _settingsWindow.RefreshRecords();
             if (args.Contains("--records-open")) _settingsWindow.OpenNewestRecord();   // the timeline page, for shot.ps1
             if (Flag("timeline-span")?.Split(',') is [var a, var b]) _settingsWindow.SetTimelineSpan(double.Parse(a, System.Globalization.CultureInfo.InvariantCulture), double.Parse(b, System.Globalization.CultureInfo.InvariantCulture));
+            if (Flag("timeline-hover") is { } hover) _settingsWindow.SetTimelineHover(double.Parse(hover, System.Globalization.CultureInfo.InvariantCulture));
             if (Flag("timeline-fold") is { } folded) _settingsWindow.SetTimelineFolds(folded);   // skills,buffs | none
         }
         _tray.SetParty("호스트 중 (3/4)");
@@ -274,6 +288,7 @@ public partial class App
         _noncombatShows = true;   // --noncombat: shown, as in town (the demo has no loading screens or dungeons)
         UpdateVisibility();
         if (args.Contains("--homework-demo")) DemoHomework(settings);
+        if (int.TryParse(Flag("window-width"), out int windowWidth)) _settingsWindow.Width = windowWidth;   // for shot.ps1: a narrow list
         if (args.Contains("--settings")) _settingsWindow.Show();
         if (new[] { "map-open", "map-pin", "map-fail", "map-seen", "map-past", "map-preview", "map-scroll", "map-line", "map-cut", "map-hover", "map-chip", "map-line-hover" }.Any(f => Flag(f) is not null))
             _settingsWindow.DemoMap(Flag("map-open"), Flag("map-pin"), Flag("map-fail"), Flag("map-seen"), Flag("map-preview"), Flag("map-scroll"), Flag("map-line"), Flag("map-cut"), Flag("map-hover"), Flag("map-chip"), Flag("map-line-hover"), Flag("map-past"));
@@ -443,7 +458,7 @@ public partial class App
             new HomeworkCharacter { Name = "데모", ClassName = "워로드", Subclass = "고독한 기사", ItemLevel = 1700, Picks = [.. picks] },
             new HomeworkCharacter { Name = "밝기리", ClassName = "발키리", ItemLevel = 1660, FromCard = true, Picks = [.. Homework.Allocate(1660, shipped)] },   // read off its card
         ];
-        // 원정대 · 타임라인's cards (shot.ps1): the demo fights' characters with classes, levels and 전투력, supports among them
+        // 원정대's cards (shot.ps1): the demo fights' characters with classes, levels and 전투력, supports among them
         (string Class, string Sub, int Level, double Power)[] more =
         [
             ("바드", "절실한 구원", 1690, 2980), ("소서리스", "점화", 1680, 2801), ("블레이드", "버스트", 1670, 2613), ("데빌헌터", "강화 무기", 1665, 2201),
@@ -466,7 +481,7 @@ public partial class App
             store.Add(new HomeworkClear("데모", picks[1].Raid, picks[1].Difficulty, now, Unsure: true), now);
         }
         var homework = new HomeworkService(settings, gates, shipped, [], store, new RecordStore(Path.Combine(Path.GetTempPath(), "GaugeOverlay-demo-records")), Dispatcher, () => { }, () => { }, () => true);
-        var args = Environment.GetCommandLineArgs();   // the question on 원정대 · 타임라인, or =known its 다시 고르기 line (name-ask.plan.md)
+        var args = Environment.GetCommandLineArgs();   // the question on 원정대, or =known its 다시 고르기 line (name-ask.plan.md)
         if (args.Contains("--name-ask")) homework.AskForDemo();
         else if (args.Contains("--name-ask=known")) homework.AskForDemo(settings.Homework.Characters.FirstOrDefault()?.Name);
         _settingsWindow.Homework = homework;

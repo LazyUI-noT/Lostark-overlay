@@ -222,6 +222,9 @@ public sealed partial class Engine : IDisposable
     /// <summary>The capture reads the game window even behind others (테스트 모드 on a window WGC can capture): App needn't bring
     /// it to the front for a fit, a revert or 적용, which would show a video player's controls over the skill bar.</summary>
     public bool CanCaptureBehind => _seesBehind;
+    /// <summary>The capture source reads the game's window alone (WGC), in play too; false for Desktop Duplication, which reads
+    /// whatever is on top, the app's own windows included.</summary>
+    public bool CapturesWindowAlone => _sourceSeesBehind;
 
     /// <summary>A capture now shows the game: it is in front, or the source sees behind other windows.</summary>
     bool CanRead => Seen || _seesBehind;

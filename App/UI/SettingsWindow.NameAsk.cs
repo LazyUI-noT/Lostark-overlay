@@ -6,7 +6,7 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>원정대 · 타임라인's question when the game menu's name can't be read (name-ask.plan.md, user 2026-12-08): the
+/// <summary>원정대's question when the game menu's name can't be read (name-ask.plan.md, user 2026-12-08): the
 /// characters to pick from (<see cref="HomeworkService.AskChoices"/>) and 나중에; once a name was known by its look, a line with 다시
 /// 고르기.</summary>
 public partial class SettingsWindow

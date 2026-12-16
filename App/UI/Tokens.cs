@@ -23,6 +23,14 @@ internal static class Tokens
         public const double Page = 32;
     }
 
+    /// <summary>The ring round a searched setting (user, 2026-12-13: gold), a bright shade for dark cards and a deep one for
+    /// light cards.</summary>
+    internal static class Gold
+    {
+        public const string OnDark = "#FFC53D", OnLight = "#A97400";
+        public const double Thickness = 2;
+    }
+
     /// <summary>Font sizes. Nothing under <see cref="Hint"/>.</summary>
     internal static class Font
     {

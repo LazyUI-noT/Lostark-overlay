@@ -8,7 +8,7 @@ using static GaugeOverlay.App.UI.OverGame;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>알림 오버레이 over the game (notice-overlay.plan.md): up to three notice lines on the overlay's dark plate, newest on top,
-/// a 문제 with a red !. Click-through, kept out of capture; placed by the user on 정보 캔버스 (<see cref="NoticeFeed.Place"/>).</summary>
+/// a 문제 with a red !. Click-through; out of capture while 방송·캡처에서 숨김 is on; placed by the user on 정보 캔버스 (<see cref="NoticeFeed.Place"/>).</summary>
 sealed class NoticeWindow
 {
     const double PanelWidth = 380, Pad = 12;

@@ -36,6 +36,22 @@ public static partial class FitSolver
         return new(left, top, Math.Max(hp.Right, frame.Right) + dx + pad - left, Math.Max(hp.Bottom, frame.Bottom) + dy + pad - top);
     }
 
+    /// <summary>What <see cref="Score"/> takes pixels from, tighter than <see cref="CueArea"/>: the HP bar's row (from its left
+    /// end, two rows over and under), the 각성기 frame and the left end's spot, each on its own.</summary>
+    public static IReadOnlyList<PixelRect> CueRects(Viewport vp, Fit fit)
+    {
+        var bare = new Fit(fit.Hud);
+        double k = Geometry.Scale(vp, bare);
+        int dx = (int)Math.Round(fit.NudgeX * k), dy = (int)Math.Round(fit.NudgeY * k);
+        var hp = Geometry.ToScreen(RefHpBar with { X = 590, Y = RefHpBar.Y - 2, Width = RefHpBar.Right - 590, Height = 5 }, vp, bare);
+        var frame = Geometry.ToScreen(Geometry.RefAwakeningFrame, vp, bare);
+        // The left end as EndX reads it: its row and the two beside it, the search radius and two columns over.
+        var (row, at) = LeftSpot(vp, bare, dy);
+        int reach = Math.Max(NearRadius(vp), Math.Max(4, (int)Math.Round(4 * k))) + 3, x = (int)Math.Round(at + fit.NudgeX * k);
+        var end = new PixelRect(x - reach, row - 1, 2 * reach + 1, 3);
+        return [hp with { X = hp.X + dx, Y = hp.Y + dy }, frame with { X = frame.X + dx, Y = frame.Y + dy }, end];
+    }
+
     /// <summary>The bar's score at exactly <paramref name="fit"/> (its nudge included, no search): the HP bar's top edge (0–1) and
     /// left end (0–1), plus the 각성기 frame's match when it reaches <see cref="MinScore"/> (a blurred one counts nothing). Higher is better.</summary>
     public static double Score(Image band, PixelRect bandRect, Viewport vp, Fit fit)

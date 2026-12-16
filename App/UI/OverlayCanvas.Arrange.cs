@@ -58,11 +58,12 @@ public sealed partial class OverlayCanvas
     }
 
     /// <summary>The block or bar at <paramref name="at"/> is picked up for an arrangement drag, when this window is drawn from
-    /// the fixed grid (a free layout, a member's window and a preview have no arrangement to change); the buffs' own window
+    /// the fixed grid (a free layout and a member's window have no arrangement to change). The order is 편집 중's, so it
+    /// also changes on another 직업각인's preview. The buffs' own window
     /// is a stack of bars (<see cref="BuffStackDrop"/>).</summary>
     bool StartArrange(OverlayRenderer r, Point at)
     {
-        if (_scene || r.Peer >= 0 || r.ShowsReceivedLayout || Previewing(r) || Free) return false;   // 자유 배치: boxes move alone
+        if (_scene || r.Peer >= 0 || r.ShowsReceivedLayout || Free) return false;   // 자유 배치: boxes move alone
         if (r.PartAt(at) is not var (part, rect)) return false;
         (_heldSlot, _heldBar, _aim, _groupDrag) = (null, null, null, false);
         // On the plate a block or bar belongs to its group (DockLayout): deep enough into another, the whole group moves.

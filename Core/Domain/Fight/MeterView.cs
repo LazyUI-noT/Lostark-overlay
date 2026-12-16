@@ -14,6 +14,13 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
 {
     public bool BuffLocked => BuffCap is not null;
 
+    /// <summary>Each buff's share of the fight time (<see cref="MeterHistory.TimeCovered"/>): a support's rows in 8인 with nobody
+    /// sharing (user, 2026-12-13); null otherwise. Never drawn beside a damage or boss HP share.</summary>
+    public IReadOnlyList<double>? BuffTime { get; init; }
+
+    /// <summary>낙인 isn't being read now (<see cref="BrandRecord"/>): its row says N/A and draws no bar.</summary>
+    public bool BrandUnread { get; init; }
+
     /// <summary>In a dungeon with no read in this stay yet (<see cref="WindowLinger.Waiting"/>): the body waits, no figures.</summary>
     public bool Waiting { get; init; }
     /// <summary>While <see cref="Waiting"/>: the raid and the class to check before the pull (App fills it).</summary>
@@ -99,7 +106,9 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
         bool barUnread = !gimmick && mine.HpAt > TimeSpan.Zero && now - mine.HpAt > FightRecorder.HpFresh;
         bool tinted = role != MeterRole.서포터 && mine.Tinted(now);
         if (mine.Panel is { } p)
-            history.Cover(mine.Clock.Fight, p.Damage, buffs, now, [.. samples.Where(s => s.Id != me && s.Role == MeterRole.딜러)], BossDamage.Taken(mine.Boss), barUnread, tinted);
+            history.Cover(mine.Clock.Fight, p.Damage, buffs, now, [.. samples.Where(s => s.Id != me && s.Role == MeterRole.딜러)], BossDamage.Taken(mine.Boss), barUnread, tinted,
+                mine.Clock.Timer is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+                mine.Boss is { Last: { } hp, Max: { } max } ? (hp - mine.Boss.LastShield, max) : null);
         else if (barUnread) history.BarHidden();
         // A dealer sees the buffs' part of their own damage; a support (whose 조력 피해량 is the dealers' damage) sees each buff
         // split between the dealers, never itself.
@@ -107,8 +116,11 @@ public sealed record MeterView(IReadOnlyList<MeterRow> Rows, double? Other, long
         // A support's own figure is 조력 피해량, so its "mine" is no share: in a 4-man raid it sees the party's alone.
         var party = smallParty ? history.PartyCovered : null;
         bool support = role == MeterRole.서포터;
+        // Nobody to split between and the boss HP is two parties' work (8인): how long each buff was on.
+        var time = support && split is null && !smallParty ? history.TimeCovered : null;
         return new(order?.Arrange(rows, me) ?? rows, settings.Other ? MeterMath.Other(rows, boss) : null, boss, mine.Panel?.Timer, !mine.Clock.Frozen,
-            mine.PanelFound, history, support ? null : history.Covered, ShowBuffBars: !support || split is not null || party is not null,
-            BuffSplit: split, BuffParty: party, Order: order);
+            mine.PanelFound, history, support ? null : history.Covered, ShowBuffBars: !support || split is not null || party is not null || time is not null,
+            BuffSplit: split, BuffParty: party, Order: order)
+        { BuffTime = time };
     }
 }

@@ -123,10 +123,28 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.ReadsShared = true;
     }
 
+    /// <summary>비교 became one choice (<see cref="CompareMode"/>): an older file has none and opens on 최근, whatever its 자동 비교 box
+    /// and newest switch said (user, 2026-12-15); its picks stay. The two old fields follow the choice, for older versions. A
+    /// hand edit's number reads as 최근.</summary>
+    [SettingsMigration("0.34", "the timeline's 자동 비교 box and the meter's newest switch into one 비교 choice")]
+    static void MirrorCompare(Settings s) => s.SetCompare(Enum.IsDefined(s.CompareMode) ? s.CompareMode : CompareMode.최근);
+
     /// <summary>Seen rows under today's ids (renamed rows follow <see cref="FeatureMap.MigrateSettingId"/>); a hand edit's null
-    /// list reads as empty.</summary>
-    static Dictionary<string, List<string>> SeenRows(Dictionary<string, List<string>> seen) =>
-        seen.ToDictionary(kv => kv.Key, kv => Distinct([.. (kv.Value ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? ""))]));
+    /// list reads as empty. What was seen on the one page 원정대 · 타임라인 was seen on the two it became, so neither tab lights up.</summary>
+    static Dictionary<string, List<string>> SeenRows(Dictionary<string, List<string>> seen)
+    {
+        var now = new Dictionary<string, List<string>>();
+        void Add(string tab, IEnumerable<string> ids) => now[tab] = Distinct([.. now.GetValueOrDefault(tab) ?? [], .. ids]);
+        foreach (var (tab, saved) in seen)
+        {
+            var ids = (saved ?? []).Select(id => FeatureMap.MigrateSettingId(id ?? "")).ToList();
+            if (tab != FeatureMap.MergedPage) { Add(tab, ids); continue; }
+            bool Roster(string id) => id.StartsWith("원정대/", StringComparison.Ordinal) || id.StartsWith("char:", StringComparison.Ordinal) || id.StartsWith("place:", StringComparison.Ordinal);
+            Add("원정대", ids.Where(Roster));
+            Add("타임라인", ids.Where(id => !Roster(id)));
+        }
+        return now;
+    }
 
     /// <summary>The repairs every loaded file gets (hand edits, lists saved by older beta builds), and the frozen steps that bring
     /// a format-4 file to the 0.31 shape (settings-pivot.plan.md; each runs once, by its flag, except MoveMeterHiding, which
@@ -157,6 +175,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.Judgment.Clamp();
         (s.CardLeft, s.CardTop) = (SettingsCard.Share(s.CardLeft), SettingsCard.Share(s.CardTop));
         s.CardSeconds = s.CardSeconds;   // the setter clamps
+        MirrorCompare(s);
         s.CardScale = double.IsFinite(s.CardScale) ? Math.Clamp(s.CardScale, Settings.CardMinScale, Settings.CardMaxScale) : 1;
         s.NonCombat ??= new();
         s.NonCombat.Clamp();
@@ -190,6 +209,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.BossBook ??= [];
         s.MutedNotices ??= [];   // a hand edit: null
         if (s.RailSeen is not null) s.RailSeen = SeenRows(s.RailSeen);
+        if (s.SeenBests is { } bests && bests.Values.Any(b => b is null)) s.SeenBests = bests.Where(b => b.Value is not null).ToDictionary();   // a hand edit
         s.Homework ??= new();
         s.RaidCapsules ??= new();
         s.RaidCapsules.Colors ??= [];

@@ -116,6 +116,9 @@ public sealed class SupportHpTracker
         public int? ClassId;
         /// <summary>The HP of the last read whose shield stopped short of the bar's end (the HP was all in sight).</summary>
         public double? SeenHp;
+        /// <summary>Drawn dead, and the bar not seen whole since: a shield to the end hides an HP that is not the one from before
+        /// the death and not full (user, 2026-12-13), so the visible red is taken.</summary>
+        public bool Died;
         /// <summary>The panel read that first showed the dead emblem, or the first empty read after HP: neither counts until
         /// a later panel read (new rows) still shows it. party box.mp4: a Row read marked every member dead, and rows from a
         /// panel read up to 1 s old read every bar empty while the panel switched layouts.</summary>
@@ -127,16 +130,16 @@ public sealed class SupportHpTracker
 
         /// <summary>What the bar reads says about this member only: a lock or an empty count from before an away, a death or
         /// another member in the slot doesn't carry over.</summary>
-        public void Forget() => (LockSeen, LockMissed, EmptySeen, Locked, EmptyFrom, SeenHp, Before) = (0, 0, 0, false, null, null, null);
+        public void Forget() => (LockSeen, LockMissed, EmptySeen, Locked, EmptyFrom, SeenHp, Died, Before) = (0, 0, 0, false, null, null, false, null);
 
         /// <summary>What the reads said before the bars were all cut at one place (<see cref="WatchCut"/>); null = nothing to go back to.</summary>
-        public (BarFill? Last, double? SeenHp, int LockSeen, int LockMissed, int EmptySeen, bool Locked, double LockShare)? Before;
+        public (BarFill? Last, double? SeenHp, bool Died, int LockSeen, int LockMissed, int EmptySeen, bool Locked, double LockShare)? Before;
 
-        public void Keep() => Before = (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked, LockShare);
+        public void Keep() => Before = (Last, SeenHp, Died, LockSeen, LockMissed, EmptySeen, Locked, LockShare);
 
         public void GoBack()
         {
-            if (Before is { } b) (Last, SeenHp, LockSeen, LockMissed, EmptySeen, Locked, LockShare) = b;
+            if (Before is { } b) (Last, SeenHp, Died, LockSeen, LockMissed, EmptySeen, Locked, LockShare) = b;
             Before = null;
         }
     }
@@ -204,6 +207,7 @@ public sealed class SupportHpTracker
             if (!s.Locked && fill.Lock > 0) fill = fill with { Empty = fill.Empty + fill.Lock, Lock = 0 };
             bool dead = slotDead || !o.Away && (!emblems && s.EmptySeen >= DeadReads || s.ShownDead && !fresh);
             s.ShownDead = dead;
+            if (dead) (s.SeenHp, s.Died) = (null, true);   // layout B shows death by empty reads only, with no Forget
             bars.Add(new SupportBar(o.Number, o.ClassId, fill, fill.HpOfCap, dead, o.Away, !fresh && !o.Away && !slotDead));
         }
         return bars;
@@ -247,17 +251,19 @@ public sealed class SupportHpTracker
     /// <summary>The game draws a shield over the bar's end (user, 2026-11-28): with the white to the end (or the lock) the HP
     /// under it is hidden, anywhere from the red shown to full. The read then keeps the HP last seen whole, never below the red
     /// nor past the cap; the shield stays as read, drawn over the end (the parts may then add past 1, Empty 0). With no HP seen
-    /// before, it is taken as the cap (user, 2026-12-06): the short red alone turned the bar 노랑 / 빨강 on a member who wasn't low.</summary>
+    /// before, it is taken as the cap (user, 2026-12-06): the short red alone turned the bar 노랑 / 빨강 on a member who wasn't low.
+    /// Not after a death: a member revived under a shield really is low, so the visible red is the HP until the bar is seen whole
+    /// again (user, 2026-12-13).</summary>
     static BarFill Uncovered(Slot s, BarFill read)
     {
         if (!Covered(read))
         {
-            s.SeenHp = read.Hp;
+            (s.SeenHp, s.Died) = (read.Hp, false);
             return read;
         }
         // Grey, then a shield over it to the end (세르카 2관, user 2026-12-10): the grey is hidden, not gone, so the cap stays.
         double lockShare = read.Lock <= 0 && s.Locked ? s.LockShare : read.Lock;
-        double hp = Math.Min(1 - lockShare, Math.Max(read.Hp, s.SeenHp ?? 1));
+        double hp = Math.Min(1 - lockShare, Math.Max(read.Hp, s.SeenHp ?? (s.Died ? 0 : 1)));
         return read with { Hp = hp, Empty = 0, Lock = lockShare };
     }
 

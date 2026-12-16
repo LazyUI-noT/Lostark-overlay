@@ -116,6 +116,20 @@ public sealed class CardStack : StackPanel
         HeaderSwitchChanged?.Invoke();
     }
 
+    Func<bool>? _shows;
+
+    /// <summary>What says this section's feature is on when it has no switch of its own to ask (it follows another section's).</summary>
+    public void Follows(Func<bool> on) => _shows = on;
+
+    /// <summary>The section's feature is on (its header reads bright); a section with nothing to turn off counts as on.</summary>
+    public bool IsOn => (_shows ?? _isOn)?.Invoke() ?? true;
+
+    /// <summary>A part with its own switch is on: the section doesn't start folded though its main switch is off.</summary>
+    public bool KeepsOpen => _keepsOpen?.Invoke() ?? false;
+    Func<bool>? _keepsOpen;
+
+    public void KeepOpenWhile(Func<bool> on) => _keepsOpen = on;
+
     /// <summary>Rows added from here on don't follow the switch (a part with its own switch, as 전투자원 창).</summary>
     public void EndSwitchScope() => _switchScopeEnded = true;
 

@@ -67,6 +67,7 @@ public partial class SettingsWindow
     {
         OverlayPart.Debuffs => _s.Raids.DebuffShown(_s.Debuffs),
         OverlayPart.BarCount => _s.Raids.CountShown(),
+        OverlayPart.Meter => _s.CanvasMeterShown(_copy),   // 표시 is 편집 중's
         _ => TrayToggles.IsShown(_s, part),
     };
 
@@ -195,7 +196,7 @@ public partial class SettingsWindow
             ("게이지", new("Gauge", Part.게이지, null)), ("버프 막대", new("BuffBar", FreeLayout.FirstBuff, null)), ("디버프", new("Debuff", null, 0)),
         };
         if (_s.Party.ShowOthersBySlot.Count > 0) chips.Add(("파티원", new("Party", null, null)));
-        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("체력 창", new("Support", null, null)), ("줄 수", new("Raid", null, null)), ("복사", new("Copy", null, null))]);
+        chips.AddRange([("단심", new("Judgment", null, null)), ("암수", new("Amsu", null, null)), ("체력 창", new("Support", null, null)), ("줄 수", new("Raid", null, null)), ("미터기", new("Meter", null, null)), ("복사", new("Copy", null, null))]);
         var row = new WrapPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
         foreach (var (text, target) in chips)
         {
@@ -264,6 +265,8 @@ public partial class SettingsWindow
                 return ("체력 창", "내 파티의 다른 세 명 체력입니다. 편집 중에는 예시 파티원이 보입니다.", [_secSupportHp, _secSupportLook]);
             case { Kind: "Durability" }:
                 return ("내구도", "무기 내구도가 노랑(손상)이나 빨강(파손)일 때 캐릭터 위에 경고합니다.", [_secDurability]);
+            case { Kind: "Meter" }:
+                return ("DPS 미터기", "전분의 피해량을 보여 주는 창입니다. 창을 끌어 자리를 옮깁니다.", []);
             case { Kind: "Party" }:
                 return ("파티원 창", "파티원 칸의 모양입니다. 프로필과 클래스마다 따로 저장됩니다.", [_secMembers]);
             case { Kind: "Plate" }:
@@ -290,6 +293,7 @@ public partial class SettingsWindow
         "Notices" => AreaNotices,
         "Raid" => AreaRaid,
         "Party" => AreaParty,
+        "Meter" => AreaMeter,
         _ => null,
     };
 
@@ -297,6 +301,7 @@ public partial class SettingsWindow
     static string? SizeHint(CanvasBox? box) => box?.Kind switch
     {
         "Judgment" or "Amsu" or "Raid" => "크기: 화면에서 테두리를 끌거나 Ctrl+화살표",
+        "Meter" => "크기: 편집 모드에서 오른쪽 아래 모서리를 끌어 바꿉니다",
         "BuffBar" => "길이: 화면에서 막대 끝을 끌어 바꿉니다 (자유 배치에서는 칸 모서리)",
         _ => null,
     };

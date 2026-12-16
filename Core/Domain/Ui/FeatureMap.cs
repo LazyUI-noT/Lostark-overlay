@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 namespace GaugeOverlay.Core.Domain;
 
 /// <summary>A group of 설정's rail: its name, the 기능 Map's colour for it ("": neutral), and its areas in order.</summary>
@@ -16,7 +17,7 @@ public static partial class FeatureMap
     [
         new("", "", ["즐겨찾기"]),
         new("", "", ["기능 맵"]),
-        new("전투기록", Record, ["원정대 · 타임라인"]),   // right under 기능 맵 (user, 2026-12-07); was 타임라인 and 원정대 under 레이드 (roster-timeline.plan.md)
+        new("전투기록", Record, ["타임라인", "원정대"]),   // right under 기능 맵 (user, 2026-12-07); one page from then to 2026-12-15 (roster-timeline.plan.md)
         new("게임 설정", Game, ["인게임 설정", "화면 인식 설정"]),   // 화면·인식's two sections are tabs (rail-split.plan.md, user 2026-11-17)
         new("전투 오버레이", Skill, ["직업 인식", "전투 캔버스", "스킬창", "아덴 게이지", "버프 줄", "단심", "암수", "서포터 보조"]),   // 전투 캔버스 is the canvas of these windows (preview-images.plan.md 1, user 2026-11-20)
         new("레이드", Raid, ["레이드", "DPS 미터기"]),   // DPS 미터기 beside 레이드 (user, 2026-11-10)
@@ -41,7 +42,6 @@ public static partial class FeatureMap
         ("비전투 오버레이/비전투 오버레이/", "캐릭 정보 오버레이/캐릭 정보 오버레이/"),   // renamed 2026-12-06 (user)
         ("세팅 오버레이/세팅 오버레이/", "캐릭 정보 오버레이/캐릭 정보 오버레이/"), ("앱 세팅/앱 세팅/", "앱 설정 오버레이/앱 설정 오버레이/"),   // and again the same day
         ("내 오버레이/", "전투 캔버스/"),   // renamed 2026-12-06 (user)
-        ("타임라인/타임라인/", "원정대 · 타임라인/원정대 · 타임라인/"), ("원정대/원정대/", "원정대 · 타임라인/원정대 · 타임라인/"),   // one page (user, 2026-12-07, roster-timeline.plan.md)
         ("서포터/서포터 창/", "서포터 보조/체력 창/"), ("서포터/", "서포터 보조/"),   // renamed 2026-12-08 (canvas-quick-menu.plan.md 5)
     ];
 
@@ -50,8 +50,9 @@ public static partial class FeatureMap
     static readonly Dictionary<string, string> MovedIds = new()
     {
         ["화면·인식/감지/감지"] = "화면·인식/읽는 자리/읽는 자리",
-        ["원정대 · 타임라인/원정대 · 타임라인/실시간 비교"] = "원정대 · 타임라인/원정대 · 타임라인/고른 기록이 없으면 최신과 비교",   // the row's 실시간 비교 is the pick now (user, 2026-12-08)
-        ["원정대/원정대/아이템 레벨이 바뀌면 레이드 자동으로 다시 고르기 (모든 캐릭터)"] = "원정대 · 타임라인/원정대 · 타임라인/레이드 자동 적용 (모든 캐릭터)",   // renamed on the merged page (user, 2026-12-07)
+        ["타임라인/타임라인/실시간 비교"] = "타임라인/타임라인/고른 기록이 없으면 최신과 비교",   // the row's 실시간 비교 is the pick now (user, 2026-12-08)
+        ["타임라인/타임라인/고른 기록이 없으면 최신과 비교"] = "타임라인/타임라인/비교",   // the switch became one of three choices (user, 2026-12-15)
+        ["원정대/원정대/아이템 레벨이 바뀌면 레이드 자동으로 다시 고르기 (모든 캐릭터)"] = "원정대/원정대/레이드 자동 적용 (모든 캐릭터)",   // renamed on the merged page (user, 2026-12-07)
         ["화면·인식/읽는 자리/읽는 자리"] = "화면 인식 설정/화면 인식 설정/화면 인식 설정",
         ["키·단축키/앱 단축키/스킬창 다시 맞추기 (직업 확인 포함)"] = "키·단축키/앱 단축키/자동 맞추기 (직업 확인 포함)",
         // 끄기 / 표시 안 함 / 켜기 became 미터기 읽기 and 미터기 창 표시 (2026-12-02); a ★ goes to the reading switch it mostly was
@@ -71,6 +72,18 @@ public static partial class FeatureMap
         ["시스템 성능/시스템 성능/보스 체력 읽기 주기"] = "시스템 성능/시스템 성능/보스 체력 인식",
         ["DPS 미터기/미터기 읽기/보스 체력 읽기 주기"] = "DPS 미터기/미터기 읽기/보스 체력 인식",
         ["서포터/서포터 창/서포터 창"] = "서포터 보조/체력 창/체력 창",   // canvas-quick-menu.plan.md 5
+        ["레이드/관문별 창/빛날 줄 수"] = "레이드/관문별 창/줄 · 알림",   // the chips became the line bar (2026-12-13)
+        ["레이드/관문별 창/빛날 HP %"] = "레이드/관문별 창/HP % · 알림",
+        ["아덴 게이지/아덴 게이지/켜기"] = "아덴 게이지/아덴 게이지/전투자원 창 켜기",   // 설정 검색 finds it by the window's name (2026-12-13)
+        // phase-lines.plan.md: one look for all lines; which lines split is the line bar in 레이드 (user, 2026-12-14)
+        ["타임라인/타임라인/T1 색"] = "타임라인/타임라인/선 색", ["타임라인/타임라인/T2 색"] = "타임라인/타임라인/선 색", ["타임라인/타임라인/T3 색"] = "타임라인/타임라인/선 색",
+        ["타임라인/타임라인/T1 선 모양"] = "타임라인/타임라인/선 모양", ["타임라인/타임라인/T2 선 모양"] = "타임라인/타임라인/선 모양", ["타임라인/타임라인/T3 선 모양"] = "타임라인/타임라인/선 모양",
+        ["타임라인/타임라인/T1 두께"] = "타임라인/타임라인/선 두께", ["타임라인/타임라인/T2 두께"] = "타임라인/타임라인/선 두께", ["타임라인/타임라인/T3 두께"] = "타임라인/타임라인/선 두께",
+        ["타임라인/타임라인/T1 표시"] = "타임라인/타임라인/선 색", ["타임라인/타임라인/T2 표시"] = "타임라인/타임라인/선 색", ["타임라인/타임라인/T3 표시"] = "타임라인/타임라인/선 색",
+        ["타임라인/타임라인/T1 구간 계산"] = "레이드/관문별 창/줄 · 알림", ["타임라인/타임라인/T2 구간 계산"] = "레이드/관문별 창/줄 · 알림", ["타임라인/타임라인/T3 구간 계산"] = "레이드/관문별 창/줄 · 알림", ["타임라인/타임라인/T4 구간 계산"] = "레이드/관문별 창/줄 · 알림",
+        ["타임라인/타임라인/관문"] = "레이드/관문별 창/줄 · 알림",
+        ["타임라인/타임라인/줄 · 알림"] = "레이드/관문별 창/줄 · 알림",
+        ["타임라인/타임라인/HP % · 알림"] = "레이드/관문별 창/HP % · 알림",
     };
 
     /// <summary>The id under today's names (favourites and the rail's seen rows saved before the renames); other ids unchanged.
@@ -87,11 +100,24 @@ public static partial class FeatureMap
         return id;
     }
 
-    const int MaxRenames = 8;   // a guard against a cycle in the tables; today's longest chain is 2
+    /// <summary>The one page 타임라인 and 원정대 were from 2026-12-07 to 2026-12-15 (user): its rows go back to the two pages.</summary>
+    internal const string MergedPage = "원정대 · 타임라인";
+    const string MergedPrefix = MergedPage + "/" + MergedPage + "/";
+    static readonly HashSet<string> RosterRows = ["레이드 자동 적용 (모든 캐릭터)", "게임 순서 따르기", "다른 캐릭터 접속 창에 숙제 표시"];
+
+    static readonly Regex LineRow = new(@"^타임라인/타임라인/(\d+줄|지역 .+) (단계|알림)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+    const int MaxRenames = 8;   // a guard against a cycle in the tables; today's longest chain is 3
 
     static string MigrateOnce(string id)
     {
         if (MovedIds.TryGetValue(id, out var moved)) return moved;
+        if (LineRow.Match(id) is { Success: true }) return "레이드/관문별 창/줄 · 알림";   // one row per line until the line bar (2026-12-13), since 2026-12-14 only in 레이드
+        if (id.StartsWith(MergedPrefix, StringComparison.Ordinal))
+        {
+            string row = id[MergedPrefix.Length..], page = RosterRows.Contains(row) ? "원정대" : "타임라인";
+            return $"{page}/{page}/{row}";
+        }
         foreach (var (old, renamed) in RenamedPrefixes)
             if (id.StartsWith(old, StringComparison.Ordinal)) return renamed + id[old.Length..];
         return id;

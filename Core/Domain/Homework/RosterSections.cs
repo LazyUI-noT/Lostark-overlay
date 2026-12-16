@@ -1,12 +1,12 @@
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>Fights saved under no listed character (캐릭터 불명, 테스트, a deleted one): a grey card with its fight count.</summary>
+/// <summary>Fights saved under no listed character (캐릭터 불명, 테스트, a deleted one): a dashed chip on 타임라인, no card on 원정대.</summary>
 public sealed record RosterOrphan(string Name, int Fights);
 
-/// <summary>원정대 · 타임라인's cards: 🔒 고정 in pin order, 캐릭터 in the 원정대 order, then the orphans.</summary>
+/// <summary>The characters as 원정대's cards and 타임라인's chips list them: 🔒 고정 in pin order, 캐릭터 in the 원정대 order, then the orphans.</summary>
 public sealed record RosterSplit(IReadOnlyList<HomeworkCharacter> Pinned, IReadOnlyList<HomeworkCharacter> Rest, IReadOnlyList<RosterOrphan> Orphans);
 
-/// <summary>The 원정대 · 타임라인 page's two sections (user, 2026-12-07, roster-timeline.plan.md). Pure.</summary>
+/// <summary>원정대's two sections and the order of 타임라인's chips (user, 2026-12-07, roster-timeline.plan.md). Pure.</summary>
 public static class RosterSections
 {
     /// <summary>The sections from the 숙제 list in its shown order, the pins (<see cref="Settings.RecordPins"/>; past

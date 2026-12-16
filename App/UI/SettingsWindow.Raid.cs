@@ -11,8 +11,8 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>레이드 (spec § B): 자동 인식 or a gate picked by hand, one block per gate (줄 수 창 and 자동, its alert counts as
-/// chips, ± 줄 when per gate, 디버프 창 and 자동 with 예시 보기) and the alert offset. The 줄 수 창's switch, glow and look are on
+/// <summary>레이드 (spec § B): 자동 인식 or a gate picked by hand, one block per gate (줄 수 창 and 자동, its lines on an HP bar,
+///, ± 줄 when per gate, 디버프 창 and 자동 with 예시 보기) and the alert offset. The 줄 수 창's switch, glow and look are on
 /// 전투 캔버스 → 줄 수 (<c>SettingsWindow.RaidCount.cs</c>), linked from the top row.</summary>
 public partial class SettingsWindow
 {
@@ -25,6 +25,7 @@ public partial class SettingsWindow
     string? _raidTab;   // the tab shown (카제로스 레이드 …); null: the recognised gate's, else the first
     HashSet<string>? _raidOpen;   // the raid boxes open; null until first shown (then the recognised, else last recognised, raid)
     string? _raidLast;   // the gate recognised last (kept after the fight ends)
+    readonly List<GateLineBar> _raidBars = [];   // the open boxes' line bars, for the demo's menu and memo shots
 
     /// <summary>--demo --raid-open=name[,name] [--raid-scroll=px]: 레이드 with those raid boxes open, on the first one's tab, scrolled (for
     /// shot.ps1; with --fold=관문별 창 the boxes show).</summary>
@@ -32,6 +33,7 @@ public partial class SettingsWindow
     {
         var open = raids.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         _raidOpen = [.. open];
+        DemoLines(open);
         _raidTab = open.Select(r => RaidGates.FirstOrDefault(g => g.Raid == r)?.TabName).FirstOrDefault(t => t is not null);
         FillRaid();
         if (!double.TryParse(scroll, NumberStyles.Float, CultureInfo.InvariantCulture, out double y)) return;
@@ -40,6 +42,37 @@ public partial class SettingsWindow
             await Task.Delay(TimeSpan.FromSeconds(2));
             Body.ScrollToVerticalOffset(y);
         });
+    }
+
+    /// <summary>--raid-open's extra items for the line bar's shots (--demo saves nothing): <c>lines</c> puts close lines and a
+    /// 30-character memo on the open raids' gates, <c>menu=240</c> and <c>edit=240</c> open that marker's menu or memo box, and
+    /// <c>records</c> opens 타임라인's 설정 box.</summary>
+    void DemoLines(string[] items)
+    {
+        if (items.Contains("lines"))
+            foreach (var g in RaidGates.Where(g => items.Contains(g.Raid)))
+            {
+                if (g.Phases.FirstOrDefault(p => p.Line is not null) is not { Line: { } first }) continue;
+                GateLines.SetMemo(_s.Raids, g, first.ToString(CultureInfo.InvariantCulture), "전멸기 · 무력화 준비하고 가운데로 모두 모이기");
+                GateLines.Add(_s.Raids, g, first - 3, out _);
+                GateLines.Add(_s.Raids, g, first - 6, out var off);
+                if (off is not null) GateLines.SetTimeline(_s.Raids, g, off, false);
+            }
+        if (items.Contains("records")) _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1.5));   // once the page is up
+            _openSettingsBox.GetValueOrDefault(AreaRecords)?.Invoke();
+        });
+        foreach (var item in items)
+        {
+            if (item.Split('=') is not [("menu" or "edit") and var what, var at] || !int.TryParse(at, out int number)) continue;
+            _ = Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2.2));   // after the scroll, before shot.ps1's capture at 6 s
+                foreach (var bar in _raidBars)
+                    if (what == "menu") bar.DemoMenu(number); else bar.DemoEdit(number);
+            });
+        }
     }
 
     /// <summary>--demo --tab=… --scroll=px: the page scrolled down, for shot.ps1 on a page longer than the window.</summary>
@@ -128,7 +161,7 @@ public partial class SettingsWindow
         {
             inside.Children.Add(Divider(0, 0));
             var body = new CardStack { Margin = new(Tokens.Space.Block, Tokens.Space.Tight, Tokens.Space.Block, Tokens.Space.Gap) };
-            foreach (var g in gates) GateRows(body, g, again);
+            foreach (var g in gates) GateRows(body, g);
             inside.Children.Add(body);
             if (name == _raidJustOpened)
             {
@@ -159,6 +192,7 @@ public partial class SettingsWindow
     {
         var r = _s.Raids;
         void Again() => Dispatcher.BeginInvoke(FillRaid);
+        _raidBars.Clear();
         var q = Refill(_secRaidRead, "보스 인식");
         var p = Refill(_secRaid, "관문별 창", "보스 체력바 위의 이름으로 레이드·관문을 인식하고, 체력바 오른쪽 끝의 줄 수(예: X 494)를 줄 수 창에 따로 보여 줍니다. " +
             "정한 줄 수가 되면 창이 빛납니다. 인식하지 못한 보스에는 아무것도 띄우지 않습니다.");
@@ -224,7 +258,7 @@ public partial class SettingsWindow
     }
 
     /// <summary>One gate: its 줄 수 창, alerts, own ± 줄 (per gate) and 디버프 창. Its row is added to the settings only when changed.</summary>
-    void GateRows(StackPanel p, RaidGate g, Action again)
+    void GateRows(StackPanel p, RaidGate g)
     {
         var r = _s.Raids;
         var row = r.Gates.GetValueOrDefault(g.Id) ?? new GateSettings();
@@ -240,9 +274,9 @@ public partial class SettingsWindow
             Check("자동", row.CountAuto, v => r.Gate(g.Id).CountAuto = v, Changed, "이 관문 보스를 알아본 동안만 보여 줍니다. 끄면 이 관문의 줄 수 창을 항상 보여 줍니다."));
         count.IsEnabled = r.CountRead;
         p.Children.Add(count);
-        var alerts = Row(g.Hidden ? "빛날 HP %" : "빛날 줄 수", AlertChips(g, again));
-        alerts.IsEnabled = r.CountRead;
-        p.Children.Add(alerts);
+        var bar = new GateLineBar(() => _s.Raids, g, "raid", Changed, r.CountRead ? null : "줄 수 읽기가 꺼져 있습니다.");
+        _raidBars.Add(bar);
+        p.Children.Add(LineRow(g, bar));
         if (r.OffsetPerGate) p.Children.Add(OffsetRow("± 줄 (이 관문)", row.Offset, v => r.Gate(g.Id).Offset = v));
         if (g.Hidden) p.Children.Add(HiddenNote());
     }
@@ -251,41 +285,6 @@ public partial class SettingsWindow
     static UIElement HiddenNote() => Note(
         $"HP ??? 구간: 2-2에서 잰 내 피해량 비율로 깎은 HP를 추정해 줄 수 창에 보여 줍니다 (최대 HP는 2-2의 {HiddenHp.HpOfBefore:0.#}배, 목표 {HiddenHp.Target * 100:0}%). " +
         "인게임 전분을 열어 두고, 딜러는 피해량 열 · 서포터는 조력 피해량 열로 두세요.");
-
-    /// <summary>The gate's alert counts as chips (✕ removes one), a box to add one, and 기본값 (the gate's shipped counts).</summary>
-    UIElement AlertChips(RaidGate g, Action again)
-    {
-        var r = _s.Raids;
-        var alerts = r.AlertsOf(g);
-        var wrap = new WrapPanel();
-        void Set(List<int>? list) { r.Gate(g.Id).Alerts = list; Changed(); again(); }
-        foreach (int a in alerts)
-        {
-            var chip = new Button { Content = $"{a}  ✕", Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Tight), ToolTip = "이 줄 수 삭제" };
-            chip.Click += (_, _) => Set([.. alerts.Where(x => x != a)]);
-            wrap.Children.Add(chip);
-        }
-        if (alerts.Count == 0) wrap.Children.Add(Value("없음  "));
-        var box = new TextBox { Width = 64, Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Tight), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "줄 수 (1–99999)" };
-        void Add()
-        {
-            if (int.TryParse(box.Text.Trim(), out int v) && v is > 0 and < 100_000) Set([.. alerts.Append(v).Distinct().OrderDescending()]);
-            else box.Text = "";
-        }
-        var add = new Button { Content = "추가", Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Tight) };
-        add.Click += (_, _) => Add();
-        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Add(); };
-        var reset = new Button
-        {
-            Content = "기본값으로", Margin = new(0, 0, 0, Tokens.Space.Tight), IsEnabled = r.Gates.GetValueOrDefault(g.Id)?.Alerts is not null,
-            ToolTip = g.Alerts.Count == 0 ? "이 관문의 기본 빛남 기준은 아직 없습니다." : $"기본값: {string.Join(", ", g.Alerts)}"
-        };
-        reset.Click += (_, _) => Set(null);
-        wrap.Children.Add(box);
-        wrap.Children.Add(add);
-        wrap.Children.Add(reset);
-        return wrap;
-    }
 
     UIElement OffsetRow(string label, int value, Action<int> set) =>
         SliderRow(label, -20, 20, Math.Clamp(value, -20, 20), 1, v => v > 0 ? $"+{v:0}" : $"{v:0}", v => set((int)v), Changed,

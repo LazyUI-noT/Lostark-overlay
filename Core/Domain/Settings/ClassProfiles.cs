@@ -330,7 +330,7 @@ public static class ClassProfiles
         bool Skipped(SlotId id, SlotGroup g) => id != counted && (!Kept(g) || !sent.Contains(g) && !recorded && mine.Hidden.Contains(id));
         bool classless = ActiveClass(s) is null;   // 기본 with no class: no 아덴 slots or gauge, not even for the party
         var skip = SlotInfo.All.Where(id => Skipped(id, SlotInfo.GroupOf(id, adenSlots)) || classless && id is SlotId.아덴1 or SlotId.아덴2);
-        bool buffs = Enum.GetValues<BuffKind>().Any(k => s.Buffs.Of(k).Visible);
+        bool buffs = Enum.GetValues<BuffKind>().Any(s.Buffs.Shows);
         return new(skip.ToHashSet(), Kept(SlotGroup.각성기), buffs ? s.Buffs.Size : null, !classless && (mine.Gauge || s.Party.SendGauge),
             VoteOnly: !s.Overlay.SkillRead);
     }
@@ -338,7 +338,7 @@ public static class ClassProfiles
     /// <summary>A buff bar drawn for <paramref name="key"/> (null: the character played): its 표시 on for everyone and not hidden
     /// for that character.</summary>
     public static bool BuffShown(Settings s, BuffKind kind, string? key = null) =>
-        s.Buffs.Of(kind).Visible && !WindowsOf(s, key ?? ActiveKey(s)).Buffs.Contains(kind);
+        s.Buffs.Shows(kind) && !WindowsOf(s, key ?? ActiveKey(s)).Buffs.Contains(kind);
 
     /// <summary>스킬 사용 횟수 counts over the graph's range for <paramref name="key"/>: its own pick, else today's one for all.</summary>
     public static bool SkillFollowsRange(Settings s, string? key) => WindowsOf(s, key).SkillFollowsRange ?? s.Meter.SkillFollowsRange;

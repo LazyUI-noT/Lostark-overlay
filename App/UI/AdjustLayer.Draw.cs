@@ -27,6 +27,8 @@ public sealed partial class AdjustLayer
     readonly TextBlock _result = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, Opacity = 0.85, MaxWidth = 560 };
     readonly TranslateTransform _toolbarAt = new();
     Point? _toolbarDrag;
+    bool _toolbarMoved;   // dragged by the user: it stays where they put it
+    Border? _toolbar;
     Button? _apply;   // lit while the edit differs from the saved fit (FitAdjust.Changed)
 
     /// <summary>The toolbar at the top centre of the area; dragged by its background out of the way.</summary>
@@ -62,17 +64,33 @@ public sealed partial class AdjustLayer
             var at = e.GetPosition(this);
             (_toolbarAt.X, _toolbarAt.Y) = (_toolbarAt.X + at.X - from.X, _toolbarAt.Y + at.Y - from.Y);
             _toolbarDrag = at;
+            _toolbarMoved = true;
         };
         bar.MouseLeftButtonUp += (_, _) => bar.ReleaseMouseCapture();
         bar.LostMouseCapture += (_, _) => _toolbarDrag = null;
-        return bar;
+        bar.SizeChanged += (_, _) => KeepToolbarClear();   // 적용's result line grows it
+        return _toolbar = bar;
+    }
+
+    /// <summary>Where the reads see the layer, the toolbar starts below what they read at the top (the boss HP text, the boss
+    /// row); else at its usual top spot.</summary>
+    void KeepToolbarClear()
+    {
+        if (_toolbarMoved || _adj is not { } a || _toolbar is not { ActualHeight: > 0 } bar) return;
+        _toolbarAt.Y = 0;
+        if (!_seen) return;
+        int w = (int)Math.Ceiling(bar.ActualWidth * Dpi), h = (int)Math.Ceiling(bar.ActualHeight * Dpi);
+        var want = new PixelRect(a.Vp.X + (a.Vp.Width - w) / 2, a.Vp.Y + (int)Math.Round(bar.Margin.Top * Dpi), w, h);
+        _toolbarAt.Y = (a.ClearBelow(want).Y - want.Y) / Dpi;
     }
 
     void Redraw()
     {
         if (_apply is { } apply) UiBuild.MarkUnapplied(apply, _adj?.Changed == true);
-        _boxes.Children.Clear();
+        _drawn.Children.Clear();
         if (_adj is not { } a) return;
+        _seen = SeenByReads();   // 방송·캡처에서 숨김 can flip while the layer is open
+        _drawn.Clip = _seen ? OffReads(a) : null;
         foreach (var (part, name, color) in Parts)
         {
             bool picked = part == _selected;
@@ -84,6 +102,15 @@ public sealed partial class AdjustLayer
             Handle(a.Handle(part), part, brush, picked);
         }
         _part.Text = Describe(a, _selected);
+    }
+
+    /// <summary>The game area less every rect read: clipped to it, the lines, labels and boxes never reach a read pixel.</summary>
+    System.Windows.Media.Geometry OffReads(FitAdjust a)
+    {
+        var read = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var r in a.ReadRects()) read.Children.Add(new RectangleGeometry(new Rect(Lx(r.X), Ly(r.Y), r.Width / Dpi, r.Height / Dpi)));
+        var area = new RectangleGeometry(new Rect(0, 0, a.Vp.Width / Dpi, a.Vp.Height / Dpi));
+        return new CombinedGeometry(GeometryCombineMode.Exclude, area, read);
     }
 
     /// <summary>After 적용 the game is brought to the front for the ready slots, so the keys go to it until the layer is clicked.</summary>
@@ -116,26 +143,27 @@ public sealed partial class AdjustLayer
         var box = new Rectangle { Width = r.Width / Dpi + 2 * thickness, Height = r.Height / Dpi + 2 * thickness, Stroke = brush, StrokeThickness = thickness, IsHitTestVisible = false };
         Canvas.SetLeft(box, Lx(r.X) - thickness);
         Canvas.SetTop(box, Ly(r.Y) - thickness);
-        _boxes.Children.Add(box);
+        _drawn.Children.Add(box);
         if (name is null) return;
         var label = new TextBlock { Text = name, Foreground = brush, FontSize = 12, Background = new SolidColorBrush(Color.FromArgb(0xA0, 0, 0, 0)), IsHitTestVisible = false };
         Canvas.SetLeft(label, Lx(r.X));
         Canvas.SetTop(label, Math.Max(0, Ly(r.Y) - 17));
-        _boxes.Children.Add(label);
+        _drawn.Children.Add(label);
     }
 
-    void Line(double x1, double y1, double x2, double y2, Brush brush) => _boxes.Children.Add(new Line
+    void Line(double x1, double y1, double x2, double y2, Brush brush) => _drawn.Children.Add(new Line
     {
         X1 = Lx(x1), Y1 = Ly(y1), X2 = Lx(x2), Y2 = Ly(y2), Stroke = brush, StrokeThickness = 1, IsHitTestVisible = false,
     });
 
-    /// <summary>A size handle: a square inside the box's corner (the bar's and buff row's on the left, the others' on the right).</summary>
+    /// <summary>A size handle: a square inside the box's corner (the bar's and buff row's on the left, the others' on the right);
+    /// just below the corner where the reads see the layer, still within the pointer's reach of it.</summary>
     void Handle((int X, int Y) at, AdjustPart part, Brush brush, bool picked)
     {
         double h = (picked ? HandlePx : HandlePx * 0.7) / Dpi;
         var square = new Rectangle { Width = h, Height = h, Fill = brush, IsHitTestVisible = false };
         Canvas.SetLeft(square, part is AdjustPart.스킬창 or AdjustPart.버프 ? Lx(at.X) : Lx(at.X) - h);
-        Canvas.SetTop(square, Ly(at.Y) - h);
-        _boxes.Children.Add(square);
+        Canvas.SetTop(square, _seen ? Ly(at.Y) : Ly(at.Y) - h);
+        _drawn.Children.Add(square);
     }
 }

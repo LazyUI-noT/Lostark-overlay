@@ -47,6 +47,7 @@ sealed class JoinRequestPopup : Window
         body.Children.Add(buttons);
         Content = body;
         Closed += (_, _) => { Open.Remove(this); Restack(); };
+        WindowStyles.FollowCapture(this);
     }
 
     protected override void OnSourceInitialized(EventArgs e)

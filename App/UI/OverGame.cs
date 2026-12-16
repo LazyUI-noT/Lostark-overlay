@@ -9,7 +9,7 @@ using static GaugeOverlay.App.UI.UiFreeze;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>The app's own notes over the game (시작하기, the status card, the 적용 popup): their window, colours and buttons. They never
-/// take the keyboard from the game and are kept out of capture, so no read sees them. Colours are the overlay's own, dark whatever the theme.</summary>
+/// take the keyboard from the game, and follow 방송·캡처에서 숨김 as every overlay (<see cref="WindowStyles.FollowCapture"/>). Colours are the overlay's own, dark whatever the theme.</summary>
 static class OverGame
 {
     public static readonly Brush Plate = Frozen(new SolidColorBrush(Color.FromArgb(0xE6, 0x14, 0x16, 0x1A))),
@@ -19,7 +19,7 @@ static class OverGame
     static readonly Brush Hover = Frozen(new SolidColorBrush(Color.FromRgb(0x3C, 0x44, 0x4E))), Fill = Frozen(new SolidColorBrush(Color.FromRgb(0x2C, 0x32, 0x3A)));
 
     /// <param name="clicks">Takes the mouse (else click-through).</param>
-    /// <param name="capturable">--demo: screenshots may see it.</param>
+    /// <param name="capturable">--demo: screenshots may see it whatever 방송·캡처에서 숨김 says.</param>
     public static Window Make(string title, UIElement content, bool clicks, bool capturable)
     {
         var w = new Window
@@ -32,8 +32,8 @@ static class OverGame
         {
             var hwnd = new WindowInteropHelper(w).Handle;
             WindowStyles.Set(hwnd, ExStyle.ToolWindow | ExStyle.NoActivate | (clicks ? 0 : ExStyle.ClickThrough), true);
-            WindowStyles.SetExcludeFromCapture(hwnd, !capturable);
         };
+        WindowStyles.FollowCapture(w, () => capturable);
         return w;
     }
 

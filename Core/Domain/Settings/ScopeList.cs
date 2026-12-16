@@ -92,6 +92,8 @@ public static class ScopeList
         new("버프 줄", "버프 막대", "색", false, D.AppToUser, P),
         new("버프 줄", "버프 막대", "두께", false, D.AppToUser, P),
         new("버프 줄", "버프 막대", "*에서 숨기기", true, D.AppToUser, C),
+        // 낙인's 표시 also holds 읽지 않음, the read switch (Buffs.BrandOff, one for all, user 2026-12-15): one control for two, so
+        // it keeps the section's mark and its help line says which choice is for every profile.
         new("버프 줄", "버프 막대", "표시", false, D.AppToUser, P),
         // 버프 줄 › 디버프 창
         new("버프 줄", "디버프 창", "디버프 창", false, D.AppToUser, null),
@@ -166,6 +168,7 @@ public static class ScopeList
         new("알림 오버레이", "알림 오버레이", "레이드 입장", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "관문 인식", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "숙제 완료", true, D.App, G),
+        new("알림 오버레이", "알림 오버레이", "최고 DPS 기록 바뀜", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "파티 공유", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "파티 창 못 찾음", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "프로필 전환", true, D.App, G),
@@ -303,6 +306,7 @@ public static class ScopeList
         new("레이드", "관문별 창", "디버프 인식", false, D.GameToApp, G),
         new("레이드", "관문별 창", "전 관문 공통", true, D.GameToApp, G),
         new("레이드", "관문별 창", "± 줄", false, D.GameToApp, G),
+        new("레이드", "관문별 창", "* · 알림", false, D.GameToApp, G),   // the line bar per gate
         // 레이드 › 보스 인식
         new("레이드", "보스 인식", "자동 인식", true, D.GameToApp, G),
         new("레이드", "보스 인식", "지금 인식", false, D.GameToApp, G),
@@ -322,6 +326,11 @@ public static class ScopeList
         new("DPS 미터기", "미터기 읽기", "미터기 읽기", false, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "버프 적용률", false, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "버프 적용률 표시", false, D.AppToUser, P),
+        new("DPS 미터기", "미터기 읽기", "표시할 버프", false, D.AppToUser, P),
+        new("DPS 미터기", "미터기 읽기", "공증", true, D.AppToUser, P),
+        new("DPS 미터기", "미터기 읽기", "낙인", true, D.AppToUser, P),
+        new("DPS 미터기", "미터기 읽기", "아덴 피증", true, D.AppToUser, P),
+        new("DPS 미터기", "미터기 읽기", "초각스 피증", true, D.AppToUser, P),
         new("DPS 미터기", "미터기 읽기", "전투 기록", true, D.GameToApp, G),
         new("DPS 미터기", "미터기 읽기", "내 피해량 보내기", true, D.AppToApp, G),
         new("DPS 미터기", "미터기 읽기", "스킬", false, D.AppToUser, C),
@@ -430,35 +439,21 @@ public static class ScopeList
         new("스킬창", "내 스킬", "* 아이콘으로 표시", true, D.AppToUser, C),
         new("스킬창", "내 스킬", "색", false, D.AppToUser, C),
         new("스킬창", "내 스킬", "* (*)", true, D.AppToUser, C),
-        // 원정대 · 타임라인 › 원정대 · 타임라인 (was 타임라인 and 원정대, user 2026-12-07)
-        new("원정대 · 타임라인", "원정대 · 타임라인", "레이드 자동 적용 (모든 캐릭터)", true, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "게임 순서 따르기", true, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "글자 크기", false, D.App, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "멈춤 허용", false, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "최근 기록 남기기", false, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "고른 기록이 없으면 최신과 비교", true, D.AppToUser, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
-        // 원정대 · 타임라인 › 구간 비교 (phase-timeline.plan.md): the switch and the look of T1–T3 are per profile (Settings.Phases); a gate line's 단계
-        // and 줄 수 창 알림 are facts about the raid, one for all (RaidSettings.Gates)
-        new("원정대 · 타임라인", "원정대 · 타임라인", "구간 비교", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 색", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 선 모양", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 두께", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 표시", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T1 구간 계산", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 색", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 선 모양", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 두께", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 표시", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T2 구간 계산", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 색", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 선 모양", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 두께", false, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 표시", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "T3 구간 계산", true, D.AppToUser, P),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "관문", false, D.GameToApp, null),   // the gate picked for the line list: a pick, not a setting
-        new("원정대 · 타임라인", "원정대 · 타임라인", "* 단계", false, D.GameToApp, G),
-        new("원정대 · 타임라인", "원정대 · 타임라인", "* 알림", true, D.GameToApp, G),
+        // 타임라인 and 원정대 (one page from 2026-12-07 to 2026-12-15, user)
+        new("원정대", "원정대", "레이드 자동 적용 (모든 캐릭터)", true, D.GameToApp, G),
+        new("원정대", "원정대", "게임 순서 따르기", true, D.GameToApp, G),
+        new("타임라인", "타임라인", "글자 크기", false, D.App, G),
+        new("타임라인", "타임라인", "멈춤 허용", false, D.GameToApp, G),
+        new("타임라인", "타임라인", "최근 기록 남기기", false, D.GameToApp, G),
+        new("타임라인", "타임라인", "비교", false, D.AppToUser, G),
+        new("원정대", "원정대", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
+        // 타임라인 › 구간 비교 (phase-lines.plan.md): the switch, the one look of all lines and the clock are per profile
+        // (Settings.Phases). Which lines split is the line bar in 레이드, one for all (RaidSettings.Gates).
+        new("타임라인", "타임라인", "구간 비교", true, D.AppToUser, P),
+        new("타임라인", "타임라인", "선 색", false, D.AppToUser, P),
+        new("타임라인", "타임라인", "선 모양", false, D.AppToUser, P),
+        new("타임라인", "타임라인", "선 두께", false, D.AppToUser, P),
+        new("타임라인", "타임라인", "구간마다 0:00부터", true, D.AppToUser, P),
         // 테마·업데이트 › 테마·업데이트
         new("테마·업데이트", "테마·업데이트", "테마", false, D.App, G),
         new("테마·업데이트", "테마·업데이트", "애니메이션", true, D.App, G),
@@ -481,7 +476,7 @@ public static class ScopeList
         ("DPS 미터기", "미터기 창", "서포터 · 찬조"), ("DPS 미터기", "미터기 창", "기타"), ("DPS 미터기", "미터기 창", "% 로 비교"),
         ("DPS 미터기", "미터기 창", "헤더"), ("DPS 미터기", "미터기 창", "행"), ("DPS 미터기", "미터기 창", "그래프"),   // 글자 크기 (user, 2026-11-28)
         ("DPS 미터기", "미터기 창", "버프 적용률"), ("DPS 미터기", "미터기 창", "전투 대기"),
-        ("원정대 · 타임라인", "원정대 · 타임라인", "고른 기록이 없으면 최신과 비교"),   // the meter's 비교 line, one switch for all (user, 2026-12-06; renamed 2026-12-08)
+        ("타임라인", "타임라인", "비교"),   // which fight the meter and the timeline's ring compare with, one for all (user, 2026-12-15)
     };
 
     /// <summary>Rows the rule moves that are not moved yet: the scope the page and the store still have. Each move empties its rows.</summary>

@@ -12,7 +12,7 @@ public static partial class FeatureMap
         ("aden", 1) => Shown(TrayToggles.IsShown(s, OverlayPart.Gauge)),
         ("judg", 0) => Bit(s.Judgment.On(s.ActiveCharacter)),
         ("judg", 1) => Shown(s.Judgment.Shown(s.ActiveCharacter)),
-        ("buff", 0) => Bit(AnyBar(s)),
+        ("buff", 0) => Bit(TrayToggles.Reads(s, OverlayPart.Buffs)),
         ("buff", 1) => Shown(TrayToggles.IsShown(s, OverlayPart.Buffs)),
         ("g-jeonbun", 0) => Bit(s.Meter.On),
         ("boss", 0) => Bit(s.Raids.BossHpRead),
@@ -50,7 +50,10 @@ public static partial class FeatureMap
             case ("aden", 1): TrayToggles.Show(s, OverlayPart.Gauge, shown); break;
             case ("judg", 0): if (s.ActiveCharacter is { } key) s.Judgment.Set(key, on); break;
             case ("judg", 1): if (s.ActiveCharacter is { } shownKey) s.Judgment.SetShown(shownKey, shown); break;
-            case ("buff", 0): foreach (var k in Enum.GetValues<BuffKind>()) s.Buffs.Edit(k).Visible = on; break;
+            case ("buff", 0):
+                foreach (var k in Enum.GetValues<BuffKind>()) s.Buffs.Edit(k).Visible = on;
+                if (!on && MeterSettings.BrandRead(s)) return "낙인은 타임라인과 DPS 미터기에 쓰여 계속 읽습니다. 그만 읽으려면 버프 줄 → 낙인 → 표시에서 읽지 않음을 고르세요.";
+                break;
             case ("buff", 1): TrayToggles.Show(s, OverlayPart.Buffs, shown); break;
             case ("g-jeonbun", 0): if (!on) s.Meter.SetMode(ThreeWay.끄기); else if (!s.Meter.On) s.MeterOnHidden(); break;
             case ("boss", 0): s.Raids.BossHpRead = on; break;
@@ -94,11 +97,11 @@ public static partial class FeatureMap
         "party" or "peers" => "파티 공유",
         "partypanel" or "supporthp" => "서포터 보조",
         "noncombat" => "캐릭 정보 오버레이",
-        "hw" or "char" or "rec" or "icons" or "amsuline" or "zone" or "phases" or "dungeon" => "원정대 · 타임라인",
+        "hw" or "char" => "원정대",
+        "rec" or "icons" or "amsuline" or "zone" or "phases" or "dungeon" => "타임라인",
         _ => "인게임 설정",
     };
 
     static int Bit(bool on) => on ? 1 : 0;
     static int Shown(bool shown) => shown ? 0 : 1;
-    static bool AnyBar(Settings s) => Enum.GetValues<BuffKind>().Any(k => s.Buffs.Of(k).Visible);
 }

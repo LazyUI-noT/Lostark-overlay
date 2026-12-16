@@ -80,7 +80,8 @@ public sealed record FightRecord(
     string? Note = null,
     RecordProof? Proof = null,
     IReadOnlyList<RecordPlace>? Places = null,
-    IReadOnlyList<RecordCutscene>? Cutscenes = null)
+    IReadOnlyList<RecordCutscene>? Cutscenes = null,
+    bool? BrandRead = null)
 {
     /// <summary>My share at the end (my last figure over the last boss figure; on a clear over all the boss's HP, the part its
     /// bar showed last counted as taken); null under the meter's dash rule.</summary>

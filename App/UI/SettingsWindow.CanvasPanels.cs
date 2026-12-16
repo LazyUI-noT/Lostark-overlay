@@ -158,7 +158,7 @@ public partial class SettingsWindow
     /// <summary>칸 개별 이동 is 배치 (자유 배치 / 칸 맞춤), as the inspector's 배치 row sets it.</summary>
     void SetFree(bool free)
     {
-        CanvasEdit(() => { _s.Overlay.FreePlacement = free; Changed(); });
+        CanvasEdit(() => { _s.SetFreePlacement(_copy, free); Changed(); });   // 편집 중's, which the canvas draws
         ShowCanvasShot();   // the note, unless a picture's note shows
         Dispatcher.BeginInvoke(() => { FillClassSections(); RefreshInspector(); });   // 배치 in the inspector follows
     }

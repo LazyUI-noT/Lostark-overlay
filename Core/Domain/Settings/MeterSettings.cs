@@ -67,6 +67,31 @@ public sealed class MeterSettings : IWindowPlace
     public bool SkillRateExcludes { get; set; }
     /// <summary>버프 적용률: how much of my damage was dealt under 공증 / 아덴 피증 / 초각스 피증, as three bars.</summary>
     public bool BuffBars { get; set; } = true;
+    /// <summary>버프 적용률's rows that are ticked (user, 2026-12-13), per profile (<see cref="ProfileShows"/>); null in a file from
+    /// before them: <see cref="SettleRows"/> fills it at load.</summary>
+    public List<BuffKind>? BuffRows { get; set; }
+
+    /// <summary>Whether <paramref name="kind"/>'s row is ticked (the default: all four).</summary>
+    public bool RowTicked(BuffKind kind) => BuffRows?.Contains(kind) ?? true;
+
+    public void SetRow(BuffKind kind, bool on) =>
+        BuffRows = [.. BuffLock.MeterKinds(locked: false).Where(k => k == kind ? on : RowTicked(k))];
+
+    /// <summary>A file from before the rows opens with what it showed: 낙인's only while its bar was on
+    /// (<paramref name="brandBar"/>), since nothing read it otherwise. Once set it stays: the bar no longer decides.</summary>
+    internal void SettleRows(bool brandBar) =>
+        BuffRows ??= [.. BuffLock.MeterKinds(locked: false).Where(k => brandBar || k != BuffKind.낙인)];
+
+    /// <summary>Whether 낙인 is read (user, 2026-12-15: reading and showing are two switches): not under 읽지 않음
+    /// (<see cref="BuffSettings.BrandOff"/>), and only where something can use it, its bar or the running meter (a fight is
+    /// recorded only while the meter runs). The meter's 낙인 tick only shows or hides its row.</summary>
+    public static bool BrandRead(Settings s) => !s.Buffs.BrandOff && (s.Buffs.Of(BuffKind.낙인).Visible || s.Meter.On);
+
+    /// <summary><paramref name="plan"/> with the buff row read for 낙인 even with every bar off: its state reaches the meter and
+    /// the timeline on the buff row's list.</summary>
+    public static ReadPlan WithBrandRow(ReadPlan plan, Settings s) =>
+        plan.BuffSize is null && BrandRead(s) ? plan with { BuffSize = s.Buffs.Size } : plan;
+
     /// <summary>The 서포터 · 찬조 section.</summary>
     public bool Support { get; set; } = true;
     /// <summary>The 기타 row (boss damage no shown dealer covers).</summary>

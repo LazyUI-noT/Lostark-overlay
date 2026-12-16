@@ -88,7 +88,10 @@ public static class QuickMenu
     {
         var rows = new List<QuickRow>
         {
-            Choice("표시", [(false, "끄기"), (true, "켜기")], x => x.Live.Buffs.Of(k).Visible, (x, v) => x.Live.Buffs.Edit(k).Visible = v, ("버프 줄", "버프 막대", "표시")),
+            k == BuffKind.낙인   // shown and read in one row (BuffSettings.BrandMode)
+                ? Choice("표시", [(ThreeWay.켜기, "표시"), (ThreeWay.표시안함, "표시 안 함 (읽기만)"), (ThreeWay.끄기, "읽지 않음")],
+                    x => x.Live.Buffs.BrandMode(), (x, v) => x.Live.Buffs.SetBrandMode(v), ("버프 줄", "버프 막대", "표시"))
+                : Choice("표시", [(false, "끄기"), (true, "켜기")], x => x.Live.Buffs.Of(k).Visible, (x, v) => x.Live.Buffs.Edit(k).Visible = v, ("버프 줄", "버프 막대", "표시")),
         };
         if (c.Live.Buffs.Of(k).Visible && k != BuffKind.낙인)   // 낙인 is read by its icon alone: no time to show or flash
         {

@@ -48,6 +48,7 @@ public partial class App
             _testStore = new SettingsStore(SettingsStore.TestPath);
             _characters = new CharacterService(_settings, CharacterService.DefaultProfilesDir);
             _raidGates = RaidData.Load(CharacterService.DefaultProfilesDir);   // 설정 → 레이드's gates and their boss names, read once
+            PhaseLinesMigration.Run(_settings, _raidGates, _testStore);   // once: an older file's tier switches into each line's 타임라인
             _bossNames = BossName.LoadTemplates(CharacterService.DefaultProfilesDir, _raidGates);
             _app._raidGates = _raidGates;
             _buffCaps = RaidData.LoadBuffCaps(CharacterService.DefaultProfilesDir);   // the buff lock's cap per raid

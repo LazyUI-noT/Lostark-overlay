@@ -22,6 +22,8 @@ public partial class App
         // Wanted from the button until the layer is closed: a session start already queued when it closed doesn't open it again.
         // The 감지 page's placing (placeWanted) uses the same engine session: only one of the two at a time.
         bool wanted = false, placeWanted = false;
+        // Desktop Duplication (Windows 10, WGC refused) with 방송·캡처에서 숨김 off reads the layer too.
+        _layer.SeenByReads = () => !settings.Overlay.ExcludeFromCapture && !engine.CapturesWindowAlone;
         _settingsWindow.AdjustRequested += () =>
         {
             if (placeWanted) { placeWanted = false; _settingsWindow.PlaceStopped(); engine.EndPreview(keep: false); }   // its session ends first, the layer starts a new one

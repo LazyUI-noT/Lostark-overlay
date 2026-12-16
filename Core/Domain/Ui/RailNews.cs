@@ -31,10 +31,13 @@ public static class RailNews
 
     const string HpPrefix = "hp:", CharPrefix = "char:", PlacePrefix = "place:";
 
+    /// <summary>A new highest-DPS clear (<see cref="BestChange.Id"/>) under 타임라인; its page says it in a line of its own.</summary>
+    public const string BestPrefix = "best:";
+
     static bool Starts(string key, string prefix) => key.StartsWith(prefix, StringComparison.Ordinal);
 
     public static NewsKind KindOf(string key) =>
-        Starts(key, HpPrefix) || Starts(key, CharPrefix) || Starts(key, PlacePrefix) ? NewsKind.App : NewsKind.Patch;
+        Starts(key, HpPrefix) || Starts(key, CharPrefix) || Starts(key, PlacePrefix) || Starts(key, BestPrefix) ? NewsKind.App : NewsKind.Patch;
 
     /// <summary><see cref="Lit"/> by kind: each tab with an unseen key, once per kind it has.</summary>
     public static IReadOnlySet<(string Tab, NewsKind Kind)> LitKinds(IReadOnlyDictionary<string, List<string>> now, IReadOnlyDictionary<string, List<string>>? seen) =>

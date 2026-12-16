@@ -69,7 +69,7 @@ public static class SettingsCard
         new("콘텐츠", "dungeon", "dungeon", (s, _) => s.Meter.On, _ => false),
         new("암수", "amsu", "amsu", (s, _) => s.Amsu.On, s => TrayToggles.State(s, OverlayPart.Amsu) == BoxState.Hidden,
             Untimed: f => f.AmsuTimed ? null : CardFixes.AmsuUntimed),
-        new("낙인", "amsu", "buff", (s, _) => s.Buffs.Of(BuffKind.낙인).Visible, s => !ClassProfiles.BuffShown(s, BuffKind.낙인),
+        new("낙인", "amsu", "buff", (s, _) => MeterSettings.BrandRead(s), s => !ClassProfiles.BuffShown(s, BuffKind.낙인),
             Untimed: f => f.BrandTimed ? null : CardFixes.BrandUntimed, MapLabel: "낙인"),
         new("파티 창", "partypanel", "partypanel", (_, f) => f.PartyPanelWanted, _ => false),
         // 캐릭터 이름 is not on the card (user, 2026-12-06): it reads only while the game menu is open, so after every character
@@ -115,14 +115,22 @@ public static class SettingsCard
     /// <summary>Where the card sits (user, 2026-12-06): on the 전분's spot, <paramref name="panel"/> when found or saved, else
     /// <see cref="Geometry.UsualPanel"/>; its bottom right on the spot's, kept inside <paramref name="view"/>. Follows the resolution and
     /// the ratio through the view; HUD and the in-game sizes don't move the 전분.</summary>
+    /// <param name="seen">The reads see the card (Desktop Duplication with 방송·캡처에서 숨김 off): it goes off the 전분's spot,
+    /// above it, or to its left when there is no room above.</param>
     /// <param name="left">The user's spot on 정보 캔버스 (<see cref="Settings.CardLeft"/>, a share of the view; NaN: the 전분's).</param>
-    public static PixelRect Place(PixelRect view, int width, int height, PixelRect? panel, double left = double.NaN, double top = double.NaN)
+    public static PixelRect Place(PixelRect view, int width, int height, PixelRect? panel, double left = double.NaN, double top = double.NaN, bool seen = false)
     {
         var spot = panel ?? Geometry.UsualPanel(new Viewport(view.X, view.Y, view.Width, view.Height));
         double wantX = double.IsFinite(left) ? view.X + left * view.Width : spot.Right - width;
         double wantY = double.IsFinite(top) ? view.Y + top * view.Height : spot.Bottom - height;
         int x = Math.Clamp((int)Math.Round(wantX), view.X, Math.Max(view.X, view.Right - width));
         int y = Math.Clamp((int)Math.Round(wantY), view.Y, Math.Max(view.Y, view.Bottom - height));
+        if (seen && x < spot.Right && spot.X < x + width && y < spot.Bottom && spot.Y < y + height)
+        {
+            int gap = Math.Max(1, (int)Math.Round(8 * view.Height / 1080.0));
+            if (spot.Y - gap - height >= view.Y) y = spot.Y - gap - height;
+            else x = Math.Max(view.X, spot.X - gap - width);
+        }
         return new PixelRect(x, y, width, height);
     }
 

@@ -136,6 +136,32 @@ public sealed record FitAdjust(Viewport Vp, int BuffSize, Fit Start, Fit Current
         _ => null,
     };
 
+    /// <summary>Every rect the reads take pixels from at this edit, in screen pixels: what the layer and its toolbar keep off
+    /// where the reads see them (Desktop Duplication with 방송·캡처에서 숨김 off). The bar by its slots, the buff and debuff rows by
+    /// each icon and timer (as many buffs as 단심 looks at), the fit's own cues, the boss rows and the boss HP text row whole,
+    /// the 전분 box.</summary>
+    public IReadOnlyList<PixelRect> ReadRects() =>
+    [
+        .. SlotInfo.All.Select(s => Geometry.Slot(s, Vp, Current, AdenRects)),
+        .. FitSolver.CueRects(Vp, Current),
+        .. Geometry.BuffBoxes(Vp, Current, BuffSize, Math.Max(BuffCount, Geometry.JudgmentBoxCount)).Concat(Geometry.DebuffBoxes(Vp, Current, BuffSize))
+            .SelectMany(b => new[] { b.Icon, b.Timer }),
+        RectOf(AdjustPart.보스), Geometry.BossRow(Vp, Current, BossGameSize), Geometry.BossTextRow(Vp, Current), Panel,
+    ];
+
+    /// <summary><paramref name="want"/> moved down until it is off every read rect (<see cref="ReadRects"/>), a gap below what
+    /// it left; where it started if no such spot is inside the game area.</summary>
+    public PixelRect ClearBelow(PixelRect want)
+    {
+        var reads = ReadRects();
+        int gap = Math.Max(1, (int)Math.Round(8 * Vp.Height / 1080.0));
+        var at = want;
+        while (reads.FirstOrDefault(r => Overlaps(r, at)) is { Width: > 0 } hit) at = at with { Y = hit.Bottom + gap };
+        return at.Bottom <= Vp.Y + Vp.Height ? at : want;
+
+        static bool Overlaps(PixelRect a, PixelRect b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+    }
+
     /// <summary>A part's size handle, on the edge a size change moves: the bar's bottom-left (its left edge follows the pointer),
     /// the buff row's bottom-left (it keeps its right end and grows left), the debuff and boss rows' and the 전분 box's bottom-right.</summary>
     public (int X, int Y) Handle(AdjustPart part) => RectOf(part) is var r && part is AdjustPart.스킬창 or AdjustPart.버프 ? (r.X, r.Bottom) : (r.Right, r.Bottom);

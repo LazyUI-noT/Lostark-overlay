@@ -91,6 +91,7 @@ public partial class OverlayWindow : Window
         Renderer.SupportOnly = support;
         Renderer.NonCombatOnly = noncombat;
         Renderer.DurabilityOnly = durability;
+        WindowStyles.FollowCapture(this);
         Renderer.SizeChanged += (_, _) => FitLabel();
         ApplyScale();
         Loaded += (_, _) => PlaceInitially();
@@ -329,7 +330,6 @@ public partial class OverlayWindow : Window
         base.OnSourceInitialized(e);
         WindowStyles.Set(Hwnd, ExStyle.ToolWindow | ExStyle.NoActivate, true);
         SetClickThrough(!_editMode);
-        ApplyCaptureExclusion();
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -427,13 +427,6 @@ public partial class OverlayWindow : Window
     void SetClickThrough(bool on)
     {
         if (Hwnd != 0) WindowStyles.Set(Hwnd, ExStyle.ClickThrough, on);
-    }
-
-    /// <summary>Keeps the overlay out of screen capture (our own Desktop Duplication included) while the setting is on,
-    /// so an overlay placed over the skill bar can't corrupt the readings.</summary>
-    public void ApplyCaptureExclusion()
-    {
-        if (Hwnd != 0) WindowStyles.SetExcludeFromCapture(Hwnd, _settings.Overlay.ExcludeFromCapture);
     }
 
     /// <summary>Re-asserts the always-on-top z-order. A fullscreen game can end up drawn over an already-Topmost

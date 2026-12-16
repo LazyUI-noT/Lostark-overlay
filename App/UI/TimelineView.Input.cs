@@ -13,11 +13,11 @@ namespace GaugeOverlay.App.UI;
 // The mouse and keys on the timeline: zoom, pan, range, fold.
 sealed partial class TimelineView
 {
-    void Move(TimeWindow w) { _window = w; InvalidateVisual(); }
+    void Move(TimeWindow w) { _window = w; InvalidateFigures(); }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        double at = _window.From + (e.GetPosition(this).X - LabelW) / PlotW * _window.Span;
+        double at = ChartAt(e.GetPosition(this).X);
         Move(_window.Zoom(e.Delta > 0 ? 0.8 : 1.25, Math.Clamp(at, _window.From, _window.To), _length, NarrowestSpan));
         e.Handled = true;
     }
@@ -25,10 +25,21 @@ sealed partial class TimelineView
     /// <summary>The label of a part that folds, under <paramref name="at"/>: what a click there does.</summary>
     Action? FoldAt(Point at)
     {
-        if (at.X >= LabelW || _shown.Count == 0) return null;
-        if (at.Y >= _skillTop && at.Y < _skillTop + SkillRowH) return () => SkillsFolded = !SkillsFolded;
-        if (at.Y >= _buffTop && at.Y < _buffTop + BuffsH) return () => BuffsFolded = !BuffsFolded;
+        if (at.X >= LabelW || _fights.Count == 0) return null;
+        bool In(double top, double height) => at.Y >= top && at.Y < top + height;
+        if (In(_skillTop, SkillRowH(false))) return () => SkillsFolded = !SkillsFolded;
+        if (In(_buffTop, BuffsH(0))) return () => BuffsFolded = !BuffsFolded;
+        if (Followed is not { } f) return null;
+        if (In(_skill2Top, SkillRowH(true))) return () => Fold(ref _skills2Folded);
+        if (In(_buff2Top, BuffsH(f))) return () => Fold(ref _buffs2Folded);
         return null;
+    }
+
+    void Fold(ref bool folded)
+    {
+        folded = !folded;
+        InvalidateMeasure();
+        InvalidateVisual();
     }
 
     double SecondAt(double x) => _window.From + Math.Clamp((x - LabelW) / PlotW, 0, 1) * _window.Span;
@@ -41,7 +52,7 @@ sealed partial class TimelineView
         e.Handled = true;
         if (_span is not null) { _span = null; InvalidateVisual(); }
         var at = e.GetPosition(this);
-        if (PressMark(at)) return;
+        if (HoldLine(at) || PressMark(at)) return;
         if (LaneSwitchAt(at) is { } icons) { if (icons != _useIcons) IconsPicked?.Invoke(icons); return; }
         if (FoldAt(at) is { } fold) { if (e.ClickCount == 1) fold(); return; }   // a double click's second press doesn't undo it
         CaptureMouse();
@@ -55,10 +66,12 @@ sealed partial class TimelineView
     protected override void OnMouseMove(MouseEventArgs e)
     {
         var now = e.GetPosition(this);
+        if (DragLine(now.X)) return;
         if (_drag is not { } from || e.LeftButton != MouseButtonState.Pressed)
         {
-            ToolTip = PhaseTipAt(now) is { Length: > 0 } phaseTip ? phaseTip : null;
-            Cursor = FoldAt(now) is not null || LaneSwitchAt(now) is not null || MarkAt(now) is not null ? Cursors.Hand : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Cursors.SizeWE : Cursors.Cross;
+            bool line = MarkAt(now) is null && FoldAt(now) is null && LaneSwitchAt(now) is null && LineUnder(now) is not null;
+            ToolTip = PhaseTipAt(now) is { Length: > 0 } phaseTip ? phaseTip : UnreadTipAt(now) ?? (line ? LineTip : null);
+            Cursor = FoldAt(now) is not null || LaneSwitchAt(now) is not null || MarkAt(now) is not null ? Cursors.Hand : line || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Cursors.SizeWE : Cursors.Cross;
             _hover = now.X;
             InvalidateVisual();
             return;
@@ -80,6 +93,7 @@ sealed partial class TimelineView
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         _drag = null;
+        DropLine(e.GetPosition(this));
         ReleaseMouseCapture();
     }
 
@@ -87,6 +101,7 @@ sealed partial class TimelineView
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && CancelLine()) { ReleaseMouseCapture(); e.Handled = true; return; }
         if (e.Key == Key.Escape && _span is not null) { _span = null; InvalidateVisual(); e.Handled = true; return; }
         double mid = (_window.From + _window.To) / 2;
         TimeWindow? next = e.Key switch

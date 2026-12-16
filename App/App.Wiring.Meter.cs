@@ -107,6 +107,7 @@ public partial class App
             if (mine?.Meter is not null || _recordTest && mine is not null)
             {
                 var now = Clock.Now();
+                _recorder.BrandRead = _engine.BrandReading;
                 _recorder.ObserveMine(mine, now);
             }
             else if (_recorder.Finish() is { } fight)   // the meter went off
@@ -186,6 +187,7 @@ public partial class App
                 || _latest?.Dungeon?.Kind == DungeonKind.Guardian;
             var header = HeaderBoss(status.Boss.Max);
             bool proven = StepProof(status, small) is not null;   // A: no lock at all
+            _meterHistory.BrandRead = _engine.BrandReading;
             var view = BuffLock.Apply(MeterView.Build(status, role, PartyName(), _characters.ClassId, samples, me, host, _settings.Meter, _meterHistory, Clock.Now(), myParty, _meterAlign, _latest?.Buffs, small, _latest?.Daenantu == true, _app._meterOrder),
                 BuffUnlock.Locked && !proven ? BuffLock.CapFor(HpGates(), _buffCaps, status.Boss.Max, RaidData.Find(_raidGates, _app._raidSeen), _latest?.Dungeon?.Difficulty, byHand: !_settings.Raids.Auto) : null)
                 with
@@ -193,6 +195,7 @@ public partial class App
                 Dungeon = header.Name,
                 BossGate = header.Gate,
                 BossLevel = header.Level,
+                BrandUnread = !_engine.BrandReading || _meterHistory.BrandMissed,
                 Character = _homework.Current ?? _prepName,
                 Skill = MeterSkill.Line(_settings, ClassProfiles.ActiveKey(_settings), _meterHistory, status.Clock.Timer, s => KeyNames.OfSlot(_settings, s)),
                 Ghost = CompareGhost(status.Boss.Max),
@@ -274,7 +277,7 @@ public partial class App
             }
             _hiddenBar = BarAlert.Update(_hiddenBar, (int)Math.Ceiling(est.LeftPercent), now, BarAlert.Thresholds(r.AlertsOf(est.Gate), r.OffsetOf(est.Gate.Id)));
             bool glow = r.Glow && BarAlert.Glowing(_hiddenBar, r.GlowUntil, r.GlowSeconds, r.GlowBars, now);
-            _hiddenStatus = r.Shown(new RaidStatus(est.Gate, null, glow, HiddenHp.Label(est, status.Panel, role)));
+            _hiddenStatus = r.Shown(new RaidStatus(est.Gate, null, glow, HiddenHp.Label(est, status.Panel, role), glow ? GateBar.GlowMemo(est.Gate, r, _hiddenBar.FiredAt) : null));
         }
 
         // The dungeon panel last read gives the difficulty (and the name, when no known gate was seen); guardian raids are daily
@@ -338,8 +341,8 @@ public partial class App
             string? who = _homework.Current;
             string? chosen = who is not null && gate is not null ? _settings.MeterCompare.GetValueOrDefault(MeterCompare.Key(who, gate, difficulty)) : null;
             var store = StoreNow();
-            bool newest = _settings.MeterCompareOn;   // 실시간 비교: the newest when no fight is ticked 비교 (user, 2026-12-06)
-            string key = $"{who}|{gate}|{difficulty}|{chosen}|{newest}|{store == _testRecords}|{store.Changed}";
+            var mode = _settings.CompareMode;   // 최근, 최고 DPS or the pressed one (user, 2026-12-15)
+            string key = $"{who}|{gate}|{difficulty}|{chosen}|{mode}|{store == _testRecords}|{store.Changed}";
             if (key == _compareKey) return _compareGhost;
             if (_compareRead.TryGetValue(key, out var known))
             {
@@ -351,7 +354,7 @@ public partial class App
             {
                 try
                 {
-                    var ghost = MeterCompare.Pick(store.List(), who, gate, difficulty, chosen, newest) is { } pick ? new MeterGhost(MeterCompare.Ghost(pick.Record), pick.How) : null;
+                    var ghost = MeterCompare.Pick(store.List(), who, gate, difficulty, chosen, mode) is { } pick ? new MeterGhost(MeterCompare.Ghost(pick.Record), mode) : null;
                     _app.Dispatcher.BeginInvoke(() =>
                     {
                         if (_compareRead.Count >= 16) _compareRead.Clear();   // keys carry the store's change count: old ones never match again

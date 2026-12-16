@@ -10,40 +10,59 @@ using static GaugeOverlay.App.UI.UiBuild;
 
 namespace GaugeOverlay.App.UI;
 
-/// <summary>원정대 · 타임라인's top (roster-timeline.plan.md, user 2026-12-07): the 원정대 as cards in two foldable sections, 🔒 고정
-/// (<see cref="Settings.RecordPins"/>, up to 6) and 캐릭터 (the rest in the 원정대 order, two rows at a time, scrolling), fights saved
-/// under no listed character as grey cards after them. A card picks the character whose fights show below; a capsule click sets
-/// that raid's week (<see cref="Core.Domain.Homework.Clicked"/>). ✎ 원정대 편집 swaps the fights for the picked character's editor.</summary>
+/// <summary>The 원정대 page (roster-timeline.plan.md; its own page since 2026-12-15, user): the characters as cards in two foldable
+/// sections, 🔒 고정 (<see cref="Settings.RecordPins"/>, up to 6) and 캐릭터 (the rest in the 원정대 order, two rows at a time,
+/// scrolling). A card opens 타임라인 on its character; a capsule click sets that raid's week
+/// (<see cref="Core.Domain.Homework.Clicked"/>). In ✎ 원정대 편집 a card picks the character whose editor shows below.</summary>
 public partial class SettingsWindow
 {
     const int RosterColumns = 3, RosterRows = 2;
     const double RosterCardHeight = 88;
-    const string RosterLead = "원정대 캐릭터의 이번 주 숙제와 저장된 전투를 봅니다. 카드를 누르면 그 캐릭터의 전투가 아래에 나옵니다. " +
-        "숙제 캡슐을 누르면 미완과 클리어가 바뀌고, 앱이 판단하지 못한 ?는 클리어가 됩니다. 자물쇠를 누르면 위쪽 고정 칸에 둡니다(최대 6명).";
-    bool _rosterEdit, _rosterSettingsOpen;
-    /// <summary>Opens the 설정 box on the page as built: a 설정 검색 or ★ jump to this page (GoTo) lands on a shown row.</summary>
-    Action? _openRosterSettings;
+    const string RosterLead = "원정대 캐릭터의 이번 주 숙제를 봅니다. 카드를 누르면 타임라인에서 그 캐릭터의 전투를 봅니다. " +
+        "숙제 캡슐을 누르면 미완과 클리어가 바뀌고, 앱이 판단하지 못한 ?는 클리어가 됩니다. 핀을 누르면 위쪽 고정 칸에 둡니다(최대 6명).";
+    readonly CardStack _secRoster = new();
+    bool _rosterEdit;
+    string? _rosterChar;   // the character ✎ 원정대 편집 shows; null: the one being played
+    /// <summary>The areas whose 설정 box is open, and what opens each one as built: a 설정 검색 or ★ jump (GoTo) lands on a shown row.</summary>
+    readonly HashSet<string> _settingsBoxes = [];
+    readonly Dictionary<string, Action> _openSettingsBox = [];
+
+    /// <summary>The 원정대 page: the cards, the picked character's editor in ✎ 원정대 편집, then its 설정 folded at the bottom.</summary>
+    void FillRoster()
+    {
+        var p = Refill(_secRoster, AreaHomework, RosterLead);
+        p.Children.Add(RosterArea());
+        if (_rosterEdit) RosterEditor(p, _rosterChar);
+        var settings = SettingsBox(p, AreaHomework, "다른 캐릭터 접속 창에 숙제 표시 · 난이도 색");
+        settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
+            "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
+        settings.Children.Add(Note(HomeworkLead));
+        settings.Children.Add(CapsulePalette());
+    }
+
+    /// <summary>The 원정대's characters as both pages list them: pinned, the rest, then the names only <paramref name="fights"/> know.</summary>
+    RosterSplit RosterOrder(IReadOnlyDictionary<string, int> fights) => RosterSections.Of(
+        CardOrder.TabOrder(_s.Homework.Characters, _s.Homework.Order, _s.Homework.FollowGameOrder), _s.RecordPins, _rosterShowHidden, fights);
 
     /// <summary>The cards (or a note when there are none), the 편집 button and the line under them.</summary>
-    UIElement RosterArea(IReadOnlyList<(string File, FightRecord Record)> all, string? picked)
+    UIElement RosterArea()
     {
         var hw = Homework;
         var clears = hw?.Clears() ?? [];
-        var fights = all.Where(x => !x.File.StartsWith(TestKey) && !IsImported(x.File)).GroupBy(x => RecordCharacter.Of(x.Record))
-            .ToDictionary(g => g.Key, g => g.Count());
-        var listed = CardOrder.TabOrder(_s.Homework.Characters, _s.Homework.Order, _s.Homework.FollowGameOrder);
-        var split = RosterSections.Of(listed, _s.RecordPins, _rosterShowHidden, fights);
+        var split = RosterOrder(new Dictionary<string, int>());
+        var shown = split.Pinned.Concat(split.Rest).Select(c => c.Name).ToList();
+        if (_rosterChar is null || !shown.Contains(_rosterChar)) _rosterChar = shown.Contains(hw?.Current ?? "") ? hw!.Current : shown.FirstOrDefault();
+        string? picked = _rosterEdit ? _rosterChar : null;   // outside 편집 a card is a link: none is the picked one
         var box = new StackPanel { Margin = new(0, 0, 0, Tokens.Space.Block) };
         if (NameAskBox(hw) is { } ask) box.Children.Add(ask);   // the game menu's name couldn't be read (name-ask.plan.md)
-        box.Children.Add(RosterOptions(listed.Count(c => c.Hidden)));
+        box.Children.Add(RosterOptions(_s.Homework.Characters.Count(c => c.Hidden)));
         var pinned = split.Pinned.Select(c => RosterCard(hw, c, clears, c.Name == picked, true)).ToList();
         box.Children.Add(RosterSection($"고정 {split.Pinned.Count}/{RecordBar.MaxPins}", true, _s.RosterPinsFolded, v => _s.RosterPinsFolded = v,
             split.Pinned.Select(c => c.Name).ToList(), picked, pinned, scroll: false,
-            empty: "자물쇠를 누른 캐릭터가 여기에 고정됩니다."));
-        var rest = split.Rest.Select(c => RosterCard(hw, c, clears, c.Name == picked, false))
-            .Concat(split.Orphans.Select(o => OrphanCard(o, o.Name == picked))).ToList();
+            empty: "핀을 누른 캐릭터가 여기에 고정됩니다."));
+        var rest = split.Rest.Select(c => RosterCard(hw, c, clears, c.Name == picked, false)).ToList();
         box.Children.Add(RosterSection($"캐릭터 {split.Rest.Count}명", false, _s.RosterRestFolded, v => _s.RosterRestFolded = v,
-            [.. split.Rest.Select(c => c.Name), .. split.Orphans.Select(o => o.Name)], picked, rest, scroll: true,
+            split.Rest.Select(c => c.Name).ToList(), picked, rest, scroll: true,
             empty: _s.HomeworkOn(CredentialVault.Saved) ? "아직 캐릭터가 없습니다. 로아 API에 키를 넣으면 원정대를 불러옵니다. 원정대 편집에서 직접 넣어도 됩니다."
                 : "로아 오픈 API 키를 넣으면 원정대를 불러옵니다(앱 › 로아 API)."));
         var edit = new ToggleButton
@@ -71,7 +90,7 @@ public partial class SettingsWindow
         var parts = state.Split(',');
         _rosterEdit = parts.Contains("edit");
         _allChars = parts.Contains("all");
-        _rosterSettingsOpen = parts.Contains("settings");
+        if (parts.Contains("settings")) _settingsBoxes.UnionWith([AreaRecords, AreaHomework]);
         _supportFirst = parts.Contains("support");
         _order = parts.Contains("dps") ? RecordOrder.Dps : parts.Contains("share") ? RecordOrder.Share : parts.Contains("power") ? RecordOrder.Power : RecordOrder.Date;
         FillRecords();
@@ -109,7 +128,7 @@ public partial class SettingsWindow
         {
             Content = face, HorizontalAlignment = HorizontalAlignment.Left, Padding = new(Tokens.Space.Hair), Margin = new(0, 0, 0, Tokens.Space.Tight),
             Background = Brushes.Transparent, BorderThickness = new(0), Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = folded ? "펼칩니다." : "접습니다. 접어도 이름을 눌러 고를 수 있습니다.",
+            ToolTip = folded ? "펼칩니다." : "접습니다. 접어도 이름을 누를 수 있습니다.",
         };
         System.Windows.Automation.AutomationProperties.SetName(header, title);
         System.Windows.Automation.AutomationProperties.SetItemStatus(header, folded ? "접힘" : "펼침");
@@ -122,7 +141,7 @@ public partial class SettingsWindow
             foreach (var name in names)
             {
                 var chip = Toggle(name, "rosterChip", name == picked);
-                chip.Checked += (_, _) => PickCharacter(name);
+                chip.Checked += (_, _) => PressCharacter(name);
                 chips.Children.Add(chip);
             }
             panel.Children.Add(chips);
@@ -184,13 +203,12 @@ public partial class SettingsWindow
         };
     }
 
-    void PickCharacter(string name)
+    /// <summary>A card or a folded section's name: 타임라인 on that character (user, 2026-12-15); in ✎ 원정대 편집 the one to edit.</summary>
+    void PressCharacter(string name)
     {
-        if (name == _recordChar) return;
-        (_recordChar, _editing, _raidFilter) = (name, null, null);
-        _compare.Clear();
-        ResetListPicks();
-        FillRecords();
+        if (_rosterEdit) { _rosterChar = name; FillRecords(); return; }
+        _recordWanted = name;
+        Go(AreaRecords);
     }
 
     /// <summary>A character's card: class emblem, name (접속 중), 직업각인 · item level alongside 전투력, and the 숙제 capsules; the lock pins it.</summary>
@@ -223,25 +241,11 @@ public partial class SettingsWindow
                 if (hw.TagOf(c, pick, clears) is { } tag)
                     capsules.Children.Add(Capsule(hw, c, pick, tag));
         text.Children.Add(capsules);
-        return CardFace(c.Name, c.ClassName, text, picked, grey: false);
+        return CardFace(c.Name, c.ClassName, text, picked);
     }
 
-    /// <summary>Fights saved under no listed character (캐릭터 불명, a deleted or renamed one): a grey card, no 숙제.</summary>
-    UIElement OrphanCard(RosterOrphan o, bool picked)
-    {
-        var text = new StackPanel
-        {
-            Children =
-            {
-                new TextBlock { Text = o.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                Muted(new TextBlock { Text = "원정대에 없는 기록", FontSize = Tokens.Font.Hint, Margin = new(0, Tokens.Space.Hair, 0, 0) }),
-            },
-        };
-        return CardFace(o.Name, null, text, picked, grey: true);
-    }
-
-    /// <summary>The card's frame: emblem at the left, a click picks the character (Tab and Space too).</summary>
-    UIElement CardFace(string name, string? className, UIElement text, bool picked, bool grey)
+    /// <summary>The card's frame: emblem at the left, a click presses the character (Tab and Space too).</summary>
+    UIElement CardFace(string name, string? className, UIElement text, bool picked)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -253,13 +257,14 @@ public partial class SettingsWindow
         var border = new Border
         {
             Child = grid, CornerRadius = new(Tokens.Radius.Card), Padding = new(Tokens.Space.Gap), Margin = new(0, 0, Tokens.Space.Gap, Tokens.Space.Gap),
-            Height = RosterCardHeight, BorderThickness = new(picked ? 2 : 1), Opacity = grey ? 0.6 : 1,
+            Height = RosterCardHeight, BorderThickness = new(picked ? 2 : 1),
         };
         border.SetResourceReference(Border.BackgroundProperty, Themes.CardBrushKey);
         border.SetResourceReference(Border.BorderBrushProperty, picked ? "AccentFillColorDefaultBrush" : Themes.StrokeBrushKey);
         var button = Bare<Button>(border, picked ? $"{name}, 고름" : name, $"roster:{name}");
         (button.HorizontalAlignment, button.HorizontalContentAlignment) = (HorizontalAlignment.Stretch, HorizontalAlignment.Stretch);   // the card fills its third
-        button.Click += (_, _) => PickCharacter(name);
+        button.ToolTip = _rosterEdit ? "아래에서 이 캐릭터를 고칩니다." : "타임라인에서 이 캐릭터의 전투를 봅니다.";
+        button.Click += (_, _) => PressCharacter(name);
         return button;
     }
 
@@ -341,7 +346,7 @@ public partial class SettingsWindow
             p.Children.Add(AutoRow(hw, c));
             p.Children.Add(PowerRows(c));
         }
-        else p.Children.Add(Note(picked is null ? "위에서 캐릭터를 고르세요." : $"{picked}: 원정대에 없는 기록입니다. 고칠 것이 없습니다."));
+        else p.Children.Add(Note("위에서 캐릭터를 고르세요."));
         p.Children.Add(OrderRows());
         p.Children.Add(AddCharacterRow(hw));
         if (_s.Homework.Characters.Where(x => x.Hidden).ToList() is { Count: > 0 } hidden) p.Children.Add(HiddenRow(hidden));
@@ -406,33 +411,35 @@ public partial class SettingsWindow
         return panel;
     }
 
-    /// <summary>설정 at the page's bottom, folded: the 타임라인's and the 원정대's rows and the 난이도 색. Built folded too (hidden), so
-    /// 설정 검색 and ★ still find the rows; a search jump opens it.</summary>
-    StackPanel RosterSettings(StackPanel p)
+    /// <summary>설정 at the bottom of 타임라인 and of 원정대, folded, with <paramref name="rows"/> naming what is inside. Built folded
+    /// too (hidden), so 설정 검색 and ★ still find the rows; a search jump opens it.</summary>
+    StackPanel SettingsBox(StackPanel p, string area, string rows)
     {
-        var body = new StackPanel { Visibility = _rosterSettingsOpen ? Visibility.Visible : Visibility.Collapsed, Margin = new(Tokens.Space.Card, Tokens.Space.Tight, 0, 0) };
+        bool isOpen = _settingsBoxes.Contains(area);
+        var body = new StackPanel { Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed, Margin = new(Tokens.Space.Card, Tokens.Space.Tight, 0, 0) };
         var face = new StackPanel { Orientation = Orientation.Horizontal };
-        face.Children.Add(Muted(new TextBlock { Text = _rosterSettingsOpen ? "▾" : "▸", Width = 14, VerticalAlignment = VerticalAlignment.Center }));
+        face.Children.Add(Muted(new TextBlock { Text = isOpen ? "▾" : "▸", Width = 14, VerticalAlignment = VerticalAlignment.Center }));
         face.Children.Add(new TextBlock { Text = "설정", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, Tokens.Space.Gap, 0) });
-        face.Children.Add(Muted(new TextBlock { Text = "글자 크기 · 멈춤 허용 · 최근 기록 남기기 · 고른 기록이 없으면 최신과 비교 · 다른 캐릭터 접속 창에 숙제 표시 · 구간 비교 · 난이도 색", FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
+        face.Children.Add(Muted(new TextBlock { Text = rows, FontSize = Tokens.Font.Hint, VerticalAlignment = VerticalAlignment.Center }));
         var header = new Button
         {
             Content = face, HorizontalAlignment = HorizontalAlignment.Left, Padding = new(Tokens.Space.Hair), Margin = new(0, Tokens.Space.Block, 0, 0),
             Background = Brushes.Transparent, BorderThickness = new(0), Cursor = System.Windows.Input.Cursors.Hand,
         };
         System.Windows.Automation.AutomationProperties.SetName(header, "설정");
-        System.Windows.Automation.AutomationProperties.SetItemStatus(header, _rosterSettingsOpen ? "펼침" : "접힘");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(header, isOpen ? "펼침" : "접힘");
         var arrow = (TextBlock)face.Children[0];
         void Set(bool open)
         {
-            _rosterSettingsOpen = open;
+            isOpen = open;
+            if (open) _settingsBoxes.Add(area); else _settingsBoxes.Remove(area);
             body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             arrow.Text = open ? "▾" : "▸";
             System.Windows.Automation.AutomationProperties.SetItemStatus(header, open ? "펼침" : "접힘");
         }
         // Opened in place (no refill), so the rows 설정 검색 and ★ hold stay the ones on screen.
-        header.Click += (_, _) => Set(!_rosterSettingsOpen);
-        _openRosterSettings = () => Set(true);
+        header.Click += (_, _) => Set(!isOpen);
+        _openSettingsBox[area] = () => Set(true);
         p.Children.Add(header);
         p.Children.Add(body);
         return body;

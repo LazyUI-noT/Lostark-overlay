@@ -17,7 +17,7 @@ public partial class App
 
         void WireScreenshot()
         {
-            // 게임 화면 찍기 (설정's canvas): 설정 and the overlays (unless kept out of capture) step aside for the picture.
+            // 게임 화면 찍기 (설정's canvas): 설정 and the overlay windows (unless kept out of capture) step aside for the picture.
             _engine.ScreenshotCaptured += (token, img, area) => ((TaskCompletionSource<(Image?, PixelRect)>)token).TrySetResult((img, area));
             _app._takeShot = TakeShot;
         }
@@ -26,11 +26,8 @@ public partial class App
         {
             bool hide = !_settings.Overlay.ExcludeFromCapture, settingsShown = _app._settingsWindow.IsVisible;
             if (settingsShown) _app._settingsWindow.Hide();
-            if (hide)
-            {
-                foreach (var w in _app.Others.Append(_app._overlay)) w.Visibility = Visibility.Hidden;
-                _app._homeworkTags.Visibility = Visibility.Hidden;   // captured too with the switch off (user, 2026-12-09); UpdateVisibility brings it back
-            }
+            // Every overlay window on screen: with the switch off all of them are captured (user, 2026-12-09, 12-13).
+            var aside = hide ? WindowStyles.StepAside() : null;
             try
             {
                 await Task.Delay(ShotSettle);   // until they are off the screen
@@ -42,6 +39,7 @@ public partial class App
             catch (TimeoutException) { return (null, default); }
             finally
             {
+                aside?.Dispose();
                 if (settingsShown) _app._settingsWindow.Show();
                 _app.UpdateVisibility();
             }

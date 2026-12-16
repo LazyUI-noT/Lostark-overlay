@@ -40,6 +40,11 @@ public static class MeterMath
         return [.. ordered.ThenByDescending(r => r.Damage).ThenBy(r => r.Id)];
     }
 
+    /// <summary>Each buff's share of the fight time counted (a support in 8인 with nobody sharing; user, 2026-12-13): the time it
+    /// was on over <paramref name="total"/>, both in 전분 seconds; null with none counted.</summary>
+    public static IReadOnlyList<double>? TimeShare(IReadOnlyList<double> under, double total) =>
+        total > 0 ? [.. under.Select(u => u / total)] : null;
+
     /// <summary>기타: the boss damage no shown dealer covers (0 at least), null under the dash rule.</summary>
     public static double? Other(IReadOnlyList<MeterRow> rows, long bossTaken) =>
         bossTaken < DashUnder ? null : Math.Max(0, 1 - rows.Where(r => r.Role == MeterRole.딜러).Sum(r => (double)r.Damage / bossTaken));
@@ -108,30 +113,50 @@ public sealed class MeterHistory
     // The party's (4-man raids, user 2026-11-04): the boss HP lost this record and the part lost while each buff was on, in
     // 1,000,000 HP units (BossUnit); the boss figure is the whole party's damage when only one party hits it.
     const long BossUnit = 1_000_000;
-    readonly double[] _bossUnder = new double[Covering.Count];
-    long _bossTotal, _lastBoss;
+    readonly BossLost _boss = new(Covering.Count);
+
+    // The fight time (전분 timer seconds) and the part of it each buff was on: what a support shows with no damage to divide.
+    readonly double[] _timeUnder = new double[Covering.Count];
+    double _time;
+    TimeSpan? _timer;
+
+    /// <summary>낙인 is read now, set before each <see cref="Cover"/>.</summary>
+    public bool BrandRead { get; set; } = true;
+    /// <summary>낙인 was off or unreadable for part of this 전분 record: its share of the whole record isn't known, so the
+    /// meter says N/A until the next one, as the saved record does (<see cref="BrandRecord"/>).</summary>
+    public bool BrandMissed { get; private set; }
 
     // Seconds left out of all of it: the boss bar unread, or my skill bar tinted (dead, disabled) and 5 s after (LeftOut).
     readonly LeftOut _left = new();
 
     /// <summary>The boss bar is unread on a second the panel isn't read either (the whole HUD hidden).</summary>
-    public void BarHidden() => _left.Hide();
+    public void BarHidden()
+    {
+        _left.Hide();
+        _boss.Settle();
+    }
 
     /// <param name="barUnread">The boss bar isn't read this second.</param>
     /// <param name="tinted">My skill bar carries the dead / disabled tint this second.</param>
+    /// <param name="bossBar">The boss bar's own HP (no shield) and max: a sudden fall on it waits (<see cref="BossLost"/>).</param>
     public void Cover(int fight, long damage, IReadOnlyList<BuffState>? buffs, TimeSpan now, IReadOnlyList<MeterSample>? otherDealers = null,
-        long bossTaken = 0, bool barUnread = false, bool tinted = false)
+        long bossTaken = 0, bool barUnread = false, bool tinted = false, TimeSpan? timer = null,
+        (long Hp, long Max)? bossBar = null)
     {
         long boss = bossTaken / BossUnit;
         // A new record: counted from its first reading on (damage before it, joined mid-fight, is nobody's guess).
         if (fight != _coverFight)
         {
-            (_coverFight, _total, _lastDamage, _bossTotal, _lastBoss) = (fight, 0, damage, 0, boss);
+            (_coverFight, _total, _lastDamage) = (fight, 0, damage);
+            _boss.Start(boss);
             _left.Clear();
             Array.Clear(_under);
-            Array.Clear(_bossUnder);
+            Array.Clear(_timeUnder);
+            (_time, _timer) = (0, null);
             _others.Clear();
+            BrandMissed = false;
         }
+        BrandMissed |= !BrandRead;
         var from = _lastAt;
         _lastAt = now;
         _buffsRead = buffs is { Count: > 0 };
@@ -139,8 +164,8 @@ public sealed class MeterHistory
         if (_buffsRead)
             for (int i = 0; i < Covering.Count; i++)
                 if ((int)Covering[i] < buffs!.Count) on[i] = OnFor(buffs[(int)Covering[i]], from, now);
-        long added = damage - _lastDamage, lost = boss - _lastBoss;
-        (_lastDamage, _lastBoss) = (damage, boss);
+        long added = damage - _lastDamage;
+        _lastDamage = damage;
         // A left-out second adds nothing, buffed or not: not my damage, the boss HP lost or the other dealers' figures.
         bool left = _left.Step(barUnread, tinted, now);
         if (added > 0 && _buffsRead && !left)
@@ -148,11 +173,16 @@ public sealed class MeterHistory
             _total += added;
             for (int i = 0; i < Covering.Count; i++) _under[i] += added * on[i];
         }
-        if (lost > 0 && _buffsRead && !_left.BossOut)
+        // Fight time: how far the 전분 timer moved (a stopped or corrected timer adds nothing), left out like the damage. At
+        // most 1 s past the time that passed: a misread timer jumps minutes ahead (0:24 read as 9:25, FightClock).
+        double seconds = _timer is { } was && timer > was && from is { } f ? Math.Min((timer.Value - was).TotalSeconds, (now - f).TotalSeconds + 1) : 0;
+        _timer = timer ?? _timer;
+        if (seconds > 0 && _buffsRead && !left)
         {
-            _bossTotal += lost;
-            for (int i = 0; i < Covering.Count; i++) _bossUnder[i] += lost * on[i];
+            _time += seconds;
+            for (int i = 0; i < Covering.Count; i++) _timeUnder[i] += seconds * on[i];
         }
+        _boss.Step(boss, barUnread ? null : bossBar, on, now, counts: _buffsRead && !_left.BossOut);
         foreach (var s in otherDealers ?? [])
         {
             // First seen (joined or started sharing mid-fight): counted from here on, not their whole record at once.
@@ -196,5 +226,9 @@ public sealed class MeterHistory
 
     /// <summary>The same buffs' share of the boss HP lost this record (the party's damage in a 4-man raid); null while the buff
     /// row isn't read or no boss HP was lost yet.</summary>
-    public IReadOnlyList<double>? PartyCovered => !_buffsRead || _bossTotal == 0 ? null : [.. _bossUnder.Select(u => u / _bossTotal)];
+    public IReadOnlyList<double>? PartyCovered => !_buffsRead || _boss.Total == 0 ? null : [.. _boss.Under.Select(u => u / _boss.Total)];
+
+    /// <summary>The same buffs' share of the fight time this record (<see cref="MeterMath.TimeShare"/>): what a support's buffs
+    /// cover, whoever hit; null while the buff row isn't read or no time was counted.</summary>
+    public IReadOnlyList<double>? TimeCovered => !_buffsRead ? null : MeterMath.TimeShare(_timeUnder, _time);
 }

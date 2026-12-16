@@ -22,10 +22,15 @@ public sealed class NoticeOverlaySettings
     /// loader, which fills collections in place). A notice not picked shows nowhere.</summary>
     public HashSet<NoticeTopic>? Topics { get; set; }
 
-    public bool Picked(NoticeTopic topic) => Topics?.Contains(topic) ?? NoticeTopics.Of(topic).Default;
+    /// <summary>최고 DPS 기록 바뀜 (user, 2026-12-15): apart from <see cref="Topics"/>, since a version before it can't read a name it
+    /// doesn't know in the saved set, and since a set picked before it must not leave it off.</summary>
+    public bool BestRecord { get; set; } = true;
+
+    public bool Picked(NoticeTopic topic) => topic == NoticeTopic.BestRecord ? BestRecord : Topics?.Contains(topic) ?? NoticeTopics.Of(topic).Default;
 
     public void Pick(NoticeTopic topic, bool on)
     {
+        if (topic == NoticeTopic.BestRecord) { BestRecord = on; return; }
         Topics ??= [.. NoticeTopics.Defaults];
         if (on) Topics.Add(topic);
         else Topics.Remove(topic);

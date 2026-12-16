@@ -18,6 +18,8 @@ public partial class SettingsWindow
     void FillTimeline(IReadOnlyList<(string File, FightRecord Record)> all)
     {
         if (all.FirstOrDefault(x => x.File == _opened) is not { File: not null } opened) { FillList(all); return; }
+        var demo = DemoPhases.Take();
+        if (demo is not null) DemoCompare(demo, opened, all);
         _compare.RemoveAll(f => all.FirstOrDefault(x => x.File == f) is not { File: not null } c || !Timeline.SameRaid(opened.Record, c.Record));
         var compared = _compare.Select(f => all.First(x => x.File == f)).ToList();
         var picked = new List<(string File, FightRecord Record)> { opened };
@@ -25,16 +27,33 @@ public partial class SettingsWindow
         if (compared.Count > 0) _comparePhase = Math.Min(_comparePhase, picked.Max(x => x.Record.Phases.Count));
         ShowRecords(opened, compared, all);
         _secRecords.Children.Clear();
+        foreach (var line in BestLines(all, opened)) _secRecords.Children.Add(line);
         _secRecords.Children.Add(TimelineBar(picked));
+        if (_s.Phases.On && HasGateLines) _secRecords.Children.Add(PhaseClockRow());
         if (compared.Count == 0 && !opened.File.StartsWith(BinKey) && StoreOf(opened.File) is ({ } noteStore, var noteName) && !RecordStore.IsHeld(noteName))
             _secRecords.Children.Add(NoteBox(noteStore, noteName, opened.Record.Note));   // 메모, one fight only (user, 2026-12-07)
         var checks = ChartChecks(opened.Record);
         AddSkillRate(checks, opened, compared);
         _secRecords.Children.Add(checks);
-        _secRecords.Children.Add(TimelineWithList(all, opened));
-        if (PhaseTable(opened) is { } phaseTable) _secRecords.Children.Add(phaseTable);   // 구간 비교: one row per phase
+        _secRecords.Children.Add(TimelineWithList(all, opened, compared));
+        if (demo?.Card is { } card) _timeline.DemoCard(card);
+        if (demo?.Zoom is var (from, to)) _timeline.DemoZoom(from, to);
         if (!_recordsHooked) { _recordsHooked = true; Body.SizeChanged += (_, _) => FitTimeline(); _timeline.IconsPicked += SetIcons; }
         Dispatcher.BeginInvoke(FitTimeline, DispatcherPriority.Loaded);
+    }
+
+    // Demo --phases-case and the switches beside it (DemoPhases): the others compared and the clock.
+    void DemoCompare(DemoPhases.Ask ask, (string File, FightRecord Record) opened, IReadOnlyList<(string File, FightRecord Record)> all)
+    {
+        _s.Phases.ClockPerPhase = ask.Clock;
+        if (RaidGates.FirstOrDefault(g => RaidData.Label(g) == DemoPhases.Gate) is { } gate)
+            foreach (var (key, on) in ask.Lines) GateLines.SetTimeline(_s.Raids, gate, key, on);
+        foreach (var (key, number) in ask.Moves) _movedLines[key] = number;
+        foreach (var x in all) ClassProfiles.EditWindows(_s, RecordCharacter.ClassOf(x.Record)).TimelineSkill ??= SlotId.일반1;   // figures with a skill
+        if (!ask.Compare) return;
+        (_otherChars, _together) = (true, true);
+        _compare.Clear();
+        _compare.AddRange(all.Where(x => x.File != opened.File && Timeline.SameRaid(opened.Record, x.Record)).OrderByDescending(x => x.Record.StartedAt).Select(x => x.File));
     }
 
     // The side list's switches, for the app's run (user, 2026-12-08): 다른 캐릭터 adds the other characters' and the imported fights
@@ -43,11 +62,18 @@ public partial class SettingsWindow
 
     /// <summary>The timeline with this character's fights beside it (user, 2026-11-03): a row opens its fight; 비교 on a fight of
     /// the same raid · gate · difficulty puts its curves on the opened one's chart, one at a time unless 동시 비교
-    /// (TimelineCompare). ★ marks the DPS 미터기's 실시간 비교 pick.</summary>
-    UIElement TimelineWithList(IReadOnlyList<(string File, FightRecord Record)> all, (string File, FightRecord Record) opened)
+    /// (TimelineCompare). ★ marks the fight the DPS 미터기 compares with, a gold ring the list's 비교 choice.</summary>
+    UIElement TimelineWithList(IReadOnlyList<(string File, FightRecord Record)> all, (string File, FightRecord Record) opened,
+        IReadOnlyList<(string File, FightRecord Record)> compared)
     {
         string mine = ChipOf(opened);
         var list = new StackPanel();
+        bool imported = IsImported(opened.File);   // who played an imported fight isn't known: no "same character" to ring
+        string played = RecordCharacter.Of(opened.Record);   // [Test] holds every character's: the ring stays with the one played
+        List<(string File, FightRecord Record)> fought = [.. all.Where(x => ChipOf(x) == mine && RecordCharacter.Of(x.Record) == played)];
+        string? pick = fought.FirstOrDefault(x => _meterUses.Contains(x.File) && Timeline.SameRaid(opened.Record, x.Record)).File;
+        string? ringed = imported ? null : TimelineCompare.Suggest(opened, fought, _s.CompareMode, pick);
+        if (ringed is null && _s.CompareMode != CompareMode.선택) list.Children.Add(NoRingNote(imported));
         var switches = new WrapPanel { Margin = new(Tokens.Space.Gap, 0, 0, Tokens.Space.Gap) };
         void Switch(string text, bool on, string tip, Action<bool> set)
         {
@@ -67,42 +93,100 @@ public partial class SettingsWindow
         });
         list.Children.Add(switches);
         foreach (var x in all.Where(x => ChipOf(x) == mine && (!_sameGateOnly || x.File == opened.File || Timeline.SameRaid(opened.Record, x.Record))))
-            list.Children.Add(SideRow(x, opened));
+            list.Children.Add(SideRow(x, opened, x.File == ringed));
         if (_otherChars)
             foreach (var x in all.Where(x => ChipOf(x) is var chip && chip != mine && chip != TestChip && Timeline.SameRaid(opened.Record, x.Record)))
                 list.Children.Add(SideRow(x, opened));
-        var side = new ScrollViewer { Focusable = false, Content = list, Width = 270, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var side = new ScrollViewer { Focusable = false, Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         PassWheelAtEnds(side);
-        side.SetBinding(HeightProperty, new System.Windows.Data.Binding(nameof(ActualHeight)) { Source = _timeline });
+        KeepSideScroll(side, list, $"{opened.File}|{ringed}");
+        var column = new DockPanel { Width = 270, Margin = new(0, Tokens.Space.Gap, Tokens.Space.Gap, Tokens.Space.Tight) };
+        if (compared.Count > 0)   // above the scrolling list, so it stays in view (user, 2026-12-15)
+        {
+            var locked = LockedCopies(opened, compared);
+            DockPanel.SetDock(locked, Dock.Top);
+            column.Children.Add(locked);
+        }
+        column.Children.Add(side);
+        column.SetBinding(HeightProperty, new System.Windows.Data.Binding(nameof(ActualHeight)) { Source = _timeline });
         if (_timeline.Parent is Panel old) old.Children.Remove(_timeline);
+        if (_timeline.MarkLayer.Parent is Panel was) was.Children.Remove(_timeline.MarkLayer);
+        _timeline.MarkLayer.Margin = _timeline.Margin;
         var grid = new Grid { ColumnDefinitions = { new() { Width = GridLength.Auto }, new() { Width = new GridLength(1, GridUnitType.Star) } } };
         Grid.SetColumn(_timeline, 1);
-        grid.Children.Add(side);
+        Grid.SetColumn(_timeline.MarkLayer, 1);
+        grid.Children.Add(column);
+        grid.Children.Add(_timeline.MarkLayer);   // before the view: the circles come first in the tab order
         grid.Children.Add(_timeline);
         return grid;
     }
 
+    const double RingWidth = 2;
+    const string RingTag = "ring";
+
+    string RingTip() => _s.CompareMode switch
+    {
+        CompareMode.최고DPS => "자동 비교 (최고 DPS): 이 캐릭터의 클리어 중 DPS가 가장 높은 전투입니다.",
+        CompareMode.선택 => "선택 비교: DPS 미터기와 비교하도록 고른 전투입니다.",
+        _ => "자동 비교 (최근): 이 캐릭터가 가장 최근에 클리어한 전투입니다.",
+    } + " 비교를 누르면 그래프에 겹칩니다.";
+
+    /// <summary>A 자동 비교 with no clear to ring says why.</summary>
+    static TextBlock NoRingNote(bool imported)
+    {
+        var note = Muted(new TextBlock
+        {
+            Text = imported ? "가져온 기록에는 표시하지 않습니다." : "같은 캐릭터의 클리어 기록이 없습니다.", FontSize = Tokens.Font.Hint,
+            TextWrapping = TextWrapping.Wrap, Margin = new(Tokens.Space.Gap, 0, 0, Tokens.Space.Gap),
+        });
+        return note;
+    }
+
+    double _sideScroll;
+    string? _sideShows;   // the opened fight and the ring the side list was last built for
+
+    /// <summary>The side list is built again on every press: it stays where it was. Another fight opened or another ring: the ringed
+    /// row is scrolled in when it is out of view (the list only, never the page).</summary>
+    void KeepSideScroll(ScrollViewer side, StackPanel list, string shows)
+    {
+        bool same = shows == _sideShows;
+        double at = same ? _sideScroll : 0;
+        _sideShows = shows;
+        side.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>   // once FitTimeline gave the list its height
+        {
+            side.ScrollToVerticalOffset(at);
+            if (!same && list.Children.OfType<Border>().FirstOrDefault(b => b.Tag is RingTag) is { } ring)
+            {
+                double top = ring.TranslatePoint(new(0, 0), list).Y;
+                if (top + ring.ActualHeight > side.ViewportHeight) side.ScrollToVerticalOffset(top - (side.ViewportHeight - ring.ActualHeight) / 2);
+            }
+            side.ScrollChanged += (_, _) => _sideScroll = side.VerticalOffset;
+        });
+    }
+
     /// <summary>One fight in the side list: the opened one marked, the same raid lit with a raised 비교, the rest dimmed; ★ on the
-    /// DPS 미터기's 실시간 비교 pick.</summary>
-    UIElement SideRow((string File, FightRecord Record) x, (string File, FightRecord Record) opened)
+    /// fight the DPS 미터기 compares with, a gold ring round the 비교 choice's (<paramref name="ringed"/>).</summary>
+    UIElement SideRow((string File, FightRecord Record) x, (string File, FightRecord Record) opened, bool ringed = false)
     {
         var r = x.Record;
         bool isOpened = x.File == opened.File, same = !isOpened && Timeline.SameRaid(opened.Record, r);
-        string result = r.Cleared switch { true => "클리어 ", false => "실패 ", _ => "" };
         var text = new StackPanel { Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent };
         string whose = ChipOf(x) == ChipOf(opened) ? "" : IsImported(x.File) ? $"{ImportChip} " : $"{RecordCharacter.Of(r)} · ";
         var first = new StackPanel { Orientation = Orientation.Horizontal };
-        if (!IsImported(x.File) && MeterCompare.IsChosen(_s.MeterCompare, r, StoreOf(x.File).File))
+        if (_meterUses.Contains(x.File))
         {
             var star = new TextBlock
             {
                 Text = "★ ", VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Help,
-                ToolTip = "실시간 비교: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 원정대 목록의 실시간 비교에서 바꿉니다.",
+                ToolTip = "실시간 비교: DPS 미터기가 이 레이드 · 관문 · 난이도에서 이 전투와 비교합니다. 타임라인 목록의 비교에서 바꿉니다.",
             };
             star.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
             first.Children.Add(star);
         }
-        first.Children.Add(new TextBlock { Text = $"{whose}{result}{r.StartedAt:MM-dd HH:mm}", FontWeight = isOpened ? FontWeights.SemiBold : FontWeights.Normal });
+        first.Children.Add(ResultBadge.Of(r.Cleared, size: 10));
+        first.Children.Add(new TextBlock { Text = $"{whose}{r.StartedAt:MM-dd HH:mm}", VerticalAlignment = VerticalAlignment.Center, FontWeight = isOpened ? FontWeights.SemiBold : FontWeights.Normal });
+        if (_s.CompareMode == CompareMode.최고DPS && (isOpened || same) && Timeline.MyDps(r) is { } dps)   // what the pick goes by
+            first.Children.Add(Muted(new TextBlock { Text = $" · {AmountText.Dps(dps)}", VerticalAlignment = VerticalAlignment.Center }));
         text.Children.Add(first);
         // [logo] raid [difficulty] (user, 2026-11-10); a long raid name shortens, the capsule stays
         var logo = RaidBadgeView.Of(r.Gate, null, size: 10);
@@ -117,65 +201,101 @@ public partial class SettingsWindow
             line.Children.Add(e);
         }
         text.Children.Add(line);
+        if (x.File == _bestOpen?.OldFile) text.Children.Add(Muted(new TextBlock { Text = "이전 최고 DPS", FontSize = Tokens.Font.Hint }));
         if (!isOpened) text.MouseLeftButtonUp += (_, _) => OpenRecord(x.File);
         var row = new DockPanel { Margin = new(0, Tokens.Space.Hair, 0, Tokens.Space.Hair), Opacity = isOpened || same ? 1 : 0.45 };
         if (same)
         {
             var compare = RaisedToggle.Of("비교", _compare.Contains(x.File), "이 전투를 열린 전투의 그래프에 겹칩니다.");
             compare.Margin = new(Tokens.Space.Gap, 0, 0, 0);
-            compare.Click += (_, _) =>
-            {
-                var next = TimelineCompare.Click(_compare, x.File, _together);
-                _compare.Clear();
-                _compare.AddRange(next);
-                FillRecords();
-            };
+            compare.Click += (_, _) => PressCompare(x.File);
+            if (ringed) System.Windows.Automation.AutomationProperties.SetHelpText(compare, RingTip());
             DockPanel.SetDock(compare, Dock.Right);
             row.Children.Add(compare);
         }
         row.Children.Add(text);
-        var box = new Border { Child = row, Padding = new(Tokens.Space.Gap, Tokens.Space.Tight, Tokens.Space.Gap, Tokens.Space.Tight), CornerRadius = new(Tokens.Radius.Control), Background = Brushes.Transparent };
+        var box = new Border   // every row has the ring's room, so it moves nothing
+        {
+            Child = row, Padding = new(Tokens.Space.Gap - RingWidth, Tokens.Space.Tight - RingWidth, Tokens.Space.Gap - RingWidth, Tokens.Space.Tight - RingWidth),
+            BorderThickness = new(RingWidth), BorderBrush = ringed ? RingGold() : Brushes.Transparent, CornerRadius = new(Tokens.Radius.Control), Background = Brushes.Transparent,
+        };
+        if (ringed) (box.Tag, box.ToolTip) = (RingTag, RingTip());
         if (isOpened) box.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");   // the theme's, light or dark
         return box;
     }
 
-    /// <summary>Gives the timeline its fights. They are handed over again only when they changed, so the same ones keep their zoom.</summary>
+    /// <summary>Gives the timeline its fights, each in its own seconds, and where they sit. They are handed over again only when
+    /// they changed, so the same ones keep their zoom.</summary>
     void ShowRecords((string File, FightRecord Record) opened, IReadOnlyList<(string File, FightRecord Record)> compared, IReadOnlyList<(string File, FightRecord Record)> all)
     {
         // The whole run on one chart, whichever of its files was opened: from this character's list only, so imported ones join only each other.
-        var run = FightRegions.Chain(opened.Record, all.Where(x => x.File is not null && ChipOf(x) == ChipOf(opened)).Select(x => x.Record));
+        IReadOnlyList<FightRecord> RunOf((string File, FightRecord Record) x) =>
+            FightRegions.Chain(x.Record, all.Where(o => o.File is not null && ChipOf(o) == ChipOf(x)).Select(o => o.Record));
+        var run = RunOf(opened);
         var whole = FightRegions.Join(run);
-        var scene = MakePhaseScene(whole, [.. compared.Select(x => x.Record)]);   // 구간 비교: off, it hands the records back as they are
-        string shows = string.Join("|", compared.Prepend(opened).Select(x => x.File + "#" + x.Record.StartedAt.Ticks)) + "@" + _comparePhase + "+" + string.Join(",", run.Select(f => f.StartedAt.Ticks)) + "~" + scene.Key;
+        FightRecord[] fights = [whole, .. compared.Select(x => FightRegions.Join(RunOf(x)))];   // a compared fight's parts are one fight too
+        var scene = MakePhaseScene(whole, fights[1..]);
+        double?[] caps = [CapOf(whole, imported: false), .. compared.Select((x, i) => CapOf(fights[i + 1], IsImported(x.File)))];
+        bool lines = HasGateLines;
+        var comparison = compared.Count > 0 || lines && _s.Phases.On
+            ? PhaseCompare.Of([.. fights.Select((f, i) => new CompareFight(f, caps[i], _s.Meter.SkillRateExcludes ? UnhittableOf(f) : null))], _phaseGate, _lineRaids ?? _s.Raids, _s.Phases)
+            : null;
+        _verdict = comparison is null ? null : PhaseView.Verdict(FightNames(compared, opened), [.. fights.Select(f => f.Cleared)], comparison.Winner, [.. fights.Select(f => f.Duration)]);
+        _fightsShown = fights;
+        int phase = compared.Count > 0 && !lines ? _comparePhase : 0;   // 비교 맞추기: only where the gate has no lines to match by
+        string same = string.Join("|", compared.Prepend(opened).Select(x => x.File + "#" + x.Record.StartedAt.Ticks)) + "@" + phase + "+" + string.Join(",", run.Select(f => f.StartedAt.Ticks));
+        string shows = same + "~" + scene.Key + (lines && comparison is not null ? "|lines:" + string.Join(",", comparison.Slots.Select(s => $"{s.Key}:{s.Start:0.##}")) : "") + "|" + string.Join(",", caps);
         if (shows != _timelineShows)
         {
+            bool again = _timelineShows?.StartsWith(same + "~", StringComparison.Ordinal) == true;   // only the split changed
             _timelineShows = shows;
-            var icons = RecordIcons(opened.Record);
-            _hasIcons = icons.Count > 0;
-            int phase = compared.Count > 0 ? _comparePhase : 0;
-            var shown = scene.Opened;
-            _timeline.Show((shown, scene.Aligned ? 0 : Timeline.Offset(opened.Record, phase), icons), [.. compared.Select((x, i) =>
-                new TimelineView.ComparedFight(scene.Compared[i], scene.Aligned ? 0 : Timeline.Offset(x.Record, phase), LookOf(x, opened), LabelOf(x, opened)))], FightRegions.Of(shown, RaidGates),
-                UnhittableOf(shown), max => RaidData.HpPerLine(RaidGates, whole.Gate, max), MarksOf(shown));
+            var faces = compared.Select((_, i) => RecordIcons(fights[i + 1])).ToList();
+            var icons = RecordIcons(opened.Record);   // last: the chips a download swaps are the opened fight's
+            _hasIcons = icons.Count > 0 || faces.Any(f => f.Count > 0);
+            var map = lines && comparison is not null ? ChartMap.Of(comparison.Axis, fights)
+                : ChartMap.Offsets([.. compared.Prepend(opened).Select((x, i) => (fights[i].Duration, compared.Count > 0 ? Timeline.Offset(x.Record, phase) : 0))]);
+            _timeline.Show([new(whole, TimelineView.CompareLook.Same, "", icons, caps[0]),
+                    .. compared.Select((x, i) => new TimelineView.ComparedFight(fights[i + 1], LookOf(x, opened), LabelOf(x, opened), faces[i], caps[i + 1]))],
+                map, FightRegions.Of(whole, RaidGates), UnhittableOf(whole), max => RaidData.HpPerLine(RaidGates, whole.Gate, max), MarksOf(whole), keepView: again);
         }
         _timelineWhole = whole;
         _timeline.Phases = scene;
-        // A 4-man gate (by the fight's boss HP, else its name): the party's buff share too. Set before Keys, which redraws.
+        _timeline.Comparison = lines ? comparison : null;
+        // A 4-man gate (by the fight's boss HP, else its name): the party's buff share too. Set before KeyName, which redraws.
         var r = opened.Record;
         _timeline.BuffShareShown = _s.Meter.BuffShare() != ThreeWay.끄기;
         var named = RaidGates.FirstOrDefault(g => RaidData.Label(g) == r.Gate);
         // 서포터 확인 (support-proof.plan.md): a support's fight says whether it was proven (A) or stays locked (B); a dealer's says nothing.
         _timeline.ProofNote = f => f.Members.FirstOrDefault(m => m.Name == f.Me)?.Role != MeterRole.서포터 ? null
             : ProofSigner.Valid(f, Platform.ProofKey.Key) ? "서포터 확인됨" : Services.BuffUnlock.Locked ? "서포터 확인 안 됨 · 잠김" : "서포터 확인 안 됨";
-        _timeline.BuffCap = Services.BuffUnlock.Locked && !ProofSigner.Valid(r, Platform.ProofKey.Key) ? BuffLock.CapFor(RaidGates, BuffCaps, BossBook.FightHp(r.Boss), named, r.Difficulty) : null;   // 서포터 확인: A, no lock
         _timeline.SmallParty = (RaidData.ByHp(RaidGates, BossBook.FightHp(r.Boss))?.Gate ?? named)?.SmallParty == true;
-        _timeline.Keys = _s.Keys;
+        _timeline.KeyName = SlotKeyName;
         _timeline.UseIcons = _useIcons ?? _hasIcons;
         _timeline.HasIcons = _hasIcons;
         _timeline.FontScale = Math.Clamp(_s.RecordFontPercent, Settings.MinRecordFont, Settings.MaxRecordFont) / 100.0;
     }
 
+    // Lines switched off count too: the fights still start a 구간, so the figures stay and 비교 맞추기 is for gates with no line at all.
+    bool HasGateLines => _phaseGate is { } gate && GateLines.Of(gate, _s.Raids).Count > 0;
+
+    /// <summary>A fight's own buff lock cap (null: unlocked): 서포터 확인 lifts it, on this PC's fights only.</summary>
+    double? CapOf(FightRecord f, bool imported)
+    {
+        var named = RaidGates.FirstOrDefault(g => RaidData.Label(g) == f.Gate);
+        return PhaseView.CapOfFight(Services.BuffUnlock.Locked, imported, ProofSigner.Valid(f, Platform.ProofKey.Key),
+            BuffLock.CapFor(RaidGates, BuffCaps, BossBook.FightHp(f.Boss), named, f.Difficulty));
+    }
+
+    /// <summary>The fights as the header names them, the opened one first; each ends in 전투.</summary>
+    static string[] FightNames(IReadOnlyList<(string File, FightRecord Record)> compared, (string File, FightRecord Record) opened) =>
+        ["열린 전투", .. compared.Select(x => compared.Count == 1 ? "비교 전투" : $"{LabelOf(x, opened)} 전투")];
+
+    /// <summary>Demo `--timeline-hover=`: the hover line at a second of the opened fight, for shot.ps1.</summary>
+    internal void SetTimelineHover(double second) => _timeline.DemoHover(second);
+
     FightRecord? _timelineWhole;   // the run on the chart: what the skill average counts
+    IReadOnlyList<FightRecord> _fightsShown = [];   // the fights on the chart, the opened one first
+    string? _verdict;   // who was faster, for the top bar
 
     IReadOnlyList<(double T, bool Enter)> MarksOf(FightRecord f) =>
         Timeline.GimmickMarks(f, (RaidData.ByHp(RaidGates, BossBook.FightHp(f.Boss))?.Gate ?? RaidGates.FirstOrDefault(g => RaidData.Label(g) == f.Gate))?.IsShadow == true);
@@ -189,13 +309,12 @@ public partial class SettingsWindow
     {
         var whole = _timelineWhole ?? opened.Record;
         string key = RecordCharacter.ClassOf(opened.Record);
-        string Name(SlotId s) => SkillNameOf(whole, s);
         var used = whole.Events.Where(e => e.Name == whole.Me && e.Kind == RecordEventKind.사용).Select(e => (SlotId)e.What).ToHashSet();
         if (ClassProfiles.WindowsOf(_s, key).TimelineSkill is { } pick) used.Add(pick);
         var skill = Combo();
         skill.MinWidth = 110;
         skill.VerticalAlignment = VerticalAlignment.Center;
-        skill.ItemsSource = SkillChoices(s => $"{SlotKeyName(s)} · {Name(s)}", SlotInfo.All.Where(used.Contains), aden: used);   // an 아덴 slot the record shows cast is that class's 아덴 skill
+        skill.ItemsSource = SkillChoices(SlotKeyName, SlotInfo.All.Where(used.Contains), aden: used);   // an 아덴 slot the record shows cast is that class's 아덴 skill
         skill.SelectedItem = skill.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (SlotId?)i.Tag == ClassProfiles.WindowsOf(_s, key).TimelineSkill) ?? skill.Items[0];
         var exclude = new CheckBox
         {
@@ -207,9 +326,9 @@ public partial class SettingsWindow
         void Update()
         {
             var slot = ClassProfiles.WindowsOf(_s, key).TimelineSkill;
-            _timeline.RingSlot = slot;
+            _timeline.Picks = [.. _fightsShown.Select(f => ClassProfiles.WindowsOf(_s, RecordCharacter.ClassOf(f)).TimelineSkill)];
             exclude.Visibility = slot is null ? Visibility.Collapsed : Visibility.Visible;
-            rate.Text = slot is { } s ? $"{SlotKeyName(s)} {RateOf(whole, s)}" + string.Concat(sameClass.Select(x => $" · {LabelOf(x, opened)} {RateOf(x.Record, s)}")) : "";
+            rate.Text = slot is { } s ? $"{SlotKeyName(s)} {PageRate(whole, s)}" + string.Concat(sameClass.Select(x => $" · {LabelOf(x, opened)} {PageRate(x.Record, s)}")) : "";
         }
         skill.SelectionChanged += (_, _) =>
         {
@@ -218,7 +337,18 @@ public partial class SettingsWindow
             Changed();
             Update();
         };
-        exclude.Click += (_, _) => { _s.Meter.SkillRateExcludes = exclude.IsChecked == true; Changed(); Update(); };
+        exclude.Click += (_, _) =>
+        {
+            _s.Meter.SkillRateExcludes = exclude.IsChecked == true;
+            Changed();
+            _levelFocus = "exclude";
+            FillRecords();   // the 구간 figures and the card leave that time out too
+        };
+        if (_levelFocus == "exclude")
+        {
+            _levelFocus = null;
+            Dispatcher.BeginInvoke(() => exclude.Focus(), DispatcherPriority.Loaded);
+        }
         // One group, so it wraps whole beside the chart's checks (user, 2026-11-09): the skill, its rate, then 제외 for it.
         rate.Margin = new(Tokens.Space.Gap, 0, 0, 0);
         exclude.Margin = new(Tokens.Space.Card, 0, 0, 0);
@@ -229,9 +359,8 @@ public partial class SettingsWindow
         Update();
     }
 
-    /// <summary><paramref name="s"/>'s name in <paramref name="f"/>: the name given on the meter, the record's, else the key.</summary>
-    string SkillNameOf(FightRecord f, SlotId s) =>
-        ClassProfiles.WindowsOf(_s, RecordCharacter.ClassOf(f)).NameOf(s) ?? f.Skills?.GetValueOrDefault(s)?.Name ?? SlotKeyName(s);
+    /// <summary><see cref="RateOf"/> as the timeline's page writes it: "3.3/m".</summary>
+    string PageRate(FightRecord f, SlotId s) => PhaseView.Rate(Timeline.SkillRate(f, s, _s.Meter.SkillRateExcludes ? UnhittableOf(f) : []));
 
     /// <summary>My casts of <paramref name="s"/> a minute, 보스 타격 불가 taken off when 제외 is on.</summary>
     string RateOf(FightRecord f, SlotId s) =>
@@ -239,7 +368,7 @@ public partial class SettingsWindow
 
     /// <summary>A compared fight's look: the opened character's, my other character's, or imported.</summary>
     static TimelineView.CompareLook LookOf((string File, FightRecord Record) x, (string File, FightRecord Record) opened) =>
-        IsImported(x.File) ? TimelineView.CompareLook.Imported
+        IsImported(x.File) || DemoPhases.Imported(x.Record) ? TimelineView.CompareLook.Imported
             : ChipOf(x) == ChipOf(opened) ? TimelineView.CompareLook.Same : TimelineView.CompareLook.OtherCharacter;
 
     /// <summary>A compared fight in the legend: its date, with its character or [가져옴] and class when not the opened one's.</summary>
@@ -271,7 +400,7 @@ public partial class SettingsWindow
             var difficulty = RaidBadgeView.Of(null, x.Record.Difficulty);
             difficulty.Margin = new(0, 0, Tokens.Space.Block, 0);
             bar.Children.Add(difficulty);
-            bar.Children.Add(BarText($"{(int)x.Record.Duration / 60}:{(int)x.Record.Duration % 60:00}"));
+            bar.Children.Add(BarText(PhaseView.Clock(x.Record.Duration)));
             if (RecordPower.Label(x.Record) is { } power)   // item level · 전투력 when saved (lostark-api.plan.md phase 5), in the 직업각인's role colour
             {
                 var text = BarText(power);
@@ -288,8 +417,16 @@ public partial class SettingsWindow
                 bar.Children.Add(BarText($"암수 이득: 내 {AmountText.Damage(mine)} ({share * 100:0.0}%) · 전체 {AmountText.Damage(all)}"));
             if (!IsImported(first.File)) actions.Children.Add(KeepButton(first.File, first.Record.Kept, new(0, 0, 12, 0)));   // imported: kept for good, no 보관 (as in the list)
         }
-        else actions.Children.Add(AlignBox(picked));
+        else
+        {
+            if (_verdict is { } verdict) bar.Children.Add(BarText(verdict, bold: true));
+            if (!HasGateLines) actions.Children.Add(AlignBox(picked));
+        }
+        AddMovedLines(actions);
         actions.Children.Add(PhasesToggle());
+        var lines = LinesButton(_phaseGate);
+        lines.Margin = new(0, 0, Tokens.Space.Gap, 0);
+        actions.Children.Add(lines);
         var export = new Button { Content = picked.Count > 1 ? $"내보내기 ({picked.Count})" : "내보내기", Margin = new(Tokens.Space.Block, 0, 0, 0), ToolTip = "보이는 전투를 다른 사람에게 보낼 파일로 저장합니다." };
         export.Click += (_, _) => ExportFights([.. picked.Select(x => x.Record)]);
         actions.Children.Add(export);

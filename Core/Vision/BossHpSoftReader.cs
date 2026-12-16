@@ -14,6 +14,8 @@ public sealed class BossHpSoftReader
 
     (long Current, long Max, TimeSpan At)? _last;
     (long Current, long Max)? _odd;     // the last read that broke the fight: a second like it starts a new one
+    // The max stayed while the HP moved: it is the boss's own. A misplit one holds the current's tail, so it changes with it.
+    bool _sureMax;
 
     /// <summary>The HP read from the bar's row as captured, or null. The row is cleaned three ways (<see cref="Reinforce"/>:
     /// sharpened, its levels stretched and sharpened, stretched only; each wins on some video), and the first read that fits
@@ -36,7 +38,7 @@ public sealed class BossHpSoftReader
     }
 
     /// <summary>강화 turned on again: the next read starts the fight afresh.</summary>
-    public void Reset() => (_last, _odd) = (null, null);
+    public void Reset() => (_last, _odd, _sureMax) = (null, null, false);
 
     /// <summary>The current HP from the row's digit words: the digits before the max's, whole or less the last (the '/'),
     /// whichever fits the fight and is nearer the last HP.</summary>
@@ -55,7 +57,14 @@ public sealed class BossHpSoftReader
     {
         if (read is not var (current, max, shield)) return null;
         if (_last is { } known && Misplit(max, known.Max)) return null;
-        if (_last is { } wrong && Misplit(wrong.Max, max)) { _odd = null; _last = (current, max, now); return read; }   // the fight's first read was the misplit one
+        if (_last is { } wrong && Misplit(wrong.Max, max))
+        {
+            // A flash over the max's first digits ("2,7|68,565,114,395", 벨가르딘 1관 2026-12-14): taken once, every right read after
+            // it was a misplit and the HP stood still to the fight's end.
+            if (_sureMax) return null;
+            (_odd, _last) = (null, (current, max, now));   // the fight's first read was the misplit one
+            return read;
+        }
         if (_last is { } l && !Fits(l, current, max, now))
         {
             bool again = _odd is var (c, m) && m == max && Math.Abs(c - current) <= Agree * max;
@@ -63,6 +72,7 @@ public sealed class BossHpSoftReader
             if (!again) return null;
         }
         else _odd = null;
+        _sureMax = _last is { } before && before.Max == max && (_sureMax || before.Current != current);
         _last = (current, max, now);
         return (current, max, shield);
     }

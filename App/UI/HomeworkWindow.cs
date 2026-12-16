@@ -35,15 +35,6 @@ sealed class HomeworkWindow : Window
 
     readonly Tags _tags = new();
     PixelRect _at;
-    bool _excluded = true;
-
-    /// <summary>방송·캡처에서 숨김 (Overlay.ExcludeFromCapture), as the overlays follow it.</summary>
-    public void SetCaptureExcluded(bool on)
-    {
-        _excluded = on;
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != 0) WindowStyles.SetExcludeFromCapture(hwnd, on);
-    }
 
     public HomeworkWindow()
     {
@@ -51,6 +42,7 @@ sealed class HomeworkWindow : Window
             (WindowStyle.None, true, Brushes.Transparent, true, false, false, ResizeMode.NoResize);
         (WindowStartupLocation, Left, Top, Width, Height) = (WindowStartupLocation.Manual, -32000, -32000, 1, 1);   // off screen until placed
         Content = _tags;
+        WindowStyles.FollowCapture(this);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -58,7 +50,6 @@ sealed class HomeworkWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         WindowStyles.Set(hwnd, ExStyle.ToolWindow | ExStyle.NoActivate | ExStyle.ClickThrough, true);
-        WindowStyles.SetExcludeFromCapture(hwnd, _excluded);
     }
 
     /// <summary>Shows the tags under <paramref name="cards"/> (screen pixels, the card from its level line down to its bottom)

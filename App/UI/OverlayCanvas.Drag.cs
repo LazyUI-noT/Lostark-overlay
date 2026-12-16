@@ -80,12 +80,16 @@ public sealed partial class OverlayCanvas
         }
         // A drag on a window never resizes it: only the white squares of what is picked do (user, 2026-12-06; StartGrip).
         _drag = Drag.Move;
-        if (r.ShowsReceivedLayout || Previewing(r))   // a box drag would go into a layout that isn't the one drawn: the window moves
+        if (r.ShowsReceivedLayout)   // a box drag would go into a layout that isn't the one drawn: the window moves
         {
-            if (r.PartAt(at) is not null) Note?.Invoke(r.ShowsReceivedLayout ? ReceivedNote : PreviewNote);
+            if (r.PartAt(at) is not null) Note?.Invoke(ReceivedNote);
         }
         else if (r == _debuffs) { }   // the boxes stand in a fixed row: a drag moves the window
-        else if (StartArrange(r, at)) _drag = Drag.Arrange;   // 칸 맞춤: a block or bar swaps with, or inserts beside, another
+        else if (StartArrange(r, at)) _drag = Drag.Arrange;   // 칸 맞춤: a block or bar swaps with, or inserts beside, another (편집 중's order)
+        else if (Previewing(r))   // the boxes' own layout is the character's (Boxes): the window moves
+        {
+            if (r.PartAt(at) is not null) Note?.Invoke(PreviewNote);
+        }
         else if (MovesBox(r) && r.PartAt(at) is var (part, _))   // 자유 배치 (and 파티원): the box moves on its own
         {
             _drag = Drag.Box;
@@ -412,7 +416,7 @@ public sealed partial class OverlayCanvas
             Relayout();
             return;
         }
-        if (r.Peer >= 0) return;   // a member's size is its class's
+        if (r.Peer >= 0 || r == _meter) return;   // a member's size is its class's; the 미터기's is 편집 모드's corner
         if (_picked?.Part is { } part && BoxDraggable(r))
         {
             var sized = LinkSizes ? FreeLayout.Linked(part).Parts : [part];   // linked sizes all grow

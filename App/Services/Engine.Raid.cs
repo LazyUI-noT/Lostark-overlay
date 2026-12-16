@@ -151,7 +151,7 @@ public sealed partial class Engine
                 if (config.Debug && count is not null) ExtraDebug?.Invoke(new("줄 수", count.Copy(), lines?.ToString() ?? "?", _bar.Shown?.ToString() ?? "?"));
             }
             bool glow = s.Glow && BarAlert.Glowing(_bar, s.GlowUntil, s.GlowSeconds, s.GlowBars, t);
-            next = s.Shown(new(gate, _bar.Shown, glow));   // 빛날 때만 표시 hides it, the count above keeps tracking
+            next = s.Shown(new(gate, _bar.Shown, glow, Memo: glow ? GateBar.GlowMemo(gate, s, _bar.FiredAt) : null));   // 빛날 때만 표시 hides it, the count above keeps tracking
         }
         bool changed = next != _raid || moved;
         _raid = next;

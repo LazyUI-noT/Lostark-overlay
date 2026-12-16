@@ -89,7 +89,29 @@ internal sealed class FoldHeader : Button
     }
     string? _helpText;
 
-    /// <summary>Open: the chevron points down and the title reads in full colour; folded: dimmed, the summary shows.</summary>
+    /// <summary>Whether the feature behind the header is on: the title reads in full colour or clearly dimmed, open or folded
+    /// (user, 2026-12-13). Null (a group card with nothing to turn off): full colour while open.</summary>
+    public bool? Lit
+    {
+        get => _lit;
+        set
+        {
+            if (_lit == value) return;
+            _lit = value;
+            Paint();
+        }
+    }
+    bool? _lit;
+
+    void Paint()
+    {
+        if (_lit ?? _open) _title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush"); else UiBuild.Muted(_title);   // not cleared: the Button's own foreground reads near-black on the dark themes
+        _title.Opacity = _chevron.Opacity = _lit == false ? OffOpacity : 1;
+        _marks.Opacity = _lit == false ? OffOpacity : _open || _lit == true ? 1 : 0.7;
+    }
+    const double OffOpacity = 0.5;
+
+    /// <summary>Open: the chevron points down; folded: the summary shows (<see cref="Lit"/> says the title's colour).</summary>
     public bool Open
     {
         get => _open;
@@ -100,8 +122,7 @@ internal sealed class FoldHeader : Button
             double from = turn.Angle, to = value ? 90 : 0;
             turn.Angle = to;
             if (Turns && IsLoaded && from != to && UiMotion.Moves) turn.BeginAnimation(RotateTransform.AngleProperty, UiMotion.Eased(from, to, UiMotion.OpenTime));   // turns with the slide
-            if (value) _title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush"); else UiBuild.Muted(_title);   // not cleared: the Button's own foreground reads near-black on the dark themes
-            _marks.Opacity = value ? 1 : 0.7;
+            Paint();
             _summary.Visibility = !value && _summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             Rename();
             if (Peer is { } peer) peer.Raise(value);

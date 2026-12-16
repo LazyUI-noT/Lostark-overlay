@@ -39,8 +39,8 @@ public sealed partial class OverlayCanvas
     /// <summary>The box or window under the pointer, as a left-click would pick it; null over the picture.</summary>
     CanvasBox? BoxUnder(object source, MouseEventArgs e)
     {
-        if (TagAt(source) is { R: { IsHitTestVisible: true } named }) return Box(named, null);   // a name: the whole window
-        if (source is not OverlayRenderer r || !r.IsHitTestVisible) return null;
+        if (TagAt(source) is { R: { IsHitTestVisible: true } named }) return named == _meter ? null : Box(named, null);   // a name: the whole window
+        if (source is not OverlayRenderer r || !r.IsHitTestVisible || r == _meter) return null;   // the 미터기 has no quick menu
         var at = e.GetPosition(r);
         return r == _debuffs ? new("Debuff", null, r.DebuffAt(at)) : Box(r, r.PartAt(at)?.Part);
     }

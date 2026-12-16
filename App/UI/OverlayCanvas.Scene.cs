@@ -16,7 +16,7 @@ public sealed partial class OverlayCanvas
     const double FaintOpacity = 0.3;
     const double FrameStroke = 3;   // screen px: the screen's edge, where the zoom shows it
     // In view pixels, whatever the zoom: an off window's name and outline.
-    const double FaintFont = 13, FaintStroke = 1.7;
+    const double FaintFont = 13, FaintStroke = 0.85;
     // Screen px round the windows in the zoomed scene (user, 2026-11-01: the windows, not the whole screen).
     const double SceneMargin = 60;
     const double PreviewMargin = 16, PreviewMaxScale = 3;   // a page's preview: close round its windows, up to 3×
@@ -214,7 +214,7 @@ public sealed partial class OverlayCanvas
             var outline = new Rectangle
             {
                 Width = size.Width, Height = size.Height, Stroke = new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF)),
-                StrokeThickness = FaintStroke * perView, StrokeDashArray = [2, 1.5], IsHitTestVisible = false,
+                StrokeThickness = FaintStroke * perView, StrokeDashArray = [4, 3], IsHitTestVisible = false,
             };
             Add(outline, l, t);
             if (!Named(r)) continue;

@@ -38,7 +38,7 @@ public static partial class FightRegions
         if (bars.Count < 2) return [];
         double first = r.Boss.Select(b => b.T).Concat(r.Samples.Select(s => s.T)).Min();
         var names = Names(r, bars, gates);
-        var taken = r.Boss.OrderBy(b => b.T).Select(b => (b.T, (double)b.Taken)).ToList();
+        var taken = Timeline.BossLine(r);
         var players = r.Samples.GroupBy(s => s.Name).Select(g => (g.Key, Line: g.OrderBy(s => s.T).Select(s => (s.T, (double)s.Damage)).ToList())).ToList();
         return [.. bars.Select((bar, i) =>
         {
@@ -134,6 +134,7 @@ public static partial class FightRegions
             Events = [.. chain.SelectMany(f => f.Events)],
             Cleared = last.Cleared,
             AmsuOn = chain.Any(f => f.AmsuOn),
+            BrandRead = BrandRecord.Joined(chain),
             Assumed = chain.Any(f => f.Assumed is not null) ? [.. chain.SelectMany(f => f.Assumed ?? [])] : null,
             Places = JoinedPlaces(chain),
             Cutscenes = JoinedCutscenes(chain),

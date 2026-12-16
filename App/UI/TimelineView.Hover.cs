@@ -13,13 +13,16 @@ namespace GaugeOverlay.App.UI;
 // The hover line, its tags and the regions' box.
 sealed partial class TimelineView
 {
-    // The figures at the second under the line, each beside what it reads: a curve's value on that curve, a buff on its row, in its colour.
-    void DrawHover(DrawingContext dc, FightRecord r, double offset, Dictionary<string, Color> colours, double hx, double top, double bottom)
+    // The figures at the second under the line, each beside what it reads: a curve's value on that curve, a buff on its row, in its
+    // colour. Each fight is read on its own clock; in its gap it has nothing to read.
+    void DrawHover(DrawingContext dc, Dictionary<string, Color> colours, double hx, double top, double bottom)
     {
-        double t = _window.From + (hx - LabelW) / PlotW * _window.Span + offset;
+        var r = _fights[0].Record;
+        double chart = ChartAt(hx);
+        double? opened = _map.TimeAt(0, chart);
         dc.DrawLine(CrossPen, new(hx, top), new(hx, bottom));
         bool flip = hx > LabelW + PlotW * FlipAfter;
-        _hoverAt ??= (hx, t);   // its time goes on the axis (DrawAxis), where the times are (user, 2026-11-05)
+        _hoverAt ??= (hx, chart);   // its time goes on the clock rows (DrawAxis), where the times are (user, 2026-11-05)
         var tags = new List<LineTag>();
         double CurveY(double share) => _curveTop + _curveH - 4 - (_curveH - 8) * share;
         void Figures(string who, RecordSample s, Brush ink, bool support)
@@ -27,60 +30,97 @@ sealed partial class TimelineView
             if (_parts.HasFlag(ChartParts.Damage) && _dmgTop > 0) { double at = CurveY(s.Damage / _dmgTop); tags.Add(new(at, $"{who}{SpanMath.AmountWord(support)} {BossHpGraph.AmountText(s.Damage)}", ink, TagLine.Dashed, at)); }
             if (_parts.HasFlag(ChartParts.Dps) && _dpsTop > 0) { double at = CurveY(s.Dps / _dpsTop); tags.Add(new(at, $"{who}초당 {BossHpGraph.AmountText(s.Dps)}", ink, TagLine.Solid, at)); }
         }
-        foreach (var g in r.Samples.GroupBy(s => s.Name).Where(g => Shows(g.Key)).OrderBy(g => g.Key != r.Me))
-            if (g.LastOrDefault(s => s.T <= t) is { } s)
-                Figures(g.Key == r.Me ? "" : $"{g.Key} ", s, Frozen(new SolidColorBrush(colours.GetValueOrDefault(g.Key, OthersNow[0]))), SpanMath.IsSupport(r, g.Key));
-        for (int i = 0; i < _compared.Count; i++)   // the fights compared, at the same second on their own clocks
+        if (opened is { } t)
+            foreach (var g in r.Samples.GroupBy(s => s.Name).Where(g => Shows(g.Key)).OrderBy(g => g.Key != r.Me))
+                if (g.LastOrDefault(s => s.T <= t) is { } s)
+                    Figures(g.Key == r.Me ? "" : $"{g.Key} ", s, Frozen(new SolidColorBrush(colours.GetValueOrDefault(g.Key, OthersNow[0]))), SpanMath.IsSupport(r, g.Key));
+        for (int i = 1; i < _fights.Count; i++)   // the fights compared, at the same point on their own clocks
         {
-            var (c, cOffset, _, label) = _compared[i];
-            if (c.Samples.LastOrDefault(s => s.Name == c.Me && s.T <= t - offset + cOffset) is { } s)
-                Figures($"{label} ", s, Frozen(new SolidColorBrush(ColourOf(i))), SpanMath.IsSupport(c, c.Me));
+            var c = _fights[i].Record;
+            if (_map.TimeAt(i, chart) is { } own && c.Samples.LastOrDefault(s => s.Name == c.Me && s.T <= own) is { } s)
+                Figures($"{_fights[i].Label} ", s, Frozen(new SolidColorBrush(FightColour(i))), SpanMath.IsSupport(c, c.Me));
         }
-        if (_parts.HasFlag(ChartParts.BossHp) && _bossHp.SelectMany(b => b.Points.Select(p => (b.Max, Point: p))).LastOrDefault(x => x.Point.T <= t) is { Point: { } hp, Max: var max })
+        if (opened is { } at0)
         {
-            long left = (long)(hp.Hp * max);
-            string count = _hpPerLine(max) is { } size ? $" · {BossHpGraph.LinesLeft(left, size)}줄" : "";
-            double at = CurveY(hp.Hp / _bossTop);
-            tags.Add(new(at, $"보스 HP {BossHpGraph.AmountText(left)}{count} ({hp.Hp * 100:0.0}%)", TipText, TagLine.Solid, at));
-            if (hp.Shield > 0) tags.Add(new(at, $"보스 보호막 +{hp.Shield * 100:0.0}%", BossBadInk));
-            foreach (var heal in _bossHp.SelectMany(b => b.Heals).Where(h => h.From <= t && t <= h.To))
-                tags.Add(new(at, $"보스 회복 +{heal.Gain * 100:0.0}%", BossBadInk));
+            if (_parts.HasFlag(ChartParts.BossHp) && _bossHp.SelectMany(b => b.Points.Select(p => (b.Max, Point: p))).LastOrDefault(x => x.Point.T <= at0) is { Point: { } hp, Max: var max })
+            {
+                long left = (long)(hp.Hp * max);
+                string count = _hpPerLine(max) is { } size ? $" · {BossHpGraph.LinesLeft(left, size)}줄" : "";
+                double at = CurveY(hp.Hp / _bossTop);
+                tags.Add(new(at, $"보스 HP {BossHpGraph.AmountText(left)}{count} ({hp.Hp * 100:0.0}%)", TipText, TagLine.Solid, at));
+                if (hp.Shield > 0) tags.Add(new(at, $"보스 보호막 +{hp.Shield * 100:0.0}%", BossBadInk));
+                foreach (var heal in _bossHp.SelectMany(b => b.Heals).Where(h => h.From <= at0 && at0 <= h.To))
+                    tags.Add(new(at, $"보스 회복 +{heal.Gain * 100:0.0}%", BossBadInk));
+            }
+            if (_parts.HasFlag(ChartParts.Unhittable) && _unhittable.Any(q => q.From <= at0 && at0 <= q.To)) tags.Add(new(_curveTop, UnhittableLabel, UnhittableInk));
+            foreach (var ((from, to), figures) in _gimmickZones.Zip(_zoneFigures))   // the zone's figures, however narrow it is
+                if (from <= at0 && at0 <= to) tags.AddRange(PhaseView.GimmickTags(figures, KeyName).Select(x => new LineTag(_curveTop, x, BossBadInk)));
         }
-        if (_parts.HasFlag(ChartParts.Unhittable) && _unhittable.Any(q => q.From <= t && t <= q.To)) tags.Add(new(_curveTop, UnhittableLabel, UnhittableInk));
-        if (_gimmickZones.Any(z => z.From <= t && t <= z.To)) tags.Add(new(_curveTop, "대난투 중", BossBadInk));
+        if (PhasesOn && _comparison is { } comparison) AddSlotTags(tags, comparison, chart);
 
         double height = TagH * _font;
-        var ys = Timeline.SpreadTags([.. tags.Select(x => x.Y)], height + TagGap, _curveTop + height / 2, _skillTop + SkillRowH - height / 2);
+        var ys = Timeline.SpreadTags([.. tags.Select(x => x.Y)], height + TagGap, _curveTop + height / 2, bottom - height / 2);
         for (int i = 0; i < tags.Count; i++)
         {
             if (tags[i].Dot is { } dot) dc.DrawEllipse(tags[i].Ink, null, new(hx, dot), 3.5, 3.5);
             DrawTag(dc, hx, ys[i], tags[i], flip);
         }
-        DrawRowTags(dc, r, t, hx, flip);
-        DrawRegionBox(dc, r, colours, t, hx, top, flip);
+        DrawRowTags(dc, 0, chart, hx, flip);
+        if (Followed is { } f) DrawRowTags(dc, f, chart, hx, flip);
+        if (opened is { } second) DrawRegionBox(dc, r, colours, second, hx, top, flip);
     }
 
-    // On their own rows, in their own colours: my casts at this second, each buff up and the bomb.
-    void DrawRowTags(DrawingContext dc, FightRecord r, double t, double hx, bool flip)
+    /// <summary>--timeline-hover=seconds: the hover line at that second of the opened fight, for shot.ps1.</summary>
+    internal void DemoHover(double second) =>
+        Dispatcher.BeginInvoke(() => { _hover = X(0, second); InvalidateVisual(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+    // Why a buff line says N/A, over its name (BrandRecord).
+    string? UnreadTipAt(Point at)
     {
+        if (at.X >= LabelW) return null;
+        int row = Array.FindIndex(BuffRows, b => b.Kind == BuffKind.낙인);
+        foreach (int f in Followed is { } followed ? [0, followed] : (int[])[0])
+        {
+            bool second = f > 0;
+            double top = (second ? _buff2Top : _buffTop) + row * BuffH;
+            if (!(second ? _buffs2Folded : _buffsFolded) && at.Y >= top && at.Y < top + BuffH && !BrandRecord.Known(_fights[f].Record)) return BrandRecord.Why;
+        }
+        return null;
+    }
+
+    // The 구간 under the line and the seconds into it.
+    void AddSlotTags(List<LineTag> tags, PhaseComparison comparison, double chart)
+    {
+        if (comparison.Slots.Count == 0) return;
+        tags.Add(new(_curveTop, PhaseView.HoverSlot(comparison.Slots, chart), TipText));
+        // Both figures of the 구간, however narrow it is on the chart.
+        var slot = comparison.Slots.LastOrDefault(s => s.Start <= chart) ?? comparison.Slots[0];
+        foreach (int f in PhaseView.FigureFights(_fights.Count))
+            tags.Add(new(_curveTop, $"{NameOfFight(f)} {LineOf(slot, f).Joined}", Frozen(new SolidColorBrush(FightColour(f)))));
+    }
+
+    // On their own rows, in their own colours: a fight's casts at this second, each buff up and the bomb.
+    void DrawRowTags(DrawingContext dc, int f, double chart, double hx, bool flip)
+    {
+        if (_map.TimeAt(f, chart) is not { } t) return;
+        var r = _fights[f].Record;
+        bool second = f > 0;
+        double skillTop = _skillTopOf(second), buffTop = second ? _buff2Top : _buffTop;
         // The skills of the icons under the line (drawn on top), oldest first. A folded part has no tags.
-        var casts = _skillsFolded ? [] : MyCasts(r);
-        double offset = _shown.FirstOrDefault(x => ReferenceEquals(x.Record, r)).Offset;
-        var under = Timeline.IconsUnder([.. casts.Select(e => X(e.T, offset))], IconPx, hx);
-        var faces = _shown.FirstOrDefault(x => ReferenceEquals(x.Record, r)).Icons;
-        string Named(SlotId s) => faces?.GetValueOrDefault(s)?.Skill?.Name ?? r.Skills?.GetValueOrDefault(s)?.Name ?? SlotName(s);
-        if (under.Count > 0) DrawTag(dc, hx, _skillTop + SkillH / 2, new(0, string.Join(", ", under.Select(i => Named((SlotId)casts[i].What))), TipText), flip);
-        if (_buffsFolded) return;
+        var casts = (second ? _skills2Folded : _skillsFolded) ? [] : MyCasts(r);
+        var under = Timeline.IconsUnder([.. casts.Select(e => X(f, e.T))], IconPx, hx);
+        if (under.Count > 0) DrawTag(dc, hx, skillTop + SkillH / 2, new(0, string.Join(", ", under.Select(i => KeyName((SlotId)casts[i].What))), TipText), flip);
+        if (second ? _buffs2Folded : _buffsFolded) return;
         var spans = Timeline.BuffSpans(r);
         var rows = BuffRows;
         for (int i = 0; i < rows.Length; i++)
         {
             var (kind, name, color) = rows[i];
-            if (BuffLock.LineShown(kind, BuffLocked, r, DateTime.Now) && spans.Any(b => b.Kind == kind && b.From <= t && t < b.To))
-                DrawTag(dc, hx, _buffTop + i * BuffH + BuffH / 2, new(0, name, Frozen(new SolidColorBrush(color))), flip);
+            if (BuffLock.LineShown(kind, _fights[f].Cap is not null, r, DateTime.Now) && spans.Any(b => b.Kind == kind && b.From <= t && t < b.To))
+                DrawTag(dc, hx, buffTop + i * BuffH + BuffH / 2, new(0, name, Frozen(new SolidColorBrush(color))), flip);
         }
         if (r.AmsuOn && Timeline.AmsuSpans(r).FirstOrDefault(s => s.From <= t && t < s.To) is { To: > 0 } bomb)
-            DrawTag(dc, hx, _buffTop + rows.Length * BuffH + BuffH / 2, new(0, bomb.Kind.ToString(), BombsNow.First(b => b.Kind == bomb.Kind).Lit.Brush), flip);
+            DrawTag(dc, hx, buffTop + rows.Length * BuffH + BuffH / 2, new(0, bomb.Kind.ToString(), BombsNow.First(b => b.Kind == bomb.Kind).Lit.Brush), flip);
     }
 
     void DrawTag(DrawingContext dc, double hx, double y, LineTag tag, bool flip)

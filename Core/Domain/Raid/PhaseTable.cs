@@ -33,7 +33,7 @@ public static class PhaseTable
             var skills = picked.Select(s => new SkillUse(s, r.Events.Count(e => e.Name == r.Me && e.Kind == RecordEventKind.사용 && e.What == (int)s
                 && e.T >= p.From && (e.T < p.To || last && e.T <= p.To)))).ToList();
             rows.Add(new(p, figures?.PerSecond, damage, SpanMath.IsSupport(r, r.Me), skills,
-                p.To > p.From ? Timeline.BuffShare(r, BuffKind.공증, new TimeWindow(p.From, p.To)) : 0,
+                p.To > p.From ? Timeline.BuffShare(r, BuffKind.공증, new TimeWindow(p.From, p.To)) ?? 0 : 0,
                 inside, damage - inside, overlaps.Sum(o => o.To - o.From)));
         }
         return rows;

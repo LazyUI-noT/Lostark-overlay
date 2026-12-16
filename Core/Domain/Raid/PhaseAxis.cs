@@ -1,23 +1,32 @@
 namespace GaugeOverlay.Core.Domain;
 
-/// <summary>One stretch of the shared axis: the phase's key (null: the first) and its width in seconds-of-axis.</summary>
-public sealed record AxisSlot(string? Key, double Width);
+/// <summary>One 구간 of the shared axis: the key of the line that starts it (null: the first), where it starts on the axis and how wide
+/// it is, the slowest fight's seconds.</summary>
+public sealed record AxisSlot(string? Key, double Start, double Width);
 
-/// <summary>Two fights on one time axis (phase-timeline.plan.md, job 3). Of the same gate, phases are matched by the line that starts
-/// them and share the slower fight's width, the faster one stretched into it; a phase only one fight has keeps its own width (the
-/// other fight has a gap there). Fights of different gates, or of an unknown gate, are plain linear time.</summary>
+/// <summary>A fight at a point of the axis. <see cref="NotReached"/>: it failed before this 구간. <see cref="Missing"/>: it passed
+/// over it or never had it (기록 없음).</summary>
+public enum AxisState { Running, Finished, Failed, Missing, NotReached }
+
+/// <summary><paramref name="Time"/> in seconds: running, the fight's clock there; finished or failed, the clock at which it ended
+/// this 구간; missing or not reached, 0. The clock is the recorded fight time, or the seconds since the 구간 began when it restarts per 구간.</summary>
+public sealed record AxisClock(AxisState State, double Time);
+
+/// <summary>Several fights on one time axis (user's row 11a A). Phases are matched by the line that starts them; all start together,
+/// as wide as the slowest fight's. Seconds keep their real length, so a faster fight leaves a gap; a phase only some fights have
+/// keeps its own width. <see cref="Plain"/>: fights that can't be matched, x is the time itself. Pure.</summary>
 public sealed class PhaseAxis
 {
-    readonly (PhaseSpan Span, double Start, double Width)[][] _placed;
-    readonly double[] _durations;
+    readonly PhaseSpan?[][] _placed;   // [fight][slot]
+    readonly bool[] _failed;
 
-    PhaseAxis(bool linear, IReadOnlyList<AxisSlot> slots, (PhaseSpan, double, double)[][] placed, double[] durations)
+    PhaseAxis(bool linear, IReadOnlyList<AxisSlot> slots, PhaseSpan?[][] placed, IReadOnlyList<FightRecord> fights)
     {
         Linear = linear;
         Slots = slots;
         _placed = placed;
-        _durations = durations;
-        Total = linear ? durations.Max() : slots.Sum(s => s.Width);
+        _failed = [.. fights.Select(f => f.Cleared == false)];
+        Total = slots.Count == 0 ? 0 : slots[^1].Start + slots[^1].Width;
     }
 
     /// <summary>True: no phase matching, x is the time itself.</summary>
@@ -26,59 +35,95 @@ public sealed class PhaseAxis
     /// <summary>The axis' whole length.</summary>
     public double Total { get; }
 
-    public static PhaseAxis Of(FightRecord a, IReadOnlyList<PhaseSpan> pa, FightRecord b, IReadOnlyList<PhaseSpan> pb)
-    {
-        double[] durations = [a.Duration, b.Duration];
-        if (string.IsNullOrEmpty(a.Gate) || a.Gate != b.Gate) return new(true, [], [[], []], durations);
+    public static PhaseAxis Plain(IReadOnlyList<FightRecord> fights) =>
+        new(true, [new(null, 0, fights.Max(f => f.Duration))], [.. fights.Select(f => new PhaseSpan?[] { new(null, 0, f.Duration) })], fights);
 
-        var order = Order(pa, pb);
+    /// <summary><paramref name="phases"/>: each fight's, in the fights' order; the fights are of one gate and difficulty.
+    /// <paramref name="lineOf"/>: a key's HP line, which orders the fights that have no first 구간 (late records).</summary>
+    public static PhaseAxis Of(IReadOnlyList<FightRecord> fights, IReadOnlyList<IReadOnlyList<PhaseSpan>> phases, Func<string, int?>? lineOf = null)
+    {
+        var order = new List<string?>();
+        // Whole fights first, then late ones from the highest line down, so a late one's first 구간 never lands before the start.
+        foreach (var p in phases.OrderByDescending(p => p.Count == 0 || p[0].Key is not { } first ? int.MaxValue : lineOf?.Invoke(first) ?? 0))
+            order = Order(order, [.. p.Select(x => x.Key)]);
         var slots = new List<AxisSlot>();
-        var placed = new List<(PhaseSpan, double, double)>[] { [], [] };
+        var placed = phases.Select(_ => new PhaseSpan?[order.Count]).ToArray();
         double x = 0;
-        foreach (var key in order)
+        for (int s = 0; s < order.Count; s++)
         {
-            var sa = pa.FirstOrDefault(p => p.Key == key);
-            var sb = pb.FirstOrDefault(p => p.Key == key);
-            double w = Math.Max(sa?.Seconds ?? 0, sb?.Seconds ?? 0);
-            slots.Add(new(key, w));
-            if (sa is not null) placed[0].Add((sa, x, w));
-            if (sb is not null) placed[1].Add((sb, x, w));
-            x += w;
+            double width = 0;
+            for (int f = 0; f < phases.Count; f++)
+            {
+                placed[f][s] = phases[f].FirstOrDefault(p => p.Key == order[s]);
+                width = Math.Max(width, placed[f][s]?.Seconds ?? 0);
+            }
+            slots.Add(new(order[s], x, width));
+            x += width;
         }
-        return new(false, slots, [[.. placed[0]], [.. placed[1]]], durations);
+        return new(false, slots, placed, fights);
     }
 
-    /// <summary>Where fight <paramref name="which"/> (0 or 1) second <paramref name="t"/> sits on the axis.</summary>
-    public double X(int which, double t)
+    /// <summary>Fight <paramref name="fight"/>'s own stretch of slot <paramref name="slot"/>, null where it has none.</summary>
+    public PhaseSpan? SpanOf(int fight, int slot) => _placed[fight][slot];
+
+    /// <summary>Why fight <paramref name="fight"/> has nothing in slot <paramref name="slot"/>: it failed before it, else it has no
+    /// such 구간.</summary>
+    public AxisState Absent(int fight, int slot) =>
+        _failed[fight] && _placed[fight].Skip(slot).All(p => p is null) ? AxisState.NotReached : AxisState.Missing;
+
+    /// <summary>Where fight <paramref name="which"/>'s second <paramref name="t"/> sits on the axis; a second where one phase ends
+    /// and the next starts is the next one's. A second before the fight's first phase (a late record) sits where that one starts.</summary>
+    public double X(int which, double t) => Place(which, t, end: false);
+
+    /// <summary>As <see cref="X"/> for the end of a stretch: such a second is the ending phase's, so nothing reaches over a gap.</summary>
+    public double XEnd(int which, double t) => Place(which, t, end: true);
+
+    double Place(int which, double t, bool end)
     {
-        if (Linear) return t;
-        var phases = _placed[which];
-        if (phases.Length == 0) return 0;
-        var p = phases.LastOrDefault(p => t >= p.Span.From);   // a zero-length phase gives way to the one that starts at the same second
-        if (p.Span is null) return phases[0].Start;
-        double len = p.Span.Seconds;
-        return p.Start + (len <= 0 ? 0 : Math.Clamp((t - p.Span.From) / len, 0, 1) * p.Width);
+        int found = -1;
+        for (int s = 0; s < Slots.Count; s++)
+            if (_placed[which][s] is { } p && (found < 0 || (end ? p.From < t : p.From <= t))) found = s;
+        if (found < 0)
+        {
+            for (int s = 0; s < Slots.Count; s++)
+                if (_placed[which][s] is not null) return Slots[s].Start;
+            return 0;
+        }
+        var span = _placed[which][found]!;
+        return Slots[found].Start + Math.Clamp(t - span.From, 0, Math.Max(0, span.Seconds));
     }
 
-    /// <summary>The slots' keys in one order: the first fight's, with the second's own phases put before the shared phase that follows
-    /// them in the second fight (at the end when none does).</summary>
-    static List<string?> Order(IReadOnlyList<PhaseSpan> pa, IReadOnlyList<PhaseSpan> pb)
+    /// <summary>Fight <paramref name="which"/> at point <paramref name="x"/>; <paramref name="restart"/>: the clock starts per 구간.</summary>
+    public AxisClock At(int which, double x, bool restart)
     {
-        var keysB = pb.Select(p => p.Key).ToList();
-        var inA = pa.Select(p => p.Key).ToHashSet();
+        int slot = 0;
+        for (int s = 1; s < Slots.Count; s++)
+            if (Slots[s].Start <= x) slot = s;
+        if (_placed[which][slot] is not { } span) return new(Absent(which, slot), 0);
+        double into = Math.Max(0, x - Slots[slot].Start), from = restart ? 0 : span.From;
+        if (into <= span.Seconds && span.Seconds > 0) return new(AxisState.Running, from + into);
+        bool last = _placed[which].Skip(slot + 1).All(p => p is null);
+        return new(last && _failed[which] ? AxisState.Failed : AxisState.Finished, from + span.Seconds);
+    }
+
+    /// <summary>The slots' keys in one order: <paramref name="a"/>'s, with <paramref name="b"/>'s own phases put before the shared
+    /// phase that follows them in <paramref name="b"/> (at the end when none does).</summary>
+    static List<string?> Order(List<string?> a, List<string?> b)
+    {
+        var inA = a.ToHashSet();
         var order = new List<string?>();
         int nextB = 0;
-        foreach (var k in pa.Select(p => p.Key))
+        foreach (var k in a)
         {
-            int at = keysB.IndexOf(k);
+            int at = b.IndexOf(k);
             if (at >= nextB)
             {
-                order.AddRange(keysB.Skip(nextB).Take(at - nextB).Where(x => !inA.Contains(x)));
+                order.AddRange(b.Skip(nextB).Take(at - nextB).Where(x => !inA.Contains(x)));
                 nextB = at + 1;
             }
             order.Add(k);
         }
-        order.AddRange(keysB.Skip(nextB).Where(x => !inA.Contains(x)));
+        order.AddRange(b.Skip(nextB).Where(x => !inA.Contains(x)));
         return order;
     }
 }

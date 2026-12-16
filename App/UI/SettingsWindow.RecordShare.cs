@@ -72,7 +72,7 @@ public partial class SettingsWindow
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine($"[records] import of {path} failed: {ex.Message}"); }
         }
         MessageBox.Show(this, added > 0 ? $"전투 {added}개를 가져왔습니다. {ImportChip}에서 봅니다." : "가져올 전투가 없습니다(전투 기록 파일이 아니거나 읽을 수 없습니다).", AreaRecords);
-        if (added > 0) { (_recordChar, _opened) = (ImportChip, null); _compare.Clear(); }
+        if (added > 0) { (_recordChar, _opened, _allChars) = (ImportChip, null, false); _compare.Clear(); }
         FillRecords();
     }
 }

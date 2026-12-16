@@ -61,10 +61,11 @@ public static class BuffLock
     /// <summary>The kinds 버프 적용률 counts, in its rows' order (MeterHistory's lists); locked, the ones kept.</summary>
     public static IReadOnlyList<BuffKind> MeterKinds(bool locked) => locked ? Kept : Counted;
 
-    /// <summary>The rows the meter draws, as indices into <see cref="MeterKinds"/>(locked) and the view's buff lists: 낙인's
-    /// left out while its bar is off, since nothing reads it then and 0% would read as "never up".</summary>
-    public static IReadOnlyList<int> MeterRows(bool locked, bool brandRead) =>
-        [.. MeterKinds(locked).Select((k, i) => (k, i)).Where(p => brandRead || p.k != BuffKind.낙인).Select(p => p.i)];
+    /// <summary>The rows the meter draws, as indices into <see cref="MeterKinds"/>(locked) and the view's buff lists: the
+    /// <paramref name="ticked"/> ones (<see cref="MeterSettings.RowTicked"/>). The tick starts no read; 낙인's is its own switch
+    /// (<see cref="MeterSettings.BrandRead"/>).</summary>
+    public static IReadOnlyList<int> MeterRows(bool locked, Func<BuffKind, bool> ticked) =>
+        [.. MeterKinds(locked).Select((k, i) => (k, i)).Where(p => ticked(p.k)).Select(p => p.i)];
 
     static readonly BuffKind[] Counted = [BuffKind.공증, BuffKind.아덴피증, BuffKind.초각스피증, BuffKind.낙인];
     static readonly BuffKind[] Kept = [BuffKind.공증, BuffKind.낙인];
@@ -76,6 +77,7 @@ public static class BuffLock
         BuffCover = KeptOf(v.BuffCover),
         BuffParty = KeptOf(v.BuffParty),
         BuffSplit = KeptOf(v.BuffSplit),
+        BuffTime = KeptOf(v.BuffTime),
     };
 
     static List<T>? KeptOf<T>(IReadOnlyList<T>? rows) =>

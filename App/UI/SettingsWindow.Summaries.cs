@@ -19,7 +19,7 @@ public partial class SettingsWindow
             _s.Debuffs.Raid != Raid.없음 ? "켜짐 (트레이)" : _s.Raids.DebuffsAuto ? "자동 (보스를 알아본 레이드에서)" : "꺼짐");
         AddSummary(AreaBuffs, "버프 막대", () =>
         {
-            int on = BuffOrder.Shown.Count(k => _s.Buffs.Of(k).Visible);
+            int on = BuffOrder.Shown.Count(_s.Buffs.Shows);
             return on == 0 ? "모두 꺼짐" : $"막대 {on}개 · {(_s.Buffs.RaidOnly ? "자동" : "항상")} · {_s.Buffs.Count}칸 읽기";
         });
         AddSummary(AreaAmsu, AreaAmsu, () =>

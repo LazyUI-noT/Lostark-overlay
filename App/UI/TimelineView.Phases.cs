@@ -1,13 +1,18 @@
 using System.Windows;
-using System.Windows.Input;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
+using GaugeOverlay.Core.Data;
 using GaugeOverlay.Core.Domain;
 using static GaugeOverlay.App.UI.UiFreeze;
 
 namespace GaugeOverlay.App.UI;
 
 // 구간 비교 on the timeline (phase-timeline.plan.md, job 4): a strip under the regions with the cutscene pennants, the line marks and the
-// phase numbers, and the tier lines down the block. Everything comes from one PhaseScene (Core); this file only draws it and hit-tests it.
+// phase numbers, and the split lines down the block. Everything comes from one PhaseScene (Core); this file only draws it and hit-tests it.
+// A line's circle is also a toggle button on MarkLayer, so the keyboard and a screen reader reach it.
 sealed partial class TimelineView
 {
     PhaseScene? _phases;
@@ -21,56 +26,127 @@ sealed partial class TimelineView
         {
             if (ReferenceEquals(_phases, value)) return;
             _phases = value;
+            MakeSlotButtons();
+            MakeMarks();
             InvalidateMeasure();
-            InvalidateVisual();
+            InvalidateFigures();
         }
     }
 
     bool PhasesOn => _phases is { On: true };
     double PhaseRowH => 15 * _font;
     /// <summary>Three rows: the cutscene pennants, the line marks, the phase numbers.</summary>
-    double PhaseH => PhasesOn ? (3 + (PhaseNote.Length > 0 ? 1 : 0)) * PhaseRowH + 2 : 0;
+    double PhaseH => PhasesOn ? (3 + (PhaseNote.Length > 0 ? 1 : 0)) * PhaseRowH + 2 + FiguresH : 0;
 
-    /// <summary>The strip's note (no places, aligned fights); it has a row of its own under the numbers, so no mark or number can touch it.</summary>
-    string PhaseNote => _phases is { On: true } s ? string.Join(" · ", new[] { s.NoPlaces ? "지역 기록 없음" : "", s.Aligned ? "구간 맞춤: 시간은 느린 쪽 기준" : "" }.Where(t => t.Length > 0)) : "";
+    /// <summary>The strip's note (no places); it has a row of its own under the numbers, so no mark or number can touch it.</summary>
+    string PhaseNote => _phases is { On: true } s ? string.Join(" · ", new[] { s.NoPlaces ? "지역 기록 없음" : "" }.Where(t => t.Length > 0)) : "";
 
-    /// <summary>A click on a line mark: its tier menu (T1–T3 lines only), at the mouse.</summary>
+    /// <summary>The user's memos of the shown gate's lines, by line key; a mark's tooltip ends with its own.</summary>
+    public IReadOnlyDictionary<string, string>? LineMemos { get; set; }
+
+    /// <summary>A line's circle was pressed (click, Enter or Space): the line starts or stops splitting.</summary>
     public event Action<PhaseLine>? MarkClicked;
 
-    /// <summary>A right click on a line mark: the 줄 수 창 alert at that line, on or off.</summary>
-    public event Action<PhaseLine>? MarkFlashed;
+    /// <summary>The opened fight's gate, for a line's name; null where it is unknown.</summary>
+    public RaidGate? PhaseGate { get; set; }
+
+    /// <summary>The circles as toggle buttons, laid over the view by whoever places it (it takes no mouse: the view hit-tests).</summary>
+    public Canvas MarkLayer { get; } = new() { IsHitTestVisible = false };
+
+    readonly Dictionary<string, ToggleButton> _marks = [];
+    string? _markFocus;   // the circle that keeps the keyboard focus through the redraw its own press caused
+    bool _viewFocus;   // the same for the view, after a mouse press on a circle
+    static readonly ControlTemplate MarkTemplate = MarkFace();
+
+    static ControlTemplate MarkFace()
+    {
+        var face = new FrameworkElementFactory(typeof(Border));
+        face.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        return new ControlTemplate(typeof(ToggleButton)) { VisualTree = face };
+    }
+
+    void MakeMarks()
+    {
+        MarkLayer.Children.Clear();
+        _marks.Clear();
+        if (_phases is not { On: true } scene) return;
+        foreach (var l in scene.Lines.OrderBy(l => l.T))
+        {
+            if (_marks.ContainsKey(l.Key)) continue;
+            var b = new ToggleButton { Template = MarkTemplate, IsChecked = l.Splits, Width = 0, Height = 0 };
+            AutomationProperties.SetName(b, $"{(l.Line is { } n ? $"{n}줄" : "지역 변화")} 구간 나누기");
+            AutomationProperties.SetHelpText(b, MarkTip(l, LineMemos?.GetValueOrDefault(l.Key)));
+            void Pressed(object sender, RoutedEventArgs e)
+            {
+                var (mark, view) = (b.IsKeyboardFocused ? l.Key : null, IsKeyboardFocused);
+                Dispatcher.BeginInvoke(() =>   // after the press: the redraw replaces this button
+                {
+                    (_markFocus, _viewFocus) = (mark, view);
+                    MarkClicked?.Invoke(l);
+                    (_markFocus, _viewFocus) = (null, false);   // nothing was redrawn: no later redraw takes the focus
+                });
+            }
+            b.Checked += Pressed;
+            b.Unchecked += Pressed;
+            b.GotKeyboardFocus += (_, _) => ShowMark(l);
+            b.PreviewKeyDown += (_, e) => MarkKey(l, e);
+            _marks[l.Key] = b;
+            MarkLayer.Children.Add(b);
+        }
+        if (_markFocus is { } key && _marks.TryGetValue(key, out var again))
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => again.Focus());
+        else if (_viewFocus) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Focus());
+    }
+
+    // A circle focused while the zoom leaves it out: the window moves to it.
+    void ShowMark(PhaseLine l)
+    {
+        double chart = _comparison is null ? _map.X(0, l.T) : l.T, span = _window.Span;
+        if (chart >= _window.From && chart <= _window.To) return;
+        double from = Math.Clamp(chart - span / 2, 0, Math.Max(0, _length - span));
+        Move(new TimeWindow(from, from + span));
+    }
+
+    void PlaceMark(string key, Rect at)
+    {
+        if (!_marks.TryGetValue(key, out var b)) return;
+        Canvas.SetLeft(b, at.X);
+        Canvas.SetTop(b, at.Y);
+        (b.Width, b.Height) = (at.Width, at.Height);
+    }
 
     static readonly Color GameCut = Color.FromRgb(0x1A, 0xA3, 0xE8), AwakeCut = Color.FromRgb(0xE8, 0x26, 0x2B), UnknownCut = Color.FromRgb(0x8A, 0x8F, 0x99), StarGold = Color.FromRgb(0xFF, 0xD2, 0x3F);
-    static readonly Brush FlashOn = Frozen(new SolidColorBrush(Colors.White)), FlashOff = Frozen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)));
-    static readonly Pen FirstLinePen = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255))), 1.2));   // T0: a fresh bar, always a solid white line
-    static readonly DashStyle TierDashed = Frozen(new DashStyle([4, 3], 0)), TierDotted = Frozen(new DashStyle([1, 3], 0));
-    readonly Dictionary<(string, PhaseDash, double), Pen> _tierPens = [];
+    static readonly Pen FirstLinePen = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255))), 1.2));   // a fresh bar, always a solid white line
+    static readonly DashStyle LineDashed = Frozen(new DashStyle([4, 3], 0)), LineDotted = Frozen(new DashStyle([1, 3], 0));
+    readonly Dictionary<(string, PhaseDash, double), Pen> _linePens = [];
 
-    /// <summary>The line between two 원정대 bars (T0): solid white while 구간 비교 is on, else the dashed phase line as before.</summary>
+    /// <summary>The line between two 원정대 bars: solid white while 구간 비교 is on, else the dashed phase line as before.</summary>
     Pen RegionLinePen => PhasesOn ? FirstLinePen : PhasePen;
 
-    Pen TierPen(PhaseLine l)
+    Pen LinePen(PhaseLine l)
     {
-        if (_tierPens.TryGetValue((l.Colour, l.Dash, l.Width), out var pen)) return pen;
-        pen = Frozen(new Pen(Frozen(new SolidColorBrush(UiColor.Parse(l.Colour, Colors.Gray))), l.Width) { DashStyle = l.Dash switch { PhaseDash.Dashed => TierDashed, PhaseDash.Dotted => TierDotted, _ => DashStyles.Solid } });
-        return _tierPens[(l.Colour, l.Dash, l.Width)] = pen;
+        if (_linePens.TryGetValue((l.Colour, l.Dash, l.Width), out var pen)) return pen;
+        pen = Frozen(new Pen(Frozen(new SolidColorBrush(UiColor.Parse(l.Colour, Colors.Gray))), l.Width) { DashStyle = l.Dash switch { PhaseDash.Dashed => LineDashed, PhaseDash.Dotted => LineDotted, _ => DashStyles.Solid } });
+        return _linePens[(l.Colour, l.Dash, l.Width)] = pen;
     }
 
     static string KindName(LineKind kind) => kind switch { LineKind.A => "맵 변화", LineKind.B => "컷신", LineKind.C => "기믹", _ => "" };
 
-    /// <summary>What the line mark says when hovered.</summary>
-    internal static string MarkTip(PhaseLine l)
+    const string MoveTip = "끌기 또는 ←/→: 이 전투를 보는 동안만 줄 옮기기", LineTip = "끌기: 이 전투를 보는 동안만 줄 옮기기";
+
+    /// <summary>What the line's circle says when hovered.</summary>
+    internal static string MarkTip(PhaseLine l, string? memo = null)
     {
         string name = l.Line is { } n ? $"{n}줄" : "지역 변화";
         string kind = KindName(l.Kind) is { Length: > 0 } k ? $" · {k}" : "";
-        string tier = l.Event ? "T4 · 이벤트 표시, 구간을 나누지 않습니다" : $"T{l.Tier}{(l.Edited ? " (바꿈)" : "")}";
-        string alert = l.Line is null ? "" : $" 오른쪽 클릭: 줄 수 창 알림 {(l.Flash ? "끄기" : "켜기")} (지금 {(l.Flash ? "켜짐" : "꺼짐")}).";
-        string click = l.Event ? "" : " 클릭: 단계를 바꿉니다.";
-        return $"{name}{kind} · {tier}.{click}{alert}";
+        string why = l.Why is { } w ? "\n" + PhaseView.NoSplitText(w) : "";
+        string alert = l.Line is null ? "" : $"\n줄 수 창 알림: {(l.Flash ? "켜짐" : "꺼짐")}";
+        string move = (l.Movable ? "\n" + MoveTip : "") + (l.Saved is { } was ? $"\n{was}줄에서 {l.Line}줄로 옮겼습니다. 저장하지 않습니다." : "");
+        return $"{name}{kind}\n클릭: 구간 나누기 {(l.Splits ? "끄기" : "켜기")}{move}{why}{alert}" + (memo is null ? "" : $"\n메모: {memo}");
     }
 
-    // The strip: pennants on the first row, line marks on the second, phase numbers on the third; the tier lines run down the whole block.
-    void DrawPhases(DrawingContext dc, double offset, double y, double bottom, Brush fg)
+    // The strip: pennants on the first row, line marks on the second, phase numbers on the third; the split lines run down the whole block.
+    void DrawPhases(DrawingContext dc, double y, double bottom, Brush fg)
     {
         _phaseHits.Clear();
         if (_phases is not { On: true } scene) return;
@@ -81,20 +157,20 @@ sealed partial class TimelineView
 
         foreach (var n in scene.Numbers)   // the numbers sit between the cuts
         {
-            double x0 = Math.Max(left, X(n.From, offset)), x1 = Math.Min(right, X(n.To, offset));
+            double x0 = Math.Max(left, XScene(n.From)), x1 = Math.Min(right, XScene(n.To));
             if (x1 - x0 < 11 * _font) continue;
             var text = Format(n.No.ToString(), 10 * _font, faint, true, 40);
             dc.DrawText(text, new((x0 + x1 - text.Width) / 2, y + 2 * row + 1));
         }
         foreach (var l in scene.Lines)
         {
-            double x = X(l.T, offset);
-            if (x < left - 1 || x > right + 1) continue;
-            if (!l.Event) dc.DrawLine(TierPen(l), new(x, y + row), new(x, bottom));
-            else dc.DrawLine(TierPen(l), new(x, y + row), new(x, y + 2 * row));   // T4: a small event mark, no line down the block
+            if (l is { Saved: not null, SavedAt: { } home } && XScene(home) is var hx && hx >= left && hx <= right) dc.DrawLine(SavedPen(l), new(hx, y + row), new(hx, bottom));
+            double x = XScene(l.T);
+            if (x < left - 1 || x > right + 1) { PlaceMark(l.Key, new(Math.Clamp(x, left, right), y + row, 0, 0)); continue; }
+            if (l.Cuts) dc.DrawLine(l.Saved is null ? LinePen(l) : MovedPen(l), new(x, y + row), new(x, bottom));
             DrawMark(dc, l, x, y + row, row);
         }
-        foreach (var t in scene.Tags) DrawPennant(dc, t, offset, y, row);
+        foreach (var t in scene.Tags) DrawPennant(dc, t, y, row);
 
         string note = PhaseNote;
         if (note.Length > 0)
@@ -102,35 +178,84 @@ sealed partial class TimelineView
             var text = Format(note, 10 * _font, faint, false, PlotW * 0.6);
             double ny = y + 3 * row + 1;
             dc.DrawText(text, new(left + 4, ny));
-            string tip = (scene.NoPlaces ? "이 기록에는 지역 이름이 없습니다. 맵 변화 줄은 지역을 기다리지 않고 줄에서 자르고, 지역만으로 나누는 선은 그리지 않습니다. " : "")
-                + (scene.Aligned ? "같은 관문의 두 전투를 구간끼리 맞췄습니다. 두 전투 모두 느린 쪽 구간 너비로 그리므로 시간 눈금은 느린 쪽 시간입니다." : "");
-            _phaseHits.Add((new(left, ny - 1, text.WidthIncludingTrailingWhitespace + 8, row), null, tip.Trim()));
+            const string tip = "이 기록에는 지역 이름이 없습니다. 맵 변화 줄은 지역을 기다리지 않고 줄에서 자르고, 지역만으로 나누는 선은 그리지 않습니다.";
+            _phaseHits.Add((new(left, ny - 1, text.WidthIncludingTrailingWhitespace + 8, row), null, tip));
         }
         dc.Pop();
     }
 
-    // The line's mark: a dot, white while the 줄 수 창 flashes at it and dimmed when not, then its number.
+    // The scene's seconds: the chart's own where the fights are split on one axis, else the opened fight's.
+    double XScene(double t) => _comparison is null ? X(0, t) : Xc(t);
+
+    // The line's circle, filled while the line splits and hollow while it doesn't, then its number.
     void DrawMark(DrawingContext dc, PhaseLine l, double x, double y, double row)
     {
         double r = 3.5 * _font, cy = y + row / 2;
-        var ink = Frozen(new SolidColorBrush(UiColor.Parse(l.Colour, Colors.Gray)));
-        dc.DrawEllipse(l.Line is null ? ink : l.Flash ? FlashOn : FlashOff, new Pen(ink, 1), new(x, cy), r, r);
-        string label = l.Line is { } n ? n.ToString() : "지역";
-        var text = Format(label, 9 * _font, ink, false, 60);
-        dc.DrawText(text, new(x + r + 2, y + (row - text.Height) / 2));
-        _phaseHits.Add((new(x - r - 2, y, 2 * r + 6 + text.WidthIncludingTrailingWhitespace, row), l, MarkTip(l)));
+        var ink = l.Saved is null ? Frozen(new SolidColorBrush(UiColor.Parse(l.Colour, Colors.Gray))) : MovedInk;
+        dc.DrawEllipse(l.Splits ? ink : Brushes.Transparent, new Pen(ink, 1.2), new(x, cy), r, r);
+        string label = l.Line is { } n ? (l.Saved is { } was ? $"{was} → {n}" : n.ToString()) : "지역";
+        var text = Format(label, 9 * _font, ink, l.Saved is not null, 90);
+        double wide = text.WidthIncludingTrailingWhitespace;
+        // A moved line's longer label goes left of its circle when the next line's circle is in its way.
+        bool left = l.Saved is not null && _phases!.Lines.Any(o => XScene(o.T) is var ox && ox > x && ox < x + 2 * r + 4 + wide);
+        dc.DrawText(text, new(left ? x - r - 2 - wide : x + r + 2, y + (row - text.Height) / 2));
+        var hit = new Rect(left ? x - r - 4 - wide : x - r - 2, y, 2 * r + 6 + wide, row);
+        _phaseHits.Add((hit, l, MarkTip(l, LineMemos?.GetValueOrDefault(l.Key))));
+        PlaceMark(l.Key, hit);
+    }
+
+    PhaseComparison? _unrecordedOf;
+    IReadOnlyList<GapSpan> _unrecorded = [];
+
+    // A record that starts under a line: its lanes and clock row hatched up to that line, and an arrow where its own data begins,
+    // with the words in the lanes (the clock row is too low for them).
+    void DrawUnrecorded(DrawingContext dc, int f, double top, double height, bool words)
+    {
+        if (_comparison is not { } c || _phases is not { On: true } scene) return;
+        if (!ReferenceEquals(c, _unrecordedOf)) (_unrecordedOf, _unrecorded) = (c, PhaseView.Unrecorded(c));
+        var hatch = _lightBg ? LeftOutHatchLight : LeftOutHatchDark;
+        foreach (var span in _unrecorded.Where(s => s.Fight == f))
+        {
+            double x0 = Math.Max(LabelW, Xc(span.From)), x1 = Math.Min(LabelW + PlotW, Xc(span.To));
+            if (x1 > x0) dc.DrawRectangle(hatch, null, new Rect(x0, top, x1 - x0, height));
+        }
+        foreach (var late in scene.LateStarts.Where(s => s.Fight == f))
+        {
+            double x = Xc(late.T), cy = top + Math.Min(height, PhaseRowH) / 2;
+            if (x < LabelW || x > LabelW + PlotW) continue;
+            var ink = Frozen(new SolidColorBrush(FightColour(f)));
+            var arrow = new StreamGeometry();
+            using (var a = arrow.Open())
+            {
+                a.BeginFigure(new(x - 1, cy), true, true);
+                a.PolyLineTo([new(x + 10, cy - 6), new(x + 10, cy + 6)], true, false);
+            }
+            arrow.Freeze();
+            dc.DrawGeometry(ink, null, arrow);
+            string says = PhaseGate is { } gate ? PhaseView.LateStartText(gate, late.Line) : $"{late.Line}줄 전은 기록 없음";
+            var hit = new Rect(x - 1, cy - 8, 12, 16);
+            if (words)
+            {
+                var text = Format(says, 10 * _font, ink, false, 200);
+                var back = new Rect(x + 12, cy - text.Height / 2, text.WidthIncludingTrailingWhitespace + 6, text.Height);
+                dc.DrawRectangle(LeftOutVeil, null, back);
+                dc.DrawText(text, new(back.X + 3, back.Y));
+                hit.Union(back);
+            }
+            _phaseHits.Add((hit, null, says));
+        }
     }
 
     // A cutscene (record: 게임 blue, 초각성기 red with a star, 모름 grey): a pennant at its start, a thin band for how long; a 초각성기 a game
     // cutscene cut off is faded with a hollow star, left of the blue one.
-    void DrawPennant(DrawingContext dc, CutsceneTag t, double offset, double y, double row)
+    void DrawPennant(DrawingContext dc, CutsceneTag t, double y, double row)
     {
-        double x = X(t.T, offset);
+        double x = XScene(t.T);
         if (x < LabelW - 8 || x > LabelW + PlotW + 8) return;
         var colour = t.Kind switch { CutsceneKind.게임 => GameCut, CutsceneKind.초각성기 => AwakeCut, _ => UnknownCut };
         var brush = Frozen(new SolidColorBrush(colour) { Opacity = t.Faded ? 0.55 : 1 });
         double w = 12 * _font, h = 9 * _font, cx = t.Left ? x - w - 1 : x;
-        double bandEnd = t.Faded ? x : X(t.T + t.Seconds, offset);
+        double bandEnd = t.Faded ? x : XScene(t.T + t.Seconds);
         dc.DrawRectangle(brush, null, new Rect(x, y + row - 3, Math.Max(2, bandEnd - x), 3));
         var flag = new StreamGeometry();
         using (var c = flag.Open())
@@ -155,19 +280,16 @@ sealed partial class TimelineView
 
     string? PhaseTipAt(Point at) => _phaseHits.LastOrDefault(h => h.Hit.Contains(at)).Tip;
 
-    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
-    {
-        base.OnMouseRightButtonUp(e);
-        if (MarkAt(e.GetPosition(this)) is not { Line: not null } mark) return;
-        e.Handled = true;
-        MarkFlashed?.Invoke(mark);
-    }
-
-    // A left press on a mark: its tier menu (a T4 mark has none: its tier is fixed). True: the press was the mark's.
+    // A left press on a circle presses its button; the focus stays on the view, whose keys zoom and move. True: the press was the circle's.
     bool PressMark(Point at)
     {
-        if (MarkAt(at) is not { } mark) return false;
-        if (!mark.Event) MarkClicked?.Invoke(mark);
+        if (MarkAt(at) is not { } mark || !_marks.ContainsKey(mark.Key)) return false;
+        Press(mark);
         return true;
+    }
+
+    void Press(PhaseLine mark)
+    {
+        if (_marks.TryGetValue(mark.Key, out var b)) b.IsChecked = b.IsChecked != true;
     }
 }

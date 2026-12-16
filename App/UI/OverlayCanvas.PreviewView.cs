@@ -76,7 +76,6 @@ public sealed partial class OverlayCanvas
         var (scale, x, y) = _pv.Transform;
         _v = new EditorView(scale, x, y);
         ShowView();
-        ZoomFaint();
     }
 
     /// <summary>What the minimap shows: the picture, else the backdrop's fill.</summary>

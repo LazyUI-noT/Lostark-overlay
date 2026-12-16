@@ -172,7 +172,7 @@ public partial class App
             LoadIcons();
             UpdateIconCopy();   // also when 아이콘으로 표시 was just turned on for a group with nothing saved, or the class put right
             _engine.Configure(new Engine.Config(new Dictionary<string, Fit>(_settings.Fits), _characters.AdenSlots, _app._settingsWindow.DiagnosticsShown,
-                ClassProfiles.Reads(_settings, _characters.AdenSlots), _characters.Gauge, _characters.ActiveClass?.AdenRects, _characters.AdenDark,
+                MeterSettings.WithBrandRow(ClassProfiles.Reads(_settings, _characters.AdenSlots), _settings), _characters.Gauge, _characters.ActiveClass?.AdenRects, _characters.AdenDark,
                 _characters.GaugeRule, wrongClass ? GaugeReadMode.Agreed : _settings.Gauge.ReadMode, wrongClass ? null : _settings.ActiveCharacter,
                 _settings.Buffs.Size, _settings.ManualHud, _settings.ManualScreen, _settings.ActiveAdjusts(), wrongClass ? null : _characters.CoreWatches,
                 wrongClass || _settings.ActiveCharacter is not { } active ? null : _settings.StackSkillsOf(active),
@@ -184,7 +184,7 @@ public partial class App
                 AmsuSearches: FeatureRates.Capped(_settings.Amsu.SearchesPerSecond, _settings.ReadsPerSecond),
                 Ring: !wrongClass && _settings.Ring.On ? _characters.Ring : null,
                 OrbPick: !wrongClass && _characters.OrbAsked ? OrbHue.For(_characters.ActiveClass?.Name) : null,
-                BrandOn: _settings.Buffs.Of(BuffKind.낙인).Visible, BuffsRaidOnly: _settings.Buffs.AnyInRaidOnly,
+                BrandOn: MeterSettings.BrandRead(_settings), BuffsRaidOnly: _settings.Buffs.AnyInRaidOnly,
                 RingRaidOnly: _settings.Ring is { On: true, RaidOnly: true }, JudgmentRaidOnly: _settings.JudgmentInRaidOnly,
                 AutoAsAlways: _app._autoAsAlways, BuffRowAt: _settings.Buffs.RowAt(), AutoFit: _settings.AutoFit,
                 SkillRate: FeatureRates.Capped(_settings.SkillReadsPerSecond, _settings.ReadsPerSecond), BuffRate: FeatureRates.Capped(_settings.BuffReadsPerSecond, _settings.ReadsPerSecond),

@@ -6,7 +6,7 @@ using GaugeOverlay.Core.Domain;
 namespace GaugeOverlay.App.Services;
 
 /// <summary>Who is played when the portrait's name can't be read (name-ask.plan.md, user 2026-12-08): after three unread reads of
-/// the same name (<see cref="NameAsk"/>), 설정 → 원정대 · 타임라인 asks; the answer is a certain read and is kept by the name's ink
+/// the same name (<see cref="NameAsk"/>), 설정 → 원정대 asks; the answer is a certain read and is kept by the name's ink
 /// (<see cref="PortraitNames"/>, per screen size), so the next menu needs no OCR and asks nothing. On the UI thread.</summary>
 public sealed partial class HomeworkService
 {

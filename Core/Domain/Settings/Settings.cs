@@ -89,7 +89,7 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// <summary>타임라인: the characters pinned to the front of the chip line (at most <see cref="RecordBar.MaxPins"/>, in pin order;
     /// user, 2026-12-07). One for all (the 설정 window's own page).</summary>
     public List<string> RecordPins { get; set; } = [];
-    /// <summary>원정대 · 타임라인: the 🔒 고정 and 캐릭터 sections folded to one line of name chips (false: open). One for all, fold state,
+    /// <summary>원정대: the 🔒 고정 and 캐릭터 sections folded to one line of name chips (false: open). One for all, fold state,
     /// not a 설정 row (roster-timeline.plan.md).</summary>
     public bool RosterPinsFolded { get; set; }
     public bool RosterRestFolded { get; set; }
@@ -232,13 +232,30 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// <see cref="HomeworkSettings.ShowOnGrid"/>: hiding the 숙제 tags keeps these.</summary>
     public bool ApiShowCombatPower { get; set; } = true;
 
-    /// <summary>The meter's 비교 fight picked with 「미터기 비교」 (<see cref="Domain.MeterCompare"/>): "character|gate|difficulty" →
-    /// the record's file name. A raid not here, or whose file is gone, compares with its most recent fight (자동).</summary>
+    /// <summary>The fights pressed for 선택 비교 (<see cref="Domain.MeterCompare"/>): "character|gate|difficulty" → the record's
+    /// file name. Kept in every <see cref="CompareMode"/>, used by 선택 only.</summary>
     public Dictionary<string, string> MeterCompare { get; set; } = [];
 
-    /// <summary>설정 → 원정대 · 타임라인 → 고른 기록이 없으면 최신과 비교 (user, 2026-12-06: one switch for all; renamed 2026-12-08): with no fight ticked 비교 for the raid, the
-    /// meter compares with the newest one while on, and draws no 비교 line while off.</summary>
+    /// <summary>타임라인 → 비교 (user, 2026-12-15), one for all: which fight the DPS 미터기 compares with and the timeline rings.
+    /// Set with <see cref="SetCompare"/>, so the older fields below follow it.</summary>
+    public CompareMode CompareMode { get; set; }
+
+    /// <summary>Written for older versions only (their 고른 기록이 없으면 최신과 비교 switch); this one never reads it.</summary>
     public bool MeterCompareOn { get; set; } = true;
+
+    /// <summary>Written for older versions only (their timeline's 자동 비교 box); this one never reads it.</summary>
+    public AutoCompare TimelineAuto { get; set; } = AutoCompare.최근클리어;
+
+    public void SetCompare(CompareMode mode)
+    {
+        CompareMode = mode;
+        MeterCompareOn = mode != CompareMode.선택;
+        TimelineAuto = mode switch { CompareMode.최근 => AutoCompare.최근클리어, CompareMode.최고DPS => AutoCompare.최고DPS, _ => AutoCompare.끄기 };
+    }
+
+    /// <summary>Per character · raid · difficulty (<see cref="Domain.MeterCompare.Key"/>), the highest-DPS clear the user knows of
+    /// (<see cref="BestRecord"/>; user, 2026-12-15). Null: never recorded (the first reading tells nothing).</summary>
+    public Dictionary<string, SeenBest>? SeenBests { get; set; }
 
     /// <summary>표시 안 함 per "클래스 · 직업각인" ("" = 기본) for the windows shown per character (user, 2026-11-05): buff bars and
     /// the DPS 미터기. Read through <see cref="ClassProfiles.WindowsOf"/>.</summary>

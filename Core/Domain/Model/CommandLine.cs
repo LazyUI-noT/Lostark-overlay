@@ -7,8 +7,8 @@ public static class CommandLine
 {
     public static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
     {
-        "adjust", "amsu", "amsu-look", "apart", "arrange", "as", "auto-test", "bar", "canvas-hover",
-        "buff-lock", "buff-lock-rows", "build-gauge", "check-submission", "close-gaps", "cooldown", "copy-demo", "cores", "debuffs",
+        "adjust", "amsu", "amsu-look", "apart", "arrange", "as", "auto-test", "bar", "best-changed", "brand-na", "canvas-hover",
+        "buff-lock", "buff-lock-rows", "build-gauge", "check-submission", "close-gaps", "compare", "cooldown", "copy-demo", "cores", "debuffs",
         "debug", "demo", "demo-hud", "demo-screen", "detach-buffs", "duelist", "edit", "edit-as",
         "fill", "first-run", "fold", "first-run-page", "fps", "from", "gauge-off", "gauge-upright", "glow",
         "guide", "hide", "hide-buff", "hide-off", "homework-demo", "hp-table", "icons", "join",
@@ -18,10 +18,10 @@ public static class CommandLine
         "motion-slow", "my-number", "name-ask", "name-length", "no-picture", "no-ui", "noncombat", "notices", "only-part", "order", "party-punch-test", "party-test",
         "peer-colors", "phases", "pick", "preview-move", "preview-others", "preview-zoom", "profile", "profiles", "quick-menu", "raid",
         "raid-open", "raid-scroll", "read-menu", "reading", "reading-open", "reading-sample", "reading-show", "record-test",
-        "record-view", "records", "records-from", "records-many", "records-note", "records-open", "records-pins", "records-proof", "records-support", "records-tick", "reduced", "region", "roster", "roster-fold", "render-sim", "render-to", "test-profile",
+        "record-view", "records", "records-from", "records-gate", "records-many", "records-note", "records-open", "records-pins", "records-proof", "records-support", "records-tick", "reduced", "region", "roster", "roster-fold", "render-sim", "render-to", "test-profile",
         "resources", "resources-parts", "scroll", "settings", "settings-list", "shot-settings", "side-buffs", "spread",
         "status-card", "status-page", "store", "support", "support-hp", "support-look", "tab", "tags-out", "theme",
-        "timeline-fold", "timeline-span", "token", "trace-gauge", "tray-menu", "tray-open", "tray-shot", "unseen", "update-to", "updated",
+        "timeline-fold", "timeline-hover", "timeline-span", "token", "trace-gauge", "tray-menu", "tray-open", "tray-shot", "unseen", "update-to", "updated", "window-width",
     };
 
     /// <summary>The "--name" or "--name=value" arguments whose name is not <see cref="Known"/>, in order; other arguments

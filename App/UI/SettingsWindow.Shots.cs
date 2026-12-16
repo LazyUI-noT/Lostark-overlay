@@ -160,7 +160,7 @@ public partial class SettingsWindow
         (Core.Domain.Image? Picture, PixelRect Area) shot;
         try
         {
-            await CountdownWindow.Run(monitor, _s.Overlay.ExcludeFromCapture);
+            await CountdownWindow.Run(monitor);
             shot = await TakeShot();
         }
         finally

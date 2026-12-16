@@ -13,7 +13,7 @@ namespace GaugeOverlay.App.UI;
 /// week's tags, characters added by hand or hidden, and the tags' names.</summary>
 public partial class SettingsWindow
 {
-    const string AreaHomework = AreaRecords;   // 원정대 is part of 원정대 · 타임라인 (roster-timeline.plan.md); was 레이드 숙제
+    const string AreaHomework = "원정대";   // part of 원정대 · 타임라인 from 2026-12-07 to 2026-12-15 (user)
     const int MaxCustomLevels = 3;
     static readonly SolidColorBrush ClearedBrush = new(Color.FromRgb(0x2E, 0xA0, 0x43)), UnsureBrush = new(Color.FromRgb(0xE0, 0x31, 0x31)), UndoneBrush = new(Color.FromRgb(0xE4, 0xE6, 0xE8));
     const string HomeworkLead = "캐릭터마다 이번 주(수요일 오전 6시부터) 클리어한 레이드를 보여 줍니다. 캐릭터는 ESC 게임 메뉴와 '다른 캐릭터 바로 접속' 창에서 읽습니다. " +
@@ -25,7 +25,7 @@ public partial class SettingsWindow
     /// <summary>The character, the list or the clears changed: the page and the 전투 기록 chips again (UI thread).</summary>
     public void HomeworkUpdated()
     {
-        if (_shownArea == AreaRecords && _opened is null) FillRecords();
+        if (_shownArea is AreaRecords or AreaHomework && _opened is null) FillRecords();
     }
 
     static readonly string[] CapsuleSwatches = ["#5E8FD6", "#4CB08A", "#F07C2C", "#8F4FD6", "#D6594C", "#D6B34C", "#C85FA8", "#3FB6C4", "#8C8C8C"];
@@ -119,6 +119,7 @@ public partial class SettingsWindow
             var cleaned = CharacterName.Clean(name.Text);
             if (cleaned == c.Name) { name.Text = c.Name; return; }
             done = true;
+            string old = c.Name;
             if (cleaned is null || !hw.Rename(c, cleaned))
             {
                 name.Text = c.Name;
@@ -126,6 +127,7 @@ public partial class SettingsWindow
                 MessageBox.Show(this, cleaned is null ? "이름을 확인하세요(글자·숫자 2~16자)." : "이름을 바꾸지 못했습니다. 잠시 뒤 다시 하세요.", AreaHomework);
                 return;
             }
+            if (_rosterChar == old) _rosterChar = cleaned;
             FillRecords();
         }
         name.LostFocus += (_, _) => RenameTo();

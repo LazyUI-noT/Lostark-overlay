@@ -72,12 +72,15 @@ public partial class SettingsWindow
         System.Windows.Automation.AutomationProperties.SetName(show, "미터기 창 표시");
         _secMeterLook.SetHeaderSwitch(show, () => m.On);
         // 계산 and 표시 apart (user, 2026-12-02), both one for all; the show choice keeps while 계산 is off.
-        p.Children.Add(HelpRow("버프 적용률", "내 피해 중 공증 · 아덴 피증 · 초각스 피증이 켜져 있을 때 넣은 비율입니다(전분의 유효율과는 다른 값). 버프 줄을 읽어야 나옵니다. 끄면 미터기 창과 타임라인 모두에서 빠집니다.",
+        p.Children.Add(HelpRow("버프 적용률", "버프가 켜진 동안 내 피해의 몇 %를 넣었는지 보여 줍니다(전분의 유효율과는 다른 값). 버프 줄을 읽어야 나오고, 끄면 미터기 창과 타임라인에서 빠집니다. " +
+            "서포터로 8인 레이드를 할 때 피해량을 보내는 딜러가 둘보다 적으면, 버프가 켜져 있던 시간의 비율을 '시간 50%'처럼 보여 줍니다. 전분이 도는 동안만 세고 보스 체력바가 안 보인 시간은 뺍니다.",
             EnumCombo([(ThreeWay.끄기, "끄기"), (ThreeWay.켜기, "켜기")], m.BuffShareOff ? ThreeWay.끄기 : ThreeWay.켜기, v => { m.BuffShareOff = v == ThreeWay.끄기; Changed(); Again(); })));
         var buffShow = EnumCombo([(ThreeWay.켜기, "켜기"), (ThreeWay.표시안함, "표시 안 함")], m.BuffBars ? ThreeWay.켜기 : ThreeWay.표시안함,
             v => { m.BuffBars = v == ThreeWay.켜기; Changed(); Again(); });
         buffShow.IsEnabled = !m.BuffShareOff && look.Show;   // nothing to show without 계산, or with the 미터기 창 hidden
         p.Children.Add(HelpRow("버프 적용률 표시", "표시 안 함: 미터기 창에는 없고 타임라인에만 나옵니다. 미터기 창을 표시 안 함으로 두면 고를 수 없습니다.", buffShow));
+        p.Children.Add(MeterRowChecks(m, Again));
+        if (Services.BuffUnlock.Locked) p.Children.Add(Note(BuffRowsLocked));
         if (m.BuffShare() == ThreeWay.켜기)   // the bars show only then (OverlayRenderer.BuffBarsShown)
             p.Children.Add(Defaulted(SliderRow("막대 불투명도", MeterSettings.MinOpacity, 1, look.BarOpacity ?? look.Opacity, 0.05, v => $"{v * 100:0}%", v => look.BarOpacity = v, Changed,
                 $"버프 적용률 막대 세 개의 불투명도입니다. 미터기 창의 불투명도와 따로 정합니다."),
@@ -148,6 +151,33 @@ public partial class SettingsWindow
             Again();
         };
         p.Children.Add(Row($"{key} 화면", Label("x"), x, Label("y"), y, Label("너비"), w, Label("높이"), h, save));
+    }
+
+    const string BuffRowsLocked = "아덴 피증 · 초각스 피증은 버프 잠금 중이라 고를 수 없습니다. 서포터 확인 전에는 공증과 낙인만 보입니다.";
+
+    /// <summary>표시할 버프: which of 버프 적용률's rows the meter draws, per profile (user, 2026-12-13). The tick only shows or
+    /// hides a row: 낙인 is read unless 읽지 않음 is chosen (<see cref="MeterSettings.BrandRead"/>). Under the buff lock the two rows it never shows are greyed.</summary>
+    UIElement MeterRowChecks(MeterSettings m, Action again)
+    {
+        CheckBox Box(BuffKind kind, string name)
+        {
+            bool held = Services.BuffUnlock.Locked && !BuffLock.PercentShown(kind, locked: true);
+            var box = Check(name, m.RowTicked(kind), v => m.SetRow(kind, v), () => { Changed(); again(); });
+            box.IsEnabled = !m.BuffShareOff && !held;
+            if (held) box.ToolTip = BuffRowsLocked;
+            ToolTipService.SetShowOnDisabled(box, true);
+            return box;
+        }
+        var row = HelpRow("표시할 버프", "고른 버프만 미터기 창에 보입니다. 낙인을 읽을지는 버프 줄 → 낙인 → 표시에서 정합니다.",
+            Box(BuffKind.공증, "공증"), Box(BuffKind.낙인, "낙인"), Box(BuffKind.아덴피증, "아덴 피증"), Box(BuffKind.초각스피증, "초각스 피증"));
+        return Defaulted(row, s => (s.Meter.RowTicked(BuffKind.공증), s.Meter.RowTicked(BuffKind.낙인), s.Meter.RowTicked(BuffKind.아덴피증), s.Meter.RowTicked(BuffKind.초각스피증)),
+            (s, v) =>
+            {
+                s.Meter.SetRow(BuffKind.공증, v.Item1);
+                s.Meter.SetRow(BuffKind.낙인, v.Item2);
+                s.Meter.SetRow(BuffKind.아덴피증, v.Item3);
+                s.Meter.SetRow(BuffKind.초각스피증, v.Item4);
+            });
     }
 
     /// <summary>글자 크기, folded at first: one slider per part of the window (MeterFonts); the text grows inside the window's size.</summary>

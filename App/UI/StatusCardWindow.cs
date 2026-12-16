@@ -151,13 +151,14 @@ sealed class StatusCardWindow
     };
 
     /// <param name="panel">The 전분's spot (found or saved); null: the usual one.</param>
-    public void Show(CardView content, PixelRect view, PixelRect? panel)
+    /// <param name="seen">The reads see the card: it keeps off the 전분's spot (<see cref="SettingsCard.Place"/>).</param>
+    public void Show(CardView content, PixelRect view, PixelRect? panel, bool seen = false)
     {
         Set(content);
         var (dpi, game) = ScaleIn(view);
         double k = game * _settings.CardScale;   // 크기 (user, 2026-12-06)
         (_scale.ScaleX, _scale.ScaleY) = (k, k);
-        var at = SettingsCard.Place(view, (int)Math.Ceiling(CardWidth * k * dpi), PixelHeight(_root, dpi), panel, _settings.CardLeft, _settings.CardTop);
+        var at = SettingsCard.Place(view, (int)Math.Ceiling(CardWidth * k * dpi), PixelHeight(_root, dpi), panel, _settings.CardLeft, _settings.CardTop, seen);
         _fade.Apply(true, _shown ? WindowChange.None : WindowChange.FadeIn);
         _shown = true;
         if (at == _at) return;

@@ -38,6 +38,8 @@ public partial class SettingsWindow
         public string Shown { get; set; } = sections.Length > 0 ? sections[0].Name : "";
         /// <summary>The folding page with every section folded (its open header clicked); a section opened or picked clears it.</summary>
         public bool AllFolded { get; set; }
+        /// <summary>Folded only because the section was off on entry (<see cref="SectionDefault"/>).</summary>
+        public bool FoldedForOff { get; set; }
     }
 
     // One panel per section, refilled by the Fill methods.
@@ -141,7 +143,8 @@ public partial class SettingsWindow
             new(AreaParty, "연결, 파티원 칸의 모양과 순서, 보내고 받을 것을 정합니다.",
                 ("연결", _secConnect), (SecMembers, _secMembers), ("순서", _secOrder), ("보내기·받기", _secSend)),
             new(AreaRaid, "보스를 인식하고, 줄 수 창과 디버프 창을 관문마다 켭니다.", ("보스 인식", _secRaidRead), ("관문별 창", _secRaid)),
-            new(AreaRecords, "원정대 캐릭터의 이번 주 숙제와 저장된 전투를 봅니다. 전투를 열어 시간 순으로 보고, 둘을 골라 비교합니다.", (AreaRecords, _secRecords)),
+            new(AreaRecords, "저장된 전투를 봅니다. 전투를 열어 시간 순으로 보고, 둘을 골라 비교합니다.", (AreaRecords, _secRecords)),
+            new(AreaHomework, "원정대 캐릭터의 이번 주 숙제를 봅니다. 카드를 누르면 타임라인에서 그 캐릭터의 전투를 봅니다.", (AreaHomework, _secRoster)),
             new(AreaFit, "게임 화면에 스킬창을 맞추고, 게임 설정 값과 오버레이를 띄울 모니터를 정합니다.", (SecFit, _secFit)),
             new(AreaDetect, "기능마다 게임 화면의 어디를 읽는지 보고, 어긋난 칸을 맞춥니다.", (SecDetect, _secDetect)),
             new(AreaKeys, "게임에서 쓰는 스킬 키와 이 앱의 단축키입니다.", ("게임 키", _secKeys), ("앱 단축키", _secHotkeys)),
@@ -177,7 +180,7 @@ public partial class SettingsWindow
                 _railAreaTexts.Add((titleBlock, subBlock, name));
                 (b.Tag, b.Content, b.HorizontalContentAlignment, b.HorizontalAlignment) = (name, label, HorizontalAlignment.Left, HorizontalAlignment.Stretch);
                 System.Windows.Automation.AutomationProperties.SetName(b, Strings.T(name));   // read as the area, not the icon glyph
-                b.Checked += (_, _) => { if (_area != area) Go(name); };
+                b.Checked += (_, _) => { if (_area != area) Go(name, asked: false); };
                 Nav.Children.Add(b);
             }
         }
@@ -273,7 +276,7 @@ public partial class SettingsWindow
     /// <summary>Segoe icons (Fluent on Windows 11, MDL2 on 10) for the areas: 사람, 보기, 여러 사람, 키보드.</summary>
     static readonly Dictionary<string, string> AreaIcons = new()
     {
-        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaDurability] = "\uE90F", [AreaInfoCanvas] = "\uE81E", [AreaNonCombat] = "\uE946", [AreaAppCard] = "\uE9D9", [AreaNotices] = "\uEA8F", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
+        [AreaApp] = "\uE713", [AreaSkills] = "\uE8FD", [AreaGauge] = "\uE790", [AreaJudgment] = "\uE916", [AreaBuffs] = "\uE945", [AreaAmsu] = "\uE7C1", [AreaSupportHp] = "\uE95E", [AreaDurability] = "\uE90F", [AreaInfoCanvas] = "\uE81E", [AreaNonCombat] = "\uE946", [AreaAppCard] = "\uE9D9", [AreaNotices] = "\uEA8F", [AreaFavorites] = "\uE734", [AreaShow] = "\uE890", [AreaOverlay] = "\uE81E", [AreaCharacter] = "\uE77B", [AreaParty] = "\uE716", [AreaRaid] = "\uE7FC", [AreaMeter] = "\uE9D2", [AreaRecords] = "\uE81C", [AreaHomework] = "\uE902", [AreaFit] = "\uE7C5", [AreaDetect] = "\uE7B3", [AreaKeys] = "\uE765", [AreaApi] = "\uE8D7", [AreaWarnings] = "\uE7BA", [AreaPerformance] = "\uEC4A",
     };
 
     // Under Tokens.Font.Hint on purpose until the word list shortens 레이드's line: at 12 px it clips at the rail's edge,
@@ -347,16 +350,19 @@ public partial class SettingsWindow
         Style = TryFindResource(typeof(ToggleButton)) as Style,
     };
 
-    /// <summary>Shows <paramref name="area"/> at <paramref name="section"/>, else at the section it was last on.</summary>
-    void Go(string area, string? section = null)
+    /// <summary>Shows <paramref name="area"/> at <paramref name="section"/>, else at the section it was last on.
+    /// <paramref name="asked"/>: a link or search wants that section open, though it is off; a rail click doesn't.</summary>
+    void Go(string area, string? section = null, bool asked = true)
     {
+        _sectionAsked = asked;
         _area = _areas.FirstOrDefault(a => a.Name == area) ?? _area;
-        if (section is not null && _area.Sections.Any(s => s.Name == section)) (_area.Shown, _area.AllFolded) = (section, false);
+        if (section is not null && _area.Sections.Any(s => s.Name == section)) (_area.Shown, _area.AllFolded, _area.FoldedForOff) = (section, false, false);
         foreach (var b in Nav.Children.OfType<RadioButton>()) b.IsChecked = (string)b.Tag == _area.Name;
         // An area picked from elsewhere (search, 기능 맵, --tab) may sit below the rail's fold: scroll its row into view once laid out.
         if (Nav.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is { } row)
             Dispatcher.BeginInvoke(() => row.BringIntoView(), DispatcherPriority.Loaded);
         ShowArea();
+        _sectionAsked = false;   // a page with no sections to fold doesn't use it
     }
 
     /// <summary>설정 opened on <paramref name="area"/>: a balloon that names a page, clicked (ui-audit-2026-11-18, P2).</summary>
@@ -369,6 +375,7 @@ public partial class SettingsWindow
     }
 
     string? _shownArea;
+    bool _pageEntered, _sectionAsked;   // the next folding page: just entered, and a section asked for by name
     /// <summary>The area and section on screen, to tell a page change from a refill (<see cref="UiMotion.Arrive"/>).</summary>
     (string, string?)? _shownPage;
 
@@ -389,7 +396,7 @@ public partial class SettingsWindow
         CloseQuickMenu();   // the menu belongs to the page left
         // 즐겨찾기 edits through its own copies of the rows: the sections show the new values only once rebuilt
         if (_shownArea == AreaFavorites && _area.Name != AreaFavorites) BuildAll();
-        if (_area.Name == AreaRecords && _shownArea != AreaRecords) EnterRecords();   // the list, the current character's chip
+        if (_area.Name is AreaRecords or AreaHomework && _shownArea != _area.Name) EnterRecords();   // the list, the current character's chip
         // 시스템 성능 shows rows of other pages (user, 2026-12-06): each side shows the other's edits once shown again.
         if (_area.Name == AreaPerformance) FillPerformance();
         else if (_perfEdited && _area.Name is AreaSupportHp or AreaMeter or AreaAmsu or AreaDurability or AreaSkills or AreaBuffs or AreaRaid)
@@ -400,6 +407,7 @@ public partial class SettingsWindow
             FillRaid();
         }
         if (_area.Name != AreaApp) HideBuffLock();
+        if (_shownArea != _area.Name) _pageEntered = true;
         _shownArea = _area.Name;
         // Another page (area or section) moves in; the same page shown again is a refill and stays still. The first page
         // of a window that just opened doesn't count.
@@ -443,7 +451,7 @@ public partial class SettingsWindow
         var panel = _area.Sections.First(s => s.Name == _area.Shown).Panel;
         if (panel == _secCharacter && IsVisible) MarkSupportSeen();
         // Wide by nature: the scene, the timeline, the read-out table, the 숙제 grid.
-        bool wide = _area.Name is AreaShow or AreaRecords || _area.Shown is SecDetect;
+        bool wide = _area.Name is AreaShow or AreaRecords or AreaHomework || _area.Shown is SecDetect;
         Form.MaxWidth = wide ? double.PositiveInfinity : FormMaxWidth;
         Form.HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         Detach(panel);
@@ -478,7 +486,7 @@ public partial class SettingsWindow
         Show();
         Activate();
         var area = _areas.FirstOrDefault(a => a.Name == name) ?? _areas.FirstOrDefault(a => a.Sections.Any(s => s.Name == name));
-        if (area is not null) Go(area.Name, area.Name == name ? null : name);
+        if (area is not null) Go(area.Name, area.Name == name ? null : name, asked: area.Name != name);
     }
 
     /// <summary>테마·업데이트's update rows (the zip copy): 업데이트 확인 / "vX 받기", 업데이트 채널, 시작할 때 자동 업데이트.</summary>

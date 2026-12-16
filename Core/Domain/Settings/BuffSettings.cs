@@ -56,6 +56,22 @@ public sealed class BuffSettings : IWindowPlace
 
     public BuffIndicator Of(BuffKind kind) => Indicators.GetValueOrDefault(kind) ?? Default(kind);
 
+    /// <summary>낙인 읽지 않음 (user, 2026-12-15): one for all, over 낙인's bar in every profile; the bar's 표시 is kept for the way
+    /// back. False in an older file: read (<see cref="MeterSettings.BrandRead"/>).</summary>
+    public bool BrandOff { get; set; }
+
+    /// <summary>Whether <paramref name="kind"/>'s bar is one to show: 표시 on, and for 낙인 read at all.</summary>
+    public bool Shows(BuffKind kind) => Of(kind).Visible && !(kind == BuffKind.낙인 && BrandOff);
+
+    /// <summary>낙인's three choices: 켜기 = 표시, 표시 안 함 = 읽기만, 끄기 = 읽지 않음.</summary>
+    public ThreeWay BrandMode() => BrandOff ? ThreeWay.끄기 : Of(BuffKind.낙인).Visible ? ThreeWay.켜기 : ThreeWay.표시안함;
+
+    public void SetBrandMode(ThreeWay mode)
+    {
+        BrandOff = mode == ThreeWay.끄기;
+        if (!BrandOff) Edit(BuffKind.낙인).Visible = mode == ThreeWay.켜기;
+    }
+
     /// <summary>마지막 1초 깜빡임: whether the bar flashes in its drain direction through its last second; unset, on for
     /// 공증 and 아덴 피증.</summary>
     public bool EndFlash(BuffKind kind) => Of(kind).EndFlash ?? kind is BuffKind.공증 or BuffKind.아덴피증;
@@ -69,7 +85,7 @@ public sealed class BuffSettings : IWindowPlace
     public bool OutOfRaid(bool inDungeon) => RaidOnly && !inDungeon;
 
     /// <summary>자동 with a bar shown: the engine must watch where the player is, even with the overlay's meter off.</summary>
-    public bool AnyInRaidOnly => RaidOnly && Enum.GetValues<BuffKind>().Any(k => Of(k).Visible);
+    public bool AnyInRaidOnly => RaidOnly && Enum.GetValues<BuffKind>().Any(Shows);
 
     /// <summary>The indicator to change, added from the default the first time.</summary>
     public BuffIndicator Edit(BuffKind kind) =>

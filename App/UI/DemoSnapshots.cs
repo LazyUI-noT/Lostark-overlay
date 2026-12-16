@@ -14,6 +14,10 @@ public sealed class DemoSnapshots
     /// <summary>--meter-skill=name: the meter's 스킬 사용 횟수 line ("none": no data).</summary>
     public static MeterSkillLine? MeterSkillShown { get; set; }
 
+    /// <summary>--brand-na: 낙인 not read. The meter's row says N/A, and the newest of the --records fights was read only up to
+    /// its phase change (a timeline and, compared with the other fight, a 구간 card with one side N/A).</summary>
+    internal static bool BrandNa;
+
     /// <summary>--meter-waiting: the meter at a dungeon's entrance, before the first hit (support-hp.plan.md item 9).</summary>
     public static bool MeterWaiting { get; set; }
     static readonly SlotId[] Aden = [SlotId.아덴2];
@@ -78,6 +82,9 @@ public sealed class DemoSnapshots
         return changed;
     }
 
+    /// <summary>`--compare=recent|best|pick` (shot.ps1): the 비교 choice the meter's label names.</summary>
+    internal static CompareMode DemoCompare { get; set; }
+
     /// <summary>A 공대 of eight sharing (two parties of three dealers and a support), <paramref name="timer"/> seconds into the
     /// record, with the minute and a half before it as history; "나" is id 1.</summary>
     internal static MeterView DemoMeter(int timer, MeterScope scope = MeterScope.공대, bool? gameOrder = null)
@@ -109,11 +116,11 @@ public sealed class DemoSnapshots
         IReadOnlyList<(ulong, string, double)> Split(params double[] s) => [(2, "민수", s[0]), (3, "지현", s[1]), (5, "철수", s[2])];
         var order = ordered ? new MeterOrder(who.Select((w, i) => (Id: (ulong)i + 1, Place: new MeterPlace(w.Party, slots[i]))).ToDictionary(x => x.Id, x => x.Place)) : null;
         if (order is not null) rows = order.Arrange(rows, 1);
-        return BuffLock.Apply(new(rows, scope == MeterScope.나 ? null : MeterMath.Other(rows, Boss), Boss, timer, true, true, history, [0.97, 0.80, 0.42],
-            BuffSplit: [Split(0.42, 0.31, 0.27), Split(0.38, 0.36, 0.26), Split(0.29, 0.51, 0.20)], Skill: MeterSkillShown, Order: order,
+        return BuffLock.Apply(new(rows, scope == MeterScope.나 ? null : MeterMath.Other(rows, Boss), Boss, timer, true, true, history, [0.97, 0.80, 0.42, 0.66],
+            BuffSplit: [Split(0.42, 0.31, 0.27), Split(0.38, 0.36, 0.26), Split(0.29, 0.51, 0.20), Split(0.45, 0.33, 0.22)], Skill: MeterSkillShown, Order: order,
             Dungeon: "세르카",
-            Ghost: new([.. Enumerable.Range(1, timer).Select(t => (Sec(t), (long)(Boss * 0.27 / timer * (0.9 + 0.1 * Math.Sin(t / 5.0)))))], MeterCompare.Kind.자동)), Services.BuffUnlock.Locked ? DemoBuffCap : null) with
-        { BossGate = "1관문", BossLevel = "나이트메어", Character = "가나다", Waiting = MeterWaiting, Prep = MeterWaiting ? new("고통의 마녀, 세르카", "바드 · 진실된 용맹 · 가나다?", Guess: true, Difficulty: "나이트메어") : null };   // 비교: an earlier fight, a little behind
+            Ghost: new([.. Enumerable.Range(1, timer).Select(t => (Sec(t), (long)(Boss * 0.27 / timer * (0.9 + 0.1 * Math.Sin(t / 5.0)))))], DemoCompare)), Services.BuffUnlock.Locked ? DemoBuffCap : null) with
+        { BrandUnread = BrandNa, BossGate = "1관문", BossLevel = "나이트메어", Character = "가나다", Waiting = MeterWaiting, Prep = MeterWaiting ? new("고통의 마녀, 세르카", "바드 · 진실된 용맹 · 가나다?", Guess: true, Difficulty: "나이트메어") : null };   // 비교: an earlier fight, a little behind
     }
 
     /// <summary>Two 전투 기록 fights for --records: four players, a phase change, my casts and buff windows; the second a
@@ -147,6 +154,11 @@ public sealed class DemoSnapshots
                 events.Add(new(t, "나", RecordEventKind.버프시작, (int)BuffKind.공증));
                 events.Add(new(t + 9, "나", RecordEventKind.버프끝, (int)BuffKind.공증));
             }
+            for (double t = 2; t < length; t += 24)   // 낙인, mostly up
+            {
+                events.Add(new(t, "나", RecordEventKind.버프시작, (int)BuffKind.낙인));
+                events.Add(new(Math.Min(t + 19, length), "나", RecordEventKind.버프끝, (int)BuffKind.낙인));
+            }
             for (double t = 6; t < length; t += 30)
             {
                 events.Add(new(t, "나", RecordEventKind.버프시작, (int)BuffKind.아덴피증));
@@ -158,7 +170,7 @@ public sealed class DemoSnapshots
                 events.Add(new(t + 21, "나", RecordEventKind.암수끝, (int)(t % 60 < 30 ? Core.Vision.Bomb.암수 : Core.Vision.Bomb.빛암)));
             }
             return new(new DateTime(2026, 10, 30, 21, minute, 0), "3막 · 3관문", length, [phase], "나", 0, null,
-                [.. who.Select(w => new RecordMember(w.Name, w.Class, w.Role, 1))], samples, boss, [.. events.OrderBy(e => e.T)]);
+                [.. who.Select(w => new RecordMember(w.Name, w.Class, w.Role, 1))], samples, boss, [.. events.OrderBy(e => e.T)], BrandRead: true);
         }
         // The first with the API's item level and 전투력 (lostark-api.plan.md phase 5), the second as an older record without.
         // 파티 자리 (party-mates.plan.md): the first picked · read · locked, the second with no support seen. The first is the
@@ -167,7 +179,8 @@ public sealed class DemoSnapshots
         RecordEvent[] zone = [new(50, who[0].Name, RecordEventKind.대난투입장, 0), new(66, who[0].Name, RecordEventKind.대난투종료, 0)];
         return [first with
             {
-                Events = [.. first.Events.Concat(zone).OrderBy(e => e.T)],
+                Events = [.. first.Events.Concat(zone).Where(e => !BrandNa || e.What != (int)BuffKind.낙인 || e.Kind is not (RecordEventKind.버프시작 or RecordEventKind.버프끝) || e.T < 90).OrderBy(e => e.T)],
+                BrandRead = !BrandNa,
                 AmsuOn = true, ItemLevel = 1791.66, CombatPower = 5004.5, Character = "데모캐릭", Difficulty = "하드", MyClassName = "브레이커", MySubclass = "권왕파천무",
                 Mates = [new(15, "포격강화", MateSource.직접), new(14, null, MateSource.파티창), new(19, "절실한구원", MateSource.각성기)],
             },
@@ -222,10 +235,12 @@ public sealed class DemoSnapshots
         {
             Buffs = Buffs(s, t), Debuffs = Debuffs(s, t, duelist),
             Judgment = t < 1 ? JudgmentState.Ready : new JudgmentState(s + Sec(1)),   // 심판 at 1 s: its 6 s, then the 24 s cooldown
-            Raid = new RaidStatus(null, 760 - (int)t, t is >= 5 and < 12), MeterView = DemoMeter(60 + (int)t),   // the 줄 수 창 glows at 755 for 7 s
+            Raid = new RaidStatus(null, 760 - (int)t, t is >= 5 and < 12, Memo: t is >= 5 and < 12 ? DemoLineMemo : null), MeterView = DemoMeter(60 + (int)t),   // the 줄 수 창 glows at 755 for 7 s
             Ring = new RingState(Math.Min(1, t % 10 / 8), Math.Min(1, (t + 5) % 10 / 8)), RingCue = new RingCue(t % 10 < 5 ? RingSide.기력 : RingSide.충격, t % 20 >= 10), SupportBars = DemoSupportBars
         };   // 기력·충격, drawn only for a class with a ring (--as=브레이커:…)
     }
+
+    const string DemoLineMemo = "전멸기 무력화 준비! 가운데로 모여 파괴 먼저 쓰기";   // a line's memo, about the longest (30)
 
     /// <summary>The debuff window: red with the boss at 6 red 2 blue (bring 1 red), the lightning from 5 s (6 s), a swap
     /// from 12 s (3 s), then blue at 4 / 4 from 15 s. With <paramref name="duelist"/> no lightning, and the 결투자 first seen at
@@ -320,7 +335,7 @@ public sealed class DemoSnapshots
             Buffs = Buffs(at - Sec(4), 4), Debuffs = Debuffs(at - Sec(7), 7) with { Swap = new(at, at + Sec(3)) },
             Judgment = new JudgmentState(at - Sec(3)), Raid = new RaidStatus(null, 755, true), MeterView = DemoMeter(95, gameOrder: gameOrder), Amsu = DemoAmsu(at, 13, true), Durability = DurabilityLevel.Yellow, Ring = new RingState(0.8, 0.35), RingCue = new RingCue(RingSide.기력), SupportBars = DemoSupportBars,
             NonCombat = DemoNonCombat,
-        };   // 심판 on, half its 6 s left; 줄 수 창 glowing
+        };   // 심판 on, half its 6 s left; 줄 수 창 glowing (no memo: it would count into an edit-mode resize)
         var peer = snap with { AwakeningChanged = false, Gauge = 0.35 };
         return (new Player("", snap),
             [new("파티원1", peer with { AdenSlots = [.. Aden], ClassId = 1 }), new("파티원2", peer with { Groups = [SlotGroup.일반스킬], AdenSlots = [], ClassId = 19 }),

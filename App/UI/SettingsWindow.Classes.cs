@@ -100,9 +100,9 @@ public partial class SettingsWindow
         p.Children.Add(Wrap(mode));
         // 배치 per profile (slot-layout.plan.md §5); it replaces the canvas's 칸 하나씩 tick. 칸 맞춤 keeps the free cells.
         p.Children.Add(HelpRow("배치", "칸 맞춤에서는 칸을 끌어 자리를 바꾸거나 끼워 넣습니다. 자유 배치에서는 칸마다 위치와 크기를 따로 정합니다.",
-            EnumCombo([(Placement.Fit, "칸 맞춤"), (Placement.Free, "자유 배치")], ClassProfiles.IsFree(_s) ? Placement.Free : Placement.Fit, v =>
+            EnumCombo([(Placement.Fit, "칸 맞춤"), (Placement.Free, "자유 배치")], EditedFree ? Placement.Free : Placement.Fit, v =>
             {
-                CanvasEdit(() => { _s.Overlay.FreePlacement = v == Placement.Free; Changed(); });
+                CanvasEdit(() => { _s.SetFreePlacement(_copy, v == Placement.Free); Changed(); });
                 ShowCanvasShot();   // the note, unless a picture's note shows
                 Dispatcher.BeginInvoke(FillClassSections);   // 칸 배치 says whether the saved cells are in use
             })));
@@ -206,13 +206,13 @@ public partial class SettingsWindow
         ToolTipService.SetShowOnDisabled(reset, true);   // the reason shows while it is off (system.md "States")
         reset.Click += (_, _) =>
         {
-            if (mine) _s.Overlay.FreePlacement ??= ClassProfiles.IsFree(_s);   // the reset keeps the 배치 it was in
+            if (mine) _s.KeepFreePlacement(_copy, EditedKey);   // the reset keeps the 배치 it was in
             edit().Layout = null;
             if (mine) _s.Buffs.Layout = null;
             Changed();
             Dispatcher.BeginInvoke(FillClassSections);
         };
-        string state = !moved ? "기본 (고정된 배치)" : !mine || ClassProfiles.IsFree(_s) ? "사용자 (옮긴 배치)" : "옮긴 배치 저장됨 (칸 맞춤 중)";
+        string state = !moved ? "기본 (고정된 배치)" : !mine || EditedFree ? "사용자 (옮긴 배치)" : "옮긴 배치 저장됨 (칸 맞춤 중)";
         p.Children.Add(Row(Described("칸 배치", hint), Value(state), reset));
     }
 

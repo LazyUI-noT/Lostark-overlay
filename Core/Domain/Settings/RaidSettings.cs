@@ -26,6 +26,9 @@ public sealed class GateSettings
     public Dictionary<string, LearnedHp>? LearnedHp { get; set; }
     /// <summary>The user's own 단계 for a line (구간 비교), by line key ("240", "place:명멸의 땅", <see cref="GatePhase.Key"/>); only lines that differ from raids.json. A game fact, one for all profiles.</summary>
     public Dictionary<string, int>? Tiers { get; set; }
+    /// <summary>The user's changes to lines (moved, added, off the timeline, memo), by line key (<see cref="GateLines"/>). An older
+    /// version doesn't know it and drops it when it saves; it reads <see cref="Alerts"/> and <see cref="Tiers"/> as before.</summary>
+    public Dictionary<string, GateLineEdit>? LineEdits { get; set; }
     /// <summary>HP 변경 감지: first values seen in one raid, waiting for a later raid to read them again (<see cref="HpChange.Keep"/>).</summary>
     public Dictionary<string, PendingHp>? PendingHp { get; set; }
 }
@@ -93,6 +96,8 @@ public sealed class RaidSettings : IWindowPlace
     public double Height { get; set; } = 1.0;
     /// <summary>Kept so an older version doesn't migrate again (the old debuff switch's move).</summary>
     public bool Migrated { get; set; } = true;
+    /// <summary><see cref="Data.PhaseLinesMigration"/> has run: <see cref="GateSettings.Tiers"/> is spent.</summary>
+    public bool LinesMoved { get; set; }
 
     /// <summary>Gate <paramref name="id"/>'s row, added with everything off the first time.</summary>
     public GateSettings Gate(string id)
@@ -131,6 +136,7 @@ public sealed class RaidSettings : IWindowPlace
             else
             {
                 g.Tiers = g.Tiers is null ? null : g.Tiers.Where(t => !string.IsNullOrEmpty(t.Key)).ToDictionary(t => t.Key, t => Math.Clamp(t.Value, GateLines.MinTier, GateLines.MaxTier)) is { Count: > 0 } ok ? ok : null;
+                g.LineEdits = GateLines.Repair(g.LineEdits);
                 g.Alerts = g.Alerts is null ? null : [.. g.Alerts.Where(a => a is > 0 and < 100_000).Distinct().OrderDescending()];
             }
         (GlowSeconds, GlowBars) = (Math.Clamp(GlowSeconds, 1, MaxGlowSeconds), Math.Clamp(GlowBars, 1, MaxGlowBars));

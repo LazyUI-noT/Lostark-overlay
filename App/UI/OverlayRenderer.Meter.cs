@@ -212,7 +212,7 @@ public sealed partial class OverlayRenderer
     }
 
     /// <summary>How the 비교 line drawn this frame was picked; null when none was drawn.</summary>
-    MeterCompare.Kind? _ghostShown;
+    CompareMode? _ghostShown;
 
     /// <summary>Two rows (user, 2026-12-03): the boss · gate and its difficulty ("[나메]" in its capsule colour, as on the waiting
     /// screen), the note (전분 가려짐, 비교) at the right; under them the timer, my character and my share (else the boss damage). The
@@ -557,48 +557,70 @@ public sealed partial class OverlayRenderer
 
     const double BuffBarRow = 0.8;   // × a row, per buff bar
 
-    /// <summary>버프 적용률 is on and I'm not on a support (the view says so once the meter has read).</summary>
-    bool BuffBarsShown => Settings.Meter.BuffShare() == ThreeWay.켜기 && _player?.Snapshot.MeterView?.ShowBuffBars != false;
+    /// <summary>버프 적용률 is on with a row ticked, and there is a figure for it (the view says not: a support with nothing to
+    /// show).</summary>
+    bool BuffBarsShown => Settings.Meter.BuffShare() == ThreeWay.켜기 && MeterBuffRows.Count > 0
+        && (_player?.Snapshot.MeterView is not { ShowBuffBars: false } v || v.BrandUnread && BrandRowDrawn);   // a support still sees 낙인 N/A
+    bool BrandRowDrawn => MeterBuffRows.Any(i => MeterBuffKinds[i] == BuffKind.낙인);
 
     /// <summary>The buff bars' rows (BuffLock.MeterKinds): the four buffs, or 공증 and 낙인 under the buff lock (BuffLock.Apply).</summary>
     // Before the first view: the lock as it is now, so the panel doesn't open at four rows and shrink.
     IReadOnlyList<BuffKind> MeterBuffKinds => BuffLock.MeterKinds(_player?.Snapshot.MeterView?.BuffLocked ?? Services.BuffUnlock.Locked);
-    /// <summary>The rows drawn (BuffLock.MeterRows): 낙인's left out while its bar is off and nothing reads it.</summary>
-    IReadOnlyList<int> MeterBuffRows => BuffLock.MeterRows(_player?.Snapshot.MeterView?.BuffLocked ?? Services.BuffUnlock.Locked,
-        Settings.Buffs.Of(BuffKind.낙인).Visible);
-    int BuffBarCount => Math.Max(1, MeterBuffRows.Count);
+    /// <summary>The rows drawn (BuffLock.MeterRows): the ticked ones. With 낙인 not read and no figure for any buff (the row
+    /// isn't read), only 낙인's N/A: the others would be blank lines.</summary>
+    IReadOnlyList<int> MeterBuffRows
+    {
+        get
+        {
+            var v = _player?.Snapshot.MeterView;
+            var rows = BuffLock.MeterRows(v?.BuffLocked ?? Services.BuffUnlock.Locked, Settings.Meter.RowTicked);
+            if (v is not { BrandUnread: true, BuffCover: null, BuffParty: null, BuffTime: null, BuffSplit: null }) return rows;
+            var brand = rows.Where(i => MeterBuffKinds[i] == BuffKind.낙인).ToList();
+            return brand.Count > 0 ? brand : rows;
+        }
+    }
 
-    double BuffBarsHeight(double row) => BuffBarsShown ? row * BuffBarRow * BuffBarCount : 0;
+    double BuffBarsHeight(double row) => BuffBarsShown ? row * BuffBarRow * MeterBuffRows.Count : 0;
 
     static (BuffKind Kind, string Name, Color Color) MeterBuff(BuffKind k) => TimelineView.Buffs.First(b => b.Kind == k);
 
     /// <summary>버프 적용률: the share of my damage dealt while each of my three buffs was on (TimelineView's colours); with two
     /// or more dealers sharing, 버프 분배 instead: each buff's bar is 100% of the damage dealt under it, split by dealer (who
-    /// made the most of it). A note while the buff row isn't read (설정 → 버프 off). Under the buff lock: 공증's row only, its
-    /// figure and bar capped at the fight's cap (BuffLock.CapFor; 공증 5 under it, BuffLock.CapOf).</summary>
+    /// made the most of it). A support in 8인 with nobody sharing gets each buff's share of the fight time instead, its figure
+    /// marked 시간 (the window is click-through, so no tooltip can say it). A note while the buff row isn't read (설정 → 버프
+    /// off). Under the buff lock: 공증's and 낙인's rows only, figures and bars capped at the fight's cap (BuffLock.CapFor;
+    /// 공증 5 under it, BuffLock.CapOf).</summary>
     void MeterBuffBars(MeterScene dc, Rect r, MeterView? v)
     {
-        double each = r.Height / BuffBarCount, font = each * 0.75 * FontBuff, label = r.Width * 0.3;
+        double each = r.Height / MeterBuffRows.Count, font = each * 0.75 * FontBuff, label = r.Width * 0.3;
         double? cap = v?.BuffCap;
         if (v?.BuffSplit is { } split) { MeterBuffSplit(dc, r, v, split, each, font, label); return; }
         // A 4-man raid: the party's share (boss HP lost under the buff) in brackets after mine; a support sees the party's alone.
         var party = v?.BuffParty;
-        if ((v?.BuffCover ?? party) is not { } cover) { MeterText(dc, r.TopLeft, "버프 적용률: 설정 → 버프 줄을 켜면 보입니다", font, 0.6); return; }
-        bool mine = v!.BuffCover is not null;
-        double text = font * (mine && party is not null ? 6 : 3.2);
+        var time = v?.BuffTime;
         var kinds = MeterBuffKinds;
         var rows = MeterBuffRows;
-        for (int n = 0; n < rows.Count && rows[n] < cover.Count; n++)
+        var cover = v?.BuffCover ?? party ?? time;
+        // 낙인 not read now: its row says N/A with no fill, also when nothing else is read to give a figure.
+        bool unread = v?.BrandUnread == true;
+        if (cover is null && !(unread && BrandRowDrawn)) { MeterText(dc, r.TopLeft, "버프 적용률: 설정 → 버프 줄을 켜면 보입니다", font, 0.6); return; }
+        bool mine = v!.BuffCover is not null;
+        double text = font * (mine && party is not null ? 6 : time is not null ? 4.6 : 3.2);
+        for (int n = 0; n < rows.Count; n++)
         {
             int i = rows[n];
             var (_, name, color) = MeterBuff(kinds[i]);
-            double y = r.Y + n * each, share = cover[i];
+            bool brandUnread = unread && kinds[i] == BuffKind.낙인;
+            if (!brandUnread && (cover is null || i >= cover.Count)) continue;
+            double y = r.Y + n * each, share = brandUnread ? 0 : cover![i];
             double? rowCap = BuffLock.CapOf(kinds[i], cap);   // 공증 5 under 낙인
             MeterText(dc, new(r.X, y), name, font, 0.8);
             var bar = new Rect(r.X + label, y + each * 0.15, Math.Max(0, r.Width - label - text), each * 0.7);
             dc.DrawRectangle(Solid(Color.FromArgb(0x50, 0, 0, 0)), null, bar);
-            dc.Add(("버프", i), share, v => bar with { Width = bar.Width * BuffLock.Bar(v, rowCap) }, Solid(color));
-            string figure = !mine ? $"({BuffLock.Figure(share, rowCap)})"
+            if (!brandUnread) dc.Add(("버프", i), share, v => bar with { Width = bar.Width * BuffLock.Bar(v, rowCap) }, Solid(color));
+            string figure = brandUnread ? BrandRecord.NotRead
+                : time is not null ? $"시간 {BuffLock.Figure(share, rowCap)}"
+                : !mine ? $"({BuffLock.Figure(share, rowCap)})"
                 : party is not null && i < party.Count ? $"{BuffLock.Figure(share, rowCap)} ({BuffLock.Figure(party[i], rowCap)})" : BuffLock.Figure(share, rowCap);
             MeterTextRight(dc, new(r.Right, y), figure, font, 0.9);
         }
@@ -618,6 +640,7 @@ public sealed partial class OverlayRenderer
             var bar = new Rect(r.X + label, y + each * 0.1, r.Width - label, each * 0.8);
             dc.DrawRectangle(Solid(Color.FromArgb(0x50, 0, 0, 0)), new Pen(Solid(Color.FromArgb(0x90, color.R, color.G, color.B)), 1), bar);
             double x = bar.X;
+            if (v.BrandUnread && kinds[i] == BuffKind.낙인) { MeterText(dc, new(x + 2, y + each * 0.05), BrandRecord.NotRead, font * 0.9, 1); continue; }
             foreach (var (id, who, share) in split[i])
             {
                 double w = bar.Width * share;

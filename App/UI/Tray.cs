@@ -98,7 +98,7 @@ public sealed class Tray : IDisposable
         // The click closes the whole menu chain, so both the list and the menu above it keep open for a click on the list.
         foreach (var list in new[] { _menu, _parts.DropDown, _test.DropDown }) list.Closing += KeepOpen;
         _hideCapture = Item("방송·캡처에서 숨김", () => CaptureHiddenToggled?.Invoke(!_hideCapture!.Checked));
-        _hideCapture.ToolTipText = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다.";
+        _hideCapture.ToolTipText = "스크린샷, OBS 방송, 디스코드 화면 공유에 오버레이가 찍히지 않습니다. 내 화면에는 그대로 보입니다. Windows 10에서는 인식 방법 때문에 '숨김 켬' 권장(끌 경우 읽는 데 오류가 있을 수 있음).";
         _character = new ToolStripMenuItem("직업 인식: 기본");
         _raid = new ToolStripMenuItem();
         _raidCount = Item("줄 수 읽기 (모든 레이드)", () => CountToggled?.Invoke(!_raidCount!.Checked));

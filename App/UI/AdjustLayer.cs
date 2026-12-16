@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using GaugeOverlay.App.Platform;
 using GaugeOverlay.Core.Domain;
 using GaugeOverlay.Core.Vision;
@@ -23,8 +24,12 @@ public sealed partial class AdjustLayer : Window
     /// <summary>Closed without 적용 (Esc, 닫기): back to the saved fit.</summary>
     public event Action? Dismissed;
 
-    /// <summary>--demo: the layer may be captured (screenshots of it); otherwise it is left out of every capture.</summary>
+    /// <summary>--demo: the layer may be captured (screenshots of it) whatever 방송·캡처에서 숨김 says.</summary>
     public bool Capturable { get; set; }
+
+    /// <summary>The reads see the layer (Desktop Duplication with 방송·캡처에서 숨김 off): it draws and puts its toolbar off what
+    /// they read (<see cref="FitAdjust.ReadRects"/>).</summary>
+    public Func<bool> SeenByReads { get; set; } = () => false;
 
     const double HandlePx = 12;     // screen px around a size handle that take it
     const int BigStep = 10;         // Shift + arrow
@@ -36,23 +41,26 @@ public sealed partial class AdjustLayer : Window
     AdjustPart _selected = AdjustPart.스킬창;
     (FitAdjust Start, AdjustPart Part, bool Corner, Point At)? _drag;
     readonly Canvas _boxes = new() { Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };   // alpha 1: takes the mouse
+    readonly Canvas _drawn = new() { IsHitTestVisible = false };   // the drawing, apart from _boxes so clipping it keeps the mouse everywhere
+    bool _seen;                                                    // SeenByReads, for this session
 
     public AdjustLayer()
     {
         (WindowStyle, AllowsTransparency, Background, Topmost, ShowInTaskbar, ResizeMode, Title) =
             (WindowStyle.None, true, Brushes.Transparent, true, false, ResizeMode.NoResize, "GaugeOverlay 수동 위치 조정");
         var root = new Grid();
+        _boxes.Children.Add(_drawn);
         root.Children.Add(_boxes);
         root.Children.Add(BuildToolbar());
         Content = root;
         _boxes.MouseLeftButtonDown += OnPress;
         _boxes.MouseMove += OnDrag;
-        _boxes.MouseLeftButtonUp += (_, _) => _boxes.ReleaseMouseCapture();
+        _boxes.MouseLeftButtonUp += (_, _) => { _boxes.ReleaseMouseCapture(); KeepToolbarClear(); };   // not mid-drag: it would jump
         _boxes.LostMouseCapture += (_, _) => _drag = null;   // also Alt+Tab or a dialog mid-drag
         PreviewKeyDown += OnKey;
         Activated += (_, _) => ShowFocus();
         Deactivated += (_, _) => ShowFocus();
-        SourceInitialized += (_, _) => WindowStyles.SetExcludeFromCapture(new WindowInteropHelper(this).Handle, !Capturable);
+        WindowStyles.FollowCapture(this, () => Capturable);
     }
 
     /// <summary>A preview session began (opened, or the game area or fit changed): the layer goes over <paramref name="vp"/> and its
@@ -71,6 +79,7 @@ public sealed partial class AdjustLayer : Window
         Activate();
         ShowFocus();
         Redraw();
+        Dispatcher.BeginInvoke(KeepToolbarClear, DispatcherPriority.Loaded);
         AdjustChanged?.Invoke(_gen, _adj);   // the 전분 box to look at, and a start outside the game area clamped
     }
 
@@ -177,7 +186,11 @@ public sealed partial class AdjustLayer : Window
             Key.Z when ctrl => a.Reverted(),
             _ => null,
         };
-        if (next is not null) Changed(next);
+        if (next is not null)
+        {
+            Changed(next);
+            KeepToolbarClear();
+        }
         else if (e.Key == Key.Tab)
         {
             var parts = Enum.GetValues<AdjustPart>();

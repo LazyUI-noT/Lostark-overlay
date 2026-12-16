@@ -10,7 +10,7 @@ public sealed partial class Settings
     [
         nameof(Theme),
         nameof(FirstRunDone), nameof(Updates), nameof(Characters), nameof(ActiveCharacter), nameof(GuessedCharacter), nameof(Cores), nameof(StackSkills),
-        nameof(SubclassHistory), nameof(SeenSupport), nameof(RailSeen), nameof(Fits), nameof(SeenReads), nameof(CardSeen), nameof(GuideDone), nameof(SizeRefused), nameof(DetectedScreen), nameof(Adjusts),
+        nameof(SubclassHistory), nameof(SeenSupport), nameof(RailSeen), nameof(SeenBests), nameof(Fits), nameof(SeenReads), nameof(CardSeen), nameof(GuideDone), nameof(SizeRefused), nameof(DetectedScreen), nameof(Adjusts),
         nameof(Homework),   // characters read from the game and picks raised by clears
         nameof(PicturesMigrated),   // set by ProfilePictures.Migrate only
         nameof(BuffUnlockKey),   // the install's, not an option: undo and [Test] never relock it
