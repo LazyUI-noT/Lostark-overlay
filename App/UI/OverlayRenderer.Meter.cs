@@ -140,7 +140,7 @@ public sealed partial class OverlayRenderer
             : _ghostShown is { } how ? MeterCompare.Label(how) : null;
         Color? noteColor = outcomeNote && view!.Outcome is { } o ? OutcomeColor(o)
             : gateNote ? GateMismatchColor : null;
-        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note, noteColor);
+        MeterHeader(dc, new Rect(panel.X + 6, panel.Y, w - 12, head), view is { Waiting: true } ? null : view, note, noteColor, waiting: view is { Waiting: true });
         if (bars <= 0 || view is { Waiting: true }) return;   // waiting: the buff shares held are an earlier fight's too
         // Their own 투명도 (profile-looks.plan.md), outside the panel's; on the panel's background, under none of the body.
         dc.Section(MeterSettings.ClampOpacity(m.BarOpacity ?? m.Opacity));
@@ -224,10 +224,10 @@ public sealed partial class OverlayRenderer
     /// <summary>Two rows (user, 2026-12-03): the boss · gate and its difficulty ("[나메]" in its capsule colour, as on the waiting
     /// screen), the note (전분 가려짐, 비교) at the right; under them the timer, my character and my share (else the boss damage). The
     /// boss and the character are cut with "…" so the difficulty and the figure stay whole. <paramref name="r"/> is both rows.</summary>
-    void MeterHeader(MeterScene dc, Rect r, MeterView? v, string? note, Color? noteColor = null)
+    void MeterHeader(MeterScene dc, Rect r, MeterView? v, string? note, Color? noteColor = null, bool waiting = false)
     {
         double row = r.Height / (1 + MeterNameRow), top = r.Y + row * MeterNameRow;
-        string timer = v?.Timer is { } t ? $"{t / 60:00}:{t % 60:00}" : "--:--";
+        string timer = v?.Timer is { } t ? $"{t / 60:00}:{t % 60:00}" : waiting ? "00:00" : "--:--";
         string state = v is null ? "" : v.Running ? "▶" : "■";
         string left = $"{state} {timer}";
         double y = top + row * 0.2, timerSize = row * 0.5 * FontHeader, size = row * 0.45 * FontHeader;

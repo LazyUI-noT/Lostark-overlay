@@ -132,3 +132,32 @@ public static class NoticeSizes
         return wrong;
     }
 }
+
+/// <summary>Gate-checked (관문 인식) deduplication (user, 2026-12-16): each gate is notified once and never repeated after a
+/// cutscene drops and re-recognises it, until the gate changes, the player is confirmed in town / outside, or the character
+/// changes. Pure.</summary>
+public readonly record struct GateNotice(string? LastGate, TimeSpan? LastOutSeen, string? LastActiveChar, string? LastRosterChar)
+{
+    public static readonly GateNotice Empty = default;
+
+    /// <summary>Ignores <c>null</c> (cutscene drop) and returns <c>true</c> only when <paramref name="gateId"/> is non-null and
+    /// differs from <see cref="LastGate"/>.</summary>
+    public (GateNotice Next, bool Notify) ObserveGate(string? gateId) =>
+        gateId is null || gateId == LastGate ? (this, false) : (this with { LastGate = gateId }, true);
+
+    /// <summary>Confirmed in town / outside via channel box or outside tabs (<see cref="RaidPresence.OutSeen"/> advanced).</summary>
+    public GateNotice ObserveOutSeen(TimeSpan? outSeen) =>
+        outSeen is { } t && t != LastOutSeen ? this with { LastGate = null, LastOutSeen = t } : this;
+
+    /// <summary>Left a dungeon stay (loading screen to town, non-raid place, or confirmed outside).</summary>
+    public GateNotice LeftDungeon() => this with { LastGate = null };
+
+    /// <summary>Character changed (class/subclass profile or named roster alt): clears <see cref="LastGate"/> when changing
+    /// from an already-known character to a different one.</summary>
+    public GateNotice ObserveCharacter(string? activeChar, string? rosterChar)
+    {
+        bool changed = (LastActiveChar is not null && activeChar != LastActiveChar)
+            || (LastRosterChar is not null && rosterChar != LastRosterChar);
+        return new(changed ? null : LastGate, LastOutSeen, activeChar, rosterChar);
+    }
+}

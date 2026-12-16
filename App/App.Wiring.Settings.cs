@@ -168,6 +168,7 @@ public partial class App
                 (_colorsFor, _colorsProfile) = (_settings.ActiveCharacter, _settings.ActiveProfile);
                 _party.PublishLook(MyLook());
             }
+            _gateNotice = _gateNotice.ObserveCharacter(_settings.ActiveCharacter, _homework.Current);
             bool wrongClass = ClassWarning();   // another class on screen: its gauge is not this character's to learn from
             LoadIcons();
             UpdateIconCopy();   // also when 아이콘으로 표시 was just turned on for a group with nothing saved, or the class put right

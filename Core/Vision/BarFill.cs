@@ -69,8 +69,24 @@ public readonly record struct BarFill(double Hp, double Shield, double Empty, do
         if (shield > 0 && empty > 0 && empty <= Math.Max(3, (int)Math.Round(BlendShare * barHeight)))
             (hp, shield, empty) = (hp + empty / 2, shield + empty - empty / 2, 0);
         int lockStart = hp + shield + empty;
-        if (len - lockStart < Math.Max(MinLock, MinLockShare * len)) (empty, lockStart) = (len - hp - shield, len);   // specks: empty
+        if (len - lockStart < Math.Max(MinLock, MinLockShare * len) || !HasLockInUpperZone(labels, frame, Math.Max(lockStart, (int)(LockZoneFrom * len)), len))
+            (empty, lockStart) = (len - hp - shield, len);   // specks or no grey in the 60%+ zone: empty
         return new BarFill(hp / (double)len, shield / (double)len, empty / (double)len, (len - lockStart) / (double)len);
+    }
+
+    /// <summary>Only check whether the bar has lock grey in the 60% and above zone (user, 2026-12-16).</summary>
+    const double LockZoneFrom = 0.60;
+
+    static bool HasLockInUpperZone(byte[][] labels, bool[] frame, int from, int to)
+    {
+        for (int r = 0; r < labels.Length; r++)
+        {
+            if (frame[r]) continue;
+            var row = labels[r];
+            for (int i = from; i < to; i++)
+                if (row[i] == LockPart) return true;
+        }
+        return false;
     }
 
     /// <summary>A row may disagree with its own split on this share of the bar and still count as clean, beyond the cleanest

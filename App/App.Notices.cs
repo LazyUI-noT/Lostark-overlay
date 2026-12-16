@@ -34,6 +34,7 @@ public partial class App
         SizeMarks? _noticeMarks;
         readonly HashSet<string> _sizesTold = [];   // "Buff:110": a mismatch told once a session, as the card does
         bool _dungeonTold;
+        GateNotice _gateNotice = GateNotice.Empty;
 
         void WireNotices()
         {
@@ -41,10 +42,18 @@ public partial class App
             _app.NoticePost = Post;
             foreach (var (topic, text, kind, key) in _app._earlyNotices) Post(topic, text, kind == NoticeKind.Problem, key);
             _app._earlyNotices.Clear();
+            _gateNotice = _gateNotice.ObserveCharacter(_settings.ActiveCharacter, _homework.Current);
             _engine.RaidRecognised += id => _app.Dispatcher.BeginInvoke(() =>
             {
-                if (!GameWindow.TestMode && RaidData.Find(_raidGates, id) is { } g) _app.Tell(NoticeTopic.Gate, $"관문 인식: {g.Raid} {g.Gate}");
+                if (GameWindow.TestMode) return;
+                (_gateNotice, bool notify) = _gateNotice.ObserveGate(id);
+                if (notify && RaidData.Find(_raidGates, id) is { } g) _app.Tell(NoticeTopic.Gate, $"관문 인식: {g.Raid} {g.Gate}");
             });
+            _engine.InDungeonChanged += inside => _app.Dispatcher.BeginInvoke(() =>
+            {
+                if (!inside) _gateNotice = _gateNotice.LeftDungeon();
+            });
+            _homework.Updated += () => _gateNotice = _gateNotice.ObserveCharacter(_settings.ActiveCharacter, _homework.Current);
             _homework.Cleared += clear =>
             {
                 string raid = _homework.Raids.FirstOrDefault(r => r.Id == clear.Raid)?.Name ?? clear.Raid;
@@ -98,6 +107,7 @@ public partial class App
         void NoticeSnapshot(Snapshot? s)
         {
             if (s is null || GameWindow.TestMode) return;   // a video's sizes and dungeons are not the game's
+            _gateNotice = _gateNotice.ObserveOutSeen(s.Presence.OutSeen);
             var wrong = NoticeSizes.Changes(_noticeMarks, s.Sizes, _sizesTold);
             _noticeMarks = s.Sizes;
             foreach (var (size, text) in wrong) _app.Tell(NoticeTopic.Sizes, text, NoticeKind.Problem, NoticeSizes.Key(size));

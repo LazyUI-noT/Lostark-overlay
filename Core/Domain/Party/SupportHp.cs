@@ -247,28 +247,36 @@ public sealed class SupportHpTracker
     }
 
     const double ToTheEnd = 0.02;
+    /// <summary>Real red HP at or above this share of the whole bar (with no lock) confirms the bar is full HP again.</summary>
+    const double FullHp = 0.95;
 
     /// <summary>The game draws a shield over the bar's end (user, 2026-11-28): with the white to the end (or the lock) the HP
     /// under it is hidden, anywhere from the red shown to full. The read then keeps the HP last seen whole, never below the red
     /// nor past the cap; the shield stays as read, drawn over the end (the parts may then add past 1, Empty 0). With no HP seen
     /// before, it is taken as the cap (user, 2026-12-06): the short red alone turned the bar 노랑 / 빨강 on a member who wasn't low.
     /// Not after a death: a member revived under a shield really is low, so the visible red is the HP until the bar is seen whole
-    /// again (user, 2026-12-13).</summary>
+    /// again (user, 2026-12-13). While locked (user, 2026-12-16), the lock stays even on non-covered frames without grey until the
+    /// bar is checked again to be full HP.</summary>
     static BarFill Uncovered(Slot s, BarFill read)
     {
         if (!Covered(read))
         {
             (s.SeenHp, s.Died) = (read.Hp, false);
-            return read;
+            if (!s.Locked || read.Lock > 0 && read.Shield <= Nothing) return read;
+            double heldLock = Math.Min(Math.Max(s.LockShare, read.Lock), Math.Max(0, 1 - read.Hp));
+            double empty = Math.Max(0, 1 - heldLock - read.Hp - read.Shield);
+            return read with { Empty = empty, Lock = heldLock };
         }
-        // Grey, then a shield over it to the end (세르카 2관, user 2026-12-10): the grey is hidden, not gone, so the cap stays.
-        double lockShare = read.Lock <= 0 && s.Locked ? s.LockShare : read.Lock;
+        // Grey, then a shield over it (세르카 2관, user 2026-12-16): the grey is hidden or partly covered, not gone, so the cap never shrinks.
+        double lockShare = s.Locked ? Math.Max(s.LockShare, read.Lock) : read.Lock;
         double hp = Math.Min(1 - lockShare, Math.Max(read.Hp, s.SeenHp ?? (s.Died ? 0 : 1)));
         return read with { Hp = hp, Empty = 0, Lock = lockShare };
     }
 
     /// <summary>The shield runs to the bar's end (or the lock's start): the HP's end and the end of the bar are hidden.</summary>
     static bool Covered(BarFill read) => read.Shield > Nothing && read.Empty <= ToTheEnd;
+
+    static bool IsFullHp(BarFill read) => read.Lock <= 0 && read.Hp >= FullHp;
 
     static bool IsEmpty(BarFill f) => f.Hp <= Nothing && f.Shield <= Nothing;
 
@@ -277,15 +285,20 @@ public sealed class SupportHpTracker
 
     const double Low = 0.05;
 
-    /// <summary>A lock goes only when the bar's end is seen again without it (user, 2026-12-10): a shield to the end over the grey
-    /// says nothing about the lock, for or against, so it neither counts a lock read nor a miss.</summary>
+    /// <summary>A lock stays until the bar is checked again to be full HP (user, 2026-12-16): shields covering part or all of the
+    /// grey, or missed grey reads on a non-full bar, never drop or shrink the lock.</summary>
     static void Observe(Slot s, BarFill read)
     {
         if (read.Lock > 0) (s.LockSeen, s.LockMissed) = (s.LockSeen + 1, 0);
-        else if (!Covered(read)) (s.LockSeen, s.LockMissed) = (0, s.LockMissed + 1);
+        else if (IsFullHp(read)) (s.LockSeen, s.LockMissed) = (0, s.LockMissed + 1);
+        else
+        {
+            s.LockMissed = 0;
+            if (!s.Locked && !Covered(read)) s.LockSeen = 0;
+        }
         if (s.LockSeen >= LockReads) s.Locked = true;
-        if (read.Lock > 0 && s.Locked) s.LockShare = read.Lock;
-        if (s.LockMissed >= UnlockReads) s.Locked = false;
+        if (read.Lock > 0 && s.Locked) s.LockShare = read.Shield > Nothing ? Math.Max(s.LockShare, read.Lock) : read.Lock;
+        if (s.LockMissed >= UnlockReads) (s.Locked, s.LockShare) = (false, 0);
         s.EmptySeen = IsEmpty(read) ? s.EmptySeen + 1 : 0;
     }
 

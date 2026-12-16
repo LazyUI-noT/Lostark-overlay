@@ -33,14 +33,18 @@ public static class MeterTracker
     public static MeterStatus Step(MeterStatus s, (long Current, long Max)? hp, JeonbunReading? panel, bool panelFound, TimeSpan now, long shield = 0)
     {
         var clock = FightClock.Update(s.Clock, panel?.Timer, now);
-        var boss = clock.Fight != s.Clock.Fight ? BossDamageState.None : s.Boss;
-        var hpAt = hp is not null ? now : s.HpAt;
+        bool restart = clock.Fight != s.Clock.Fight;
+        var boss = restart ? BossDamageState.None : s.Boss;
+        var hpAt = hp is not null ? now : restart ? TimeSpan.Zero : s.HpAt;
         // Judged at the record's first 전분 read, not at its first boss read: a boss bar read late after a reset stays a mid-bar start.
-        var late = clock.Fight != s.Clock.Fight ? null : s.Late;
+        var late = restart ? null : s.Late;
         if (panel is not null)
         {
             late ??= Underway(panel);
-            return new(panel, BossDamage.Update(boss, hp, shield, late == true), clock, true, now, hpAt) { Late = late };
+            // A 00:00 read with no damage is still the prep phase (user, 2026-12-16): keep LastRead unset so WindowLinger.Waiting stays true.
+            bool active = panel.Timer > 0 || panel.Damage > 0 || panel.Dps > 0;
+            var lastRead = active ? now : restart ? TimeSpan.Zero : s.LastRead;
+            return new(panel, BossDamage.Update(boss, hp, shield, late == true), clock, true, lastRead, hpAt) { Late = late };
         }
         bool held = s.Panel is not null && now - s.LastRead < Hold;
         return new(held || panelFound ? s.Panel : null, BossDamage.Update(boss, hp, shield, late == true), clock, held || panelFound, s.LastRead, hpAt) { Late = late };

@@ -198,7 +198,7 @@ public partial class SettingsWindow
         fold.Add(Size("행", f.Rows, (x, v) => x with { Rows = v }, x => x.Rows, "파티원의 수치, DPS, 클래스, 서포터 · 기타 줄, 막대의 숫자입니다."));
         fold.Add(Size("그래프", f.Graph, (x, v) => x with { Graph = v }, x => x.Graph, "DPS 그래프의 축 숫자와 선 이름입니다."));
         fold.Add(Size("버프 적용률", f.Buff, (x, v) => x with { Buff = v }, x => x.Buff));
-        fold.Add(Size("전투 대기", f.Prep, (x, v) => x with { Prep = v }, x => x.Prep, "전분이 --:--일 때 보이는 레이드 · 난이도와 클래스 · 직업각인입니다."));
+        fold.Add(Size("전투 대기", f.Prep, (x, v) => x with { Prep = v }, x => x.Prep, "전분이 00:00일 때 보이는 레이드 · 난이도와 클래스 · 직업각인입니다."));
         fold.Add(Note("글자만 커지고 창 크기는 그대로입니다. 넘치는 글자는 …로 줄입니다."));
     }
 
