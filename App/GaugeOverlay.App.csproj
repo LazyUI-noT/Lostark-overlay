@@ -21,7 +21,7 @@
     <RootNamespace>GaugeOverlay.App</RootNamespace>
     <AssemblyName>GaugeOverlay</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.35.1</Version>
+    <Version>0.35.2</Version>
   </PropertyGroup>
 
   <!-- WinForms is only here for NotifyIcon; keep its names out of the global namespace. -->

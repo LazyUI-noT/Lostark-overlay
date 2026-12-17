@@ -7,7 +7,10 @@ namespace GaugeOverlay.Core.Domain;
 /// says (App). Pure; <paramref name="LoadingEnded"/> is the running timer.</summary>
 public sealed record NonCombatVisibility(TimeSpan? LoadingEnded = null)
 {
-    public NonCombatVisibility Loaded(TimeSpan at, NonCombatSettings set) => set.OnlyChanged ? this : new(at);
+    /// <summary>Wait after a loading screen before showing the panel or asking the armory (user, 2026-12-17).</summary>
+    public static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(500);
+
+    public NonCombatVisibility Loaded(TimeSpan at, NonCombatSettings set) => set.OnlyChanged ? this : new(at + SettleDelay);
 
     /// <summary>An armory answer brought a build different from the saved one.</summary>
     public NonCombatVisibility Found(TimeSpan at) => new(at);
@@ -21,6 +24,6 @@ public sealed record NonCombatVisibility(TimeSpan? LoadingEnded = null)
         if (inDungeon || inFight) return (false, new());
         var timer = LoadingEnded is { } t && now - t < TimeSpan.FromSeconds(set.AfterLoadingSeconds) ? this : new();
         if (!set.On) return (false, timer);
-        return (timer.LoadingEnded is not null, timer);
+        return (timer.LoadingEnded is { } start && now >= start, timer);
     }
 }

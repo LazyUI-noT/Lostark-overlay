@@ -15,6 +15,8 @@ public partial class App
         // wherever the game is (a fight starting leaves it open, as the old popup); else it shows on its own N s after a loading screen.
         SkillInfoService? _skillInfo;
         DispatcherTimer? _nonCombatTimer;
+        DispatcherTimer? _nonCombatSettleTimer;
+        TimeSpan _settleUntil;
         NonCombatView? _nonCombatView;
         string? _nonCombatFor;   // whose build was last asked for; null: ask again (opened, turned on, a loading screen ended)
         NonCombatVisibility _nonCombatVis = new();
@@ -37,8 +39,23 @@ public partial class App
                 else BuildNonCombat();
             };
             _nonCombatTimer.Start();
-            // Any loading screen starts the 로딩 후 timer (into a dungeon too: not known yet), and the armory is asked again.
-            _engine.LoadingEnded += () => _app.Dispatcher.BeginInvoke(() => { _nonCombatVis = _nonCombatVis.Loaded(Clock.Now(), _settings.NonCombat); _nonCombatFor = null; });
+            _nonCombatSettleTimer = new DispatcherTimer { Interval = NonCombatVisibility.SettleDelay };
+            _nonCombatSettleTimer.Tick += (_, _) =>
+            {
+                _nonCombatSettleTimer.Stop();
+                _settleUntil = TimeSpan.Zero;
+                BuildNonCombat();
+            };
+            // Any loading screen starts the 로딩 후 timer (into a dungeon too: not known yet), and the armory is asked after the 0.5 s settle.
+            _engine.LoadingEnded += () => _app.Dispatcher.BeginInvoke(() =>
+            {
+                var now = Clock.Now();
+                _settleUntil = now + NonCombatVisibility.SettleDelay;
+                _nonCombatVis = _nonCombatVis.Loaded(now, _settings.NonCombat);
+                _nonCombatFor = null;
+                _nonCombatSettleTimer.Stop();
+                _nonCombatSettleTimer.Start();
+            });
         }
 
         /// <summary>The tray's 스킬 정보 or its hotkey: shows the panel (asking the API again) or hides it.</summary>
@@ -46,7 +63,11 @@ public partial class App
         {
             _app._skillInfoOpen = !_app._skillInfoOpen;
             _app._tray.SetSkillInfo(_app._skillInfoOpen);
-            if (_app._skillInfoOpen) (_nonCombatFor, _skillInfoShownFor) = (null, TimeSpan.Zero);
+            if (_app._skillInfoOpen)
+            {
+                (_nonCombatFor, _skillInfoShownFor, _settleUntil) = (null, TimeSpan.Zero, TimeSpan.Zero);
+                _nonCombatSettleTimer?.Stop();
+            }
             BuildNonCombat();
             _app.UpdateVisibility();
         }
@@ -55,7 +76,8 @@ public partial class App
         {
             if (!_settings.NonCombat.On && !_app._skillInfoOpen || _skillInfo is null)
             {
-                (_nonCombatView, _nonCombatFor) = (null, null);
+                (_nonCombatView, _nonCombatFor, _settleUntil) = (null, null, TimeSpan.Zero);
+                _nonCombatSettleTimer?.Stop();
                 _nonCombatSeen.Clear();   // off: a change made meanwhile isn't news when it is turned on again
                 return;
             }
@@ -76,6 +98,8 @@ public partial class App
                 _nonCombatFor = null;
                 return new([], "캐릭터 불명: 게임 메뉴(ESC)를 한 번 열면 누구인지 읽습니다.");
             }
+            if (!_app._skillInfoOpen && Clock.Now() < _settleUntil)
+                return _nonCombatView ?? new([], "불러오는 중: 로아 API에서 스킬을 받고 있습니다.");
             if (name != _nonCombatFor)
             {
                 service.Refresh(name);   // skipped right after an answer

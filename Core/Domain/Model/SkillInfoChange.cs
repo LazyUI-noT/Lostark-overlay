@@ -11,8 +11,9 @@ public sealed record SkillSnap(string Name, int?[] Tripods, string? Rune, double
     double Damage = 0, int GemLevel = 0, int DamageLevel = 0);
 
 /// <summary>A character's build as one armory answer gave it (skill-info.plan.md, user 2026-11-24: show what changed).
-/// <paramref name="Cores"/>: the 아크 그리드 cores, null in a history saved before they were read (2026-12-06).</summary>
-public sealed record SkillInfoSnapshot(DateTime At, double? CombatPower, double Swift, SkillSnap[] Skills, ArkCore[]? Cores = null);
+/// <paramref name="Cores"/>: the 아크 그리드 cores, null in a history saved before they were read (2026-12-06);
+/// <paramref name="Stats"/>: 치명/특화/신속, null in a history saved before they were read (2026-12-17).</summary>
+public sealed record SkillInfoSnapshot(DateTime At, double? CombatPower, double Swift, SkillSnap[] Skills, ArkCore[]? Cores = null, CombatStats? Stats = null);
 
 /// <summary>The last two different builds of a character: <paramref name="Previous"/> is null until a change was seen.</summary>
 public sealed record SkillInfoHistory(SkillInfoSnapshot Current, SkillInfoSnapshot? Previous);
@@ -52,7 +53,7 @@ public static class SkillInfoChange
             build.Skills.FirstOrDefault(s => s.Name == i.Name)?.Rune?.Name, build.GemCooldown.GetValueOrDefault(i.Name), i.Cooldown, i.Mana, i.Stagger,
             build.GemDamage?.GetValueOrDefault(i.Name) ?? 0,
             build.GemCooldownLevel?.GetValueOrDefault(i.Name) ?? 0,
-            build.GemDamageLevel?.GetValueOrDefault(i.Name) ?? 0))], build.Cores is { } cores ? [.. cores] : null);
+            build.GemDamageLevel?.GetValueOrDefault(i.Name) ?? 0))], build.Cores is { } cores ? [.. cores] : null, build.Stats);
 
     /// <summary>The history after a new answer: unchanged builds keep the old pair (the change stays shown); a different one
     /// pushes the current one back.</summary>
@@ -66,12 +67,25 @@ public static class SkillInfoChange
         {
             At = now.At,
             Cores = cur.Cores ?? now.Cores,
+            Stats = cur.Stats ?? now.Stats,
             Skills = [.. cur.Skills.Zip(now.Skills, (a, b) => a with
             {
                 GemLevel = a.GemLevel > 0 ? a.GemLevel : b.GemLevel,
                 DamageLevel = a.DamageLevel > 0 ? a.DamageLevel : b.DamageLevel,
             })],
         };
+
+    /// <summary>True when a single combat stat (치명, 특화, or 신속) dropped by exactly 160 (a transient missing pet buff right
+    /// after a loading screen) and combat power fell (when both are known). A pet stat swap (−160 / +160) returns false.</summary>
+    public static bool MissingPet(SkillInfoSnapshot? before, SkillInfoSnapshot now)
+    {
+        if (before?.Stats is not { } b || now.Stats is not { } n) return false;
+        if (before.CombatPower is { } p0 && now.CombatPower is { } p1 && p1 >= p0) return false;
+        int dc = n.Crit - b.Crit, ds = n.Spec - b.Spec, dw = n.Swift - b.Swift;
+        return (dc == -160 && ds == 0 && dw == 0)
+            || (dc == 0 && ds == -160 && dw == 0)
+            || (dc == 0 && ds == 0 && dw == -160);
+    }
 
     /// <summary>A build different from the one seen before came in (캐릭 정보 오버레이's 변경점이 있을 때만): the previous build of
     /// <paramref name="now"/> isn't the one <paramref name="seen"/> had. <see cref="Advance"/> keeps it while answers stay the same.</summary>

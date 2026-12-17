@@ -49,13 +49,17 @@ public sealed record ArkCore(int Index, string Name, int Point, ArkGem[] Gems);
 /// and <see cref="Seonghwi"/> (성휘 1–2 above Lv. 10, square — reserved for a noted future game update).</summary>
 public enum SkillGemKind { Jak, Geop, Seonghwi }
 
+/// <summary>Primary combat stats from <c>ArmoryProfile.Stats</c>: 치명, 특화, 신속.</summary>
+public sealed record CombatStats(int Crit, int Spec, int Swift);
+
 /// <summary>What the 스킬 정보 view needs from one armory answer: the skills, the cooldown gems by skill name (percent), 신속's
 /// cooldown percent, the ark passive nodes and the 각인, the 전투력 (null when the server gave none) and the 직업각인 (the ark
 /// passive's title, "빛의 기사") and the 아크 그리드 cores (empty without the arkgrid filter).</summary>
 public sealed record ApiBuild(string ClassName, IReadOnlyList<ApiSkill> Skills, IReadOnlyDictionary<string, double> GemCooldown,
     double SwiftCooldown, IReadOnlyList<ApiNode> Nodes, IReadOnlyList<ApiNode> Engravings, double? CombatPower = null, string? Subclass = null, IReadOnlyList<ArkCore>? Cores = null,
     IReadOnlyDictionary<string, double>? GemDamage = null,
-    IReadOnlyDictionary<string, int>? GemCooldownLevel = null, IReadOnlyDictionary<string, int>? GemDamageLevel = null);
+    IReadOnlyDictionary<string, int>? GemCooldownLevel = null, IReadOnlyDictionary<string, int>? GemDamageLevel = null,
+    CombatStats? Stats = null);
 
 /// <summary>Reading the skill part of an armory answer (filters combat-skills, gems, profiles, engravings, arkpassive). The
 /// tooltips are JSON in a string with HTML inside: only their text is read, by the Korean phrases the game writes.</summary>
@@ -93,7 +97,7 @@ public static partial class ApiBuildParse
             var (cdPct, cdLv) = Gems(root, GemCd());
             var (dmgPct, dmgLv) = Gems(root, GemDmg());
             return new ApiBuild(cls, [.. list.EnumerateArray().Select(Skill).OfType<ApiSkill>()], cdPct, Swift(root), Nodes(root), Engravings(root),
-                power is > 0 ? power : null, subclass, Cores(root), dmgPct, cdLv, dmgLv);
+                power is > 0 ? power : null, subclass, Cores(root), dmgPct, cdLv, dmgLv, hasProfile ? Stats(p) : null);
         }
     }
 
@@ -191,6 +195,31 @@ public static partial class ApiBuildParse
         return new ArkGem(Int(g, "Index"), p.Groups[1].Value, int.Parse(e.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(p.Groups[2].Value, CultureInfo.InvariantCulture),
             [.. GemEffect().Matches(text).Select(m => new ArkEffect(m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)))]);
     }
+
+    static CombatStats? Stats(JsonElement profile)
+    {
+        if (!profile.TryGetProperty("Stats", out var stats) || stats.ValueKind != JsonValueKind.Array)
+            return null;
+        int crit = 0, spec = 0, swift = 0;
+        bool any = false;
+        foreach (var s in stats.EnumerateArray())
+        {
+            if (s.ValueKind != JsonValueKind.Object || IntValue(s, "Value") is not { } val) continue;
+            switch (Str(s, "Type"))
+            {
+                case "치명": crit = val; any = true; break;
+                case "특화": spec = val; any = true; break;
+                case "신속": swift = val; any = true; break;
+            }
+        }
+        return any ? new CombatStats(crit, spec, swift) : null;
+    }
+
+    static int? IntValue(JsonElement o, string name) =>
+        !o.TryGetProperty(name, out var v) ? null
+        : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i
+        : v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString()?.Replace(",", "", StringComparison.Ordinal), NumberStyles.Integer, CultureInfo.InvariantCulture, out var t) ? t
+        : null;
 
     static double Swift(JsonElement root)
     {
