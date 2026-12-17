@@ -81,6 +81,7 @@ public static class ScopeMarks
             [(Raid, "보스 인식")] = new Dictionary<string, Scope>
             {
                 [CheckPrefix + "보스 체력 간소화"] = Scope.Profile, [CheckPrefix + "대난투 체력 표시 (모든 대난투 레이드)"] = Scope.Profile,
+                ["보스 체력 간소화 불투명도"] = Scope.Profile, ["대난투 체력 불투명도"] = Scope.Profile,   // user, 2026-12-17
             },
             // 버프 적용률 표시 is the meter's column, one per profile (OverlayProfile.Shows); 계산 stays one for all.
             // 스킬 사용 횟수 (스킬, 표시 이름, 그래프 범위 따라 세기) is per 직업각인 in each profile (OverlayProfile.MeterSkills, user 2026-12-02).

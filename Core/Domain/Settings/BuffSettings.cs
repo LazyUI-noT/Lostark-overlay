@@ -40,6 +40,9 @@ public sealed class BuffSettings : IWindowPlace
     public bool Drain { get; set; } = true;
     /// <summary>비었을 때 숨기기 (user, 2026-10-13): a bar disappears while its buff isn't on; the others keep their place.</summary>
     public bool HideWhenEmpty { get; set; }
+    /// <summary>버프 막대 불투명도 (user, 2026-12-17): one for all five bars, on the plate or in their own window, apart from the skill
+    /// boxes' <see cref="OverlaySettings.BoxOpacity"/>; one per profile (<see cref="BuffLooks"/>). 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
     /// <summary>길이 in 칸 맞춤 (slot-layout.plan.md §4): one share (<see cref="BarSizes.MinLength"/>–1) of the length for every
     /// bar, on the plate and in the 따로 window. Each bar's own <see cref="BuffIndicator.Length"/> is the 자유 배치 one; both are
     /// kept, so switching brings each back.</summary>

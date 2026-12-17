@@ -36,6 +36,7 @@ public partial class SettingsWindow
         var settings = SettingsBox(p, AreaHomework, "다른 캐릭터 접속 창에 숙제 표시 · 난이도 색");
         settings.Children.Add(Row("", Check("다른 캐릭터 접속 창에 숙제 표시", _s.Homework.ShowOnGrid, v => _s.Homework.ShowOnGrid = v, Changed,
             "다른 캐릭터 바로 접속 창의 캐릭터 칸 아래에 고른 레이드를 작게 보여 줍니다. 클리어한 것은 줄을 긋습니다.")));
+        settings.Children.Add(HomeworkTagOpacityRow());
         settings.Children.Add(Note(HomeworkLead));
         settings.Children.Add(CapsulePalette());
     }

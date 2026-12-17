@@ -79,6 +79,9 @@ public sealed class RaidSettings : IWindowPlace
 
     /// <summary>보스 체력 간소화 (was 쉽게 보기): the boss's HP (and shield) in 조 · 억 beside its name, in every raid (user, 2026-11-05).</summary>
     public bool BossHpEasy { get; set; } = true;
+    /// <summary>보스 체력 간소화 and 대난투 체력 불투명도 (user, 2026-12-17), one per profile (<see cref="ProfileShows"/>); 1 in an older file.</summary>
+    public double BossHpOpacity { get; set; } = 1.0;
+    public double ShadowHpOpacity { get; set; } = 1.0;
     /// <summary>보스 체력 읽기: the boss bar's text read for 쉽게 보기 and 그림자 기믹 체력 with the DPS 미터기 off (<see cref="BossHpPlan"/>).</summary>
     public bool BossHpRead { get; set; } = true;
     public bool Glow { get; set; } = true;
@@ -142,5 +145,6 @@ public sealed class RaidSettings : IWindowPlace
         (GlowSeconds, GlowBars) = (Math.Clamp(GlowSeconds, 1, MaxGlowSeconds), Math.Clamp(GlowBars, 1, MaxGlowBars));
         Offset = Math.Clamp(Offset, -MaxOffset, MaxOffset);
         Opacity = double.IsFinite(Opacity) ? Math.Clamp(Opacity, 0.1, 1) : 1;
+        (BossHpOpacity, ShadowHpOpacity) = (Settings.ClampOpacity(BossHpOpacity), Settings.ClampOpacity(ShadowHpOpacity));
     }
 }

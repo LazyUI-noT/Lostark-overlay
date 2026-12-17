@@ -46,7 +46,7 @@ public sealed class JudgmentSettings : IWindowPlace
     public double Width { get; set; } = 0.65;
     public double Height { get; set; } = 0.91;
 
-    public const double MinOpacity = 0.2;
+    public const double MinOpacity = 0.1;
 
     /// <summary>A separate copy (프로필 keeps one each).</summary>
     public JudgmentSettings Copy()

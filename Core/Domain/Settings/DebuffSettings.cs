@@ -18,6 +18,8 @@ public sealed class DebuffSettings : IWindowPlace
     public int ReadCount(double hud) => Math.Min(BossCount, Vision.Geometry.Shown(BossIconSize, BossShown, hud));
     /// <summary>비었을 때 숨기기 (user, 2026-10-13): a box disappears while nothing is on it; the others keep their place.</summary>
     public bool HideWhenEmpty { get; set; }
+    /// <summary>디버프 창 불투명도 (user, 2026-12-17), one per profile (<see cref="ProfileEntry.DebuffOpacity"/>); 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public WindowAnchor? At { get; set; }

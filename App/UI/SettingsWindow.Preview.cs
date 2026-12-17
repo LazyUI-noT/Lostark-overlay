@@ -42,8 +42,8 @@ public partial class SettingsWindow
         _previewDebounce.Stop();   // a change typed just before leaving: no rebuild for the page left
         _previewParts = SettingsPreview.PartsOf(_area.Name, _area.Shown);
         _previewPlace!.Visibility = Shown(EditorPlace() is not null);
-        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party or OverlayPart.Support or OverlayPart.NonCombat))
-            ? "미리보기 · 예시 전투 · 창을 누르면 (또는 Space) 다음 단계로"   // OverlayCanvas.PlaysOnClick's windows
+        _previewNote.Text = _previewParts.Any(p => p is not (OverlayPart.Meter or OverlayPart.BarCount or OverlayPart.Party or OverlayPart.NonCombat))
+            ? "미리보기 · 예시 전투 · 창을 누르면 (또는 Space) 재생"   // OverlayCanvas.PlaysOnClick's windows: one cycle, then still (PreviewPlayer.Once)
             : "미리보기 · 예시 전투";
         PreviewGone();
         if (_previewParts.Count == 0)
@@ -121,10 +121,10 @@ public partial class SettingsWindow
     void BuildPreview()
     {
         _preview?.Play.Stop();
-        var copy = SceneSettings();
+        var copy = SceneSettings(Target);   // 편집 중's looks (its copy while it isn't the placed 직업각인), as the rows edit them
         var preview = _preview = new OverlayCanvas(copy, _chars, scene: true) { IsOn = part => TrayToggles.IsShown(_s, part), Reads = part => TrayToggles.Reads(_s, part), Only = _previewParts, ClickPlays = true, QuickMenus = true };
         WireQuickMenu(preview, editor: false);
-        preview.Play.Auto = () => PreviewPlayer.Gauge(copy, _chars, PreviewTarget);
+        preview.Play.Once = true;   // still until a click plays a window's cycle (user, 2026-12-17)
         preview.SetTarget(PreviewTarget);   // 편집 중's 직업각인: its boxes and gauge, and the 기력·충격 창 only for a class with a ring
         System.Windows.Automation.AutomationProperties.SetName(preview, $"{_area.Name} 미리보기");
         HookPreviewView(preview, copy);

@@ -360,11 +360,16 @@ public sealed partial class OverlayRenderer : FrameworkElement
         if (gaugeGone) away.Add(GaugeKey);
         if (skillsGone) hidden.UnionWith(away.Where(k => k <= ChangedKey));
         var members = l.Boxes.Select(b => b.Key).Concat(l.Gauge is null ? [] : [GaugeKey]);
-        // Plate, gauge and boxes each have their own opacity setting. The detached buff window has no plate.
+        // Plate, gauge, skill boxes and buff bars each have their own opacity setting; a party member's window has one 불투명도 for
+        // all of it (Settings.PeerLook.Opacity, user 2026-12-17: 편집 중's on 설정's copy), apart from mine. The detached buff window has no plate.
+        bool peer = l.Peer;
+        if (peer) dc.PushOpacity(Math.Clamp(Settings.PeerLook.Opacity, MinOpacity, 1));
+        double boxOpacity = peer ? 1 : Math.Clamp(Settings.Overlay.BoxOpacity, MinOpacity, 1);
+        double buffOpacity = peer ? 1 : Math.Clamp(Settings.Buffs.Opacity, MinOpacity, 1);
         if (Settings.Overlay.ShowPlate && !BuffsOnly && !GaugeOnly)
         {
-            var rgb = Parse(l.Peer ? Settings.Party.PlateColor : Settings.Overlay.PlateColor);
-            var plate = Solid(Color.FromArgb((byte)(PlateColor.A * Math.Clamp(Settings.Overlay.Opacity, MinOpacity, 1)), rgb.R, rgb.G, rgb.B));
+            var rgb = Parse(peer ? Settings.Party.PlateColor : Settings.Overlay.PlateColor);
+            var plate = Solid(Color.FromArgb((byte)(PlateColor.A * (peer ? 1 : Math.Clamp(Settings.Overlay.Opacity, MinOpacity, 1))), rgb.R, rgb.G, rgb.B));
             if (l.Split is null)
             {
                 if (ShowHidden || away.Count == 0 || !members.All(away.Contains))   // every part hid: the plate too
@@ -396,7 +401,7 @@ public sealed partial class OverlayRenderer : FrameworkElement
         if (l.Gauge is { } g && s.Gauge is { } value && !gaugeGone)
         {
             double v = Get(_gauges, l.Key).Value(Math.Clamp(value, 0, 1), ms, ref _animating);
-            dc.PushOpacity(Math.Clamp(Settings.Gauge.Opacity, MinOpacity, 1));
+            dc.PushOpacity(peer ? 1 : Math.Clamp(Settings.Gauge.Opacity, MinOpacity, 1));
             dc.DrawRectangle(Solid(Parse(Settings.Gauge.Empty)), null, g);
             if (l.Bar is { } bar) DrawBar(dc, g, l.Key, bar, s, v, ms, reduced, GaugeUpright);
             else if (v > 0) dc.DrawRectangle(Solid(Parse(Settings.Gauge.Fill)), null, AsRect(GaugeAxis.Span(AsCell(g), 0, v, GaugeUpright)));
@@ -410,10 +415,19 @@ public sealed partial class OverlayRenderer : FrameworkElement
             dc.Pop();
         }
 
-        dc.PushOpacity(Math.Clamp(Settings.Overlay.BoxOpacity, MinOpacity, 1));
+        // 버프 막대 불투명도 (user, 2026-12-17): the buff bars apart from the skill boxes' 칸 불투명도, on the plate or in their own window.
+        // One push per run of the same kind, not per box.
+        int pushed = -1;   // 0 skill boxes, 1 buff bars, -1 none
         foreach (var (key, r, c) in l.Boxes)
         {
-            if (key >= (int)FreeLayout.FirstBuff)
+            int kindOf = key >= (int)FreeLayout.FirstBuff ? 1 : 0;
+            if (kindOf != pushed)
+            {
+                if (pushed >= 0) dc.Pop();
+                dc.PushOpacity(kindOf == 1 ? buffOpacity : boxOpacity);
+                pushed = kindOf;
+            }
+            if (kindOf == 1)
             {
                 var kind = (BuffKind)(key - (int)FreeLayout.FirstBuff);
                 var st = (int)kind < s.Buffs.Length ? s.Buffs[(int)kind] : null;
@@ -456,7 +470,8 @@ public sealed partial class OverlayRenderer : FrameworkElement
                     Settings.Keys.GetValueOrDefault((SlotId)key, SlotInfo.DefaultKey((SlotId)key)), Math.Floor(r.Height * KeyShare * 0.7));
             if (gone) dc.Pop();
         }
-        dc.Pop();
+        if (pushed >= 0) dc.Pop();
+        if (peer) dc.Pop();
     }
 
     /// <summary>Steps each skill box's held count (사용 후 3초 유지) for this frame and returns the boxes that hide on

@@ -67,6 +67,13 @@ public sealed partial class OverlayRenderer
     void DrawDebuffs(DrawingContext dc, TimeSpan now, double ms, bool reduced)
     {
         if (_player?.Snapshot.Debuffs is not { } d) return;
+        dc.PushOpacity(Math.Clamp(Settings.Debuffs.Opacity, MinOpacity, 1));   // 디버프 창 불투명도 (user, 2026-12-17)
+        DrawDebuffBoxes(dc, d, now, ms, reduced);
+        dc.Pop();
+    }
+
+    void DrawDebuffBoxes(DrawingContext dc, DebuffStatus d, TimeSpan now, double ms, bool reduced)
+    {
         reduced |= DemoReducedMotion;
         var cells = DebuffCells();
         // Each box's text follows its own height.

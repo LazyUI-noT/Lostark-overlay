@@ -41,6 +41,8 @@ public partial class SettingsWindow
         p.Children.Add(Heading("크기"));
         p.Children.Add(Defaulted(SliderRow("크기", NoticeOverlaySettings.MinScale, NoticeOverlaySettings.MaxScale, _s.Notices.PanelScale, 0.05, v => $"{v * 100:0}%",
             v => _s.Notices.PanelScale = v, () => { Changed(); DrawCardOnCanvas(); }), s => s.Notices.PanelScale, (s, v) => s.Notices.PanelScale = v, _s));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, _s.Notices.Opacity, 0.05, v => $"{v * 100:0}%",
+            v => _s.Notices.Opacity = v, () => { Changed(); DrawCardOnCanvas(); }), s => s.Notices.Opacity, (s, v) => s.Notices.Opacity = v, _s));
 
         p.Children.Add(Row("", SmallButton("지금 보기", () => ShowNoticeSample?.Invoke())));
         p.Children.Add(Note("처음 자리는 게임 화면 오른쪽 아래입니다. 정보 캔버스에서 끌어 옮깁니다."));

@@ -169,6 +169,13 @@ public sealed partial class OverlayRenderer
     void DrawNonCombat(DrawingContext dc)
     {
         if (LayNonCombat() is not { } p) return;
+        dc.PushOpacity(Math.Clamp(Settings.NonCombat.Opacity, MinOpacity, 1));   // 비전투 창 불투명도 (user, 2026-12-17)
+        DrawNonCombatPanel(dc, p);
+        dc.Pop();
+    }
+
+    void DrawNonCombatPanel(DrawingContext dc, NonCombatPanel p)
+    {
         var plate = new Rect(Bleed, Bleed, p.Size.Width, p.Size.Height);
         dc.DrawRoundedRectangle(NonCombatPlate, null, plate, PlateRadius, PlateRadius);
         double left = plate.X + p.Pad, right = plate.Right - p.Pad, y = plate.Y + p.Pad;

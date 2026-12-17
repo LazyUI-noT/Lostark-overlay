@@ -271,10 +271,14 @@ public partial class SettingsWindow
     }
 
     /// <summary>A copy of the settings for a 설정 page's 미리보기, with the windows that need a switch to draw at all turned on (an
-    /// off window is then drawn faint over it). The skill boxes, gauge and buff bars keep their own state.</summary>
-    Settings SceneSettings()
+    /// off window is then drawn faint over it). The skill boxes, gauge and buff bars keep their own state. <paramref name="from"/>:
+    /// 편집 중's settings (<see cref="Target"/>, so a per-직업각인 edit such as 불투명도 shows); null: the live ones.</summary>
+    Settings SceneSettings(Settings? from = null)
     {
-        var copy = JsonSerializer.Deserialize<Settings>(JsonSerializer.SerializeToUtf8Bytes(_s, SettingsStore.Json), SettingsStore.Json)!;
+        from ??= _s;
+        var copy = JsonSerializer.Deserialize<Settings>(JsonSerializer.SerializeToUtf8Bytes(from, SettingsStore.Json), SettingsStore.Json)!;
+        // 편집 중's copy keeps its 모든 파티원 look apart from the live party settings (Settings.PeerParty, not saved): bring it over.
+        if (from.PeerParty is not null) PeerLooks.Of(from.PeerLook).To(copy.Party);
         foreach (var part in new[] { OverlayPart.Debuffs, OverlayPart.Judgment, OverlayPart.Amsu, OverlayPart.Durability, OverlayPart.Meter, OverlayPart.BarCount, OverlayPart.Party, OverlayPart.Support, OverlayPart.NonCombat })
             TrayToggles.Show(copy, part, true);
         // 자동 buff bars: the renderer draws them as in a raid in every preview (OverlayRenderer.ShowHidden).

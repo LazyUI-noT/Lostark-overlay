@@ -1,4 +1,5 @@
 using GaugeOverlay.Core.Data;
+using GaugeOverlay.Core.Vision;
 
 namespace GaugeOverlay.Core.Domain;
 
@@ -65,10 +66,14 @@ public sealed class PreviewSim(Snapshot sample, TimeSpan now)
     bool _spending;
     bool _changed;
 
+    /// <summary>재생 (설정 page previews, user 2026-12-17): only what a click played comes from here; every other window keeps
+    /// the sample's still picture, so a click on one window leaves the rest as they were.</summary>
+    public bool OnlyPlayed { get; init; }
+
     public void Click(Part part, TimeSpan at, GaugePlay? gauge = null)
     {
         Settle(at);
-        if (part == Part.게이지) StepGauge(gauge ?? GaugePlay.Plain);
+        if (part == Part.게이지) { _gaugeRun = null; StepGauge(gauge ?? GaugePlay.Plain); }
         else if (part == Part.변화) _changed = !_changed;
         else if (part >= FreeLayout.FirstBuff)
         {
@@ -120,9 +125,85 @@ public sealed class PreviewSim(Snapshot sample, TimeSpan now)
         _autoAt = next;
     }
 
+    /// <summary>The time after a box's cycle (재생) while its ready shine plays, before the preview holds again.</summary>
+    public static readonly TimeSpan ReadyTail = TimeSpan.FromSeconds(1.5);
+    static readonly TimeSpan SupportLoop = TimeSpan.FromSeconds(6);
+
+    /// <summary>재생: how long window <paramref name="window"/>'s cycle plays (a loop once round); null for a window with no
+    /// cycle of its own (스킬창 and 버프 막대 play per box, <see cref="CycleOf"/>; the 미터기, 줄 수 창 and 파티원 창 show the sample).</summary>
+    public static TimeSpan? Cycle(OverlayPart window) => window switch
+    {
+        OverlayPart.Debuffs => DebuffLoop,
+        OverlayPart.Judgment => JudgmentLoop,
+        OverlayPart.Amsu => AmsuLoop,
+        OverlayPart.Durability => DurabilityLoop,
+        OverlayPart.Support => SupportLoop,
+        _ => null,
+    };
+
+    /// <summary>재생: how long box <paramref name="part"/>'s cycle plays: a skill's cooldown or a buff's time, then its ready shine;
+    /// the gauge's fill and spends (<see cref="GaugePlay.Looped"/>).</summary>
+    public static TimeSpan CycleOf(Part part) => part == Part.게이지 ? TimeSpan.FromSeconds(GaugePlay.LoopSeconds)
+        : (part >= FreeLayout.FirstBuff ? BuffLength : SkillLength) + ReadyTail;
+
+    /// <summary>재생 on a looping window (디버프, 단심, 암수, 내구도) or the 체력 창: its cycle starts again from its start at
+    /// <paramref name="at"/>. Other windows: nothing.</summary>
+    public void Restart(OverlayPart window, TimeSpan at)
+    {
+        if (window == OverlayPart.Support) { _supportFrom = at; return; }
+        if (Cycle(window) is not { } length) return;
+        _ahead[length] = _start + LongAgo - at;   // Loop: zero seconds in at at
+        _played[length] = at;
+    }
+
+    /// <summary>재생 on a box: a skill or buff starts its whole time again (a running one too, unlike <see cref="Click"/>).</summary>
+    public void Restart(Part part, TimeSpan at)
+    {
+        Settle(at);
+        if (part >= FreeLayout.FirstBuff) _buffEnds.Remove((BuffKind)(part - FreeLayout.FirstBuff));
+        else if (part is not (Part.게이지 or Part.변화)) _cooling.Remove((SlotId)part);
+        Click(part, at);
+    }
+
+    /// <summary>재생 on the gauge: it fills and is spent as the class does (<see cref="GaugePlay.Looped"/>) once from
+    /// <paramref name="at"/>, then keeps what is left.</summary>
+    public void PlayGauge(TimeSpan at, GaugePlay gauge) => _gaugeRun = (at, gauge);
+
+    (TimeSpan From, GaugePlay Play)? _gaugeRun;
+    TimeSpan? _supportFrom;
+    /// <summary>When each loop (by its length) was last played from its start.</summary>
+    readonly Dictionary<TimeSpan, TimeSpan> _played = [];
+
+    double GaugeAt(TimeSpan at) => _gaugeRun is var (from, play)
+        ? play.Looped(Math.Clamp((at - from).TotalSeconds, 0, GaugePlay.LoopSeconds - 0.01))
+        : _gauge;
+
+    /// <summary>The 체력 창's cycle: full, falling through yellow and red to a flash at 5 %, then healed to full.</summary>
+    public static double SupportHpAt(double seconds) => seconds switch
+    {
+        < 0.5 => 1,
+        < 3.5 => 1 - 0.95 * (seconds - 0.5) / 3,
+        < 4.5 => 0.05 + 0.95 * (seconds - 3.5),
+        _ => 1,
+    };
+
+    IReadOnlyList<SupportBar>? SupportAt(TimeSpan at)
+    {
+        if (_supportFrom is not { } from || sample.SupportBars is not { Count: > 0 } bars) return sample.SupportBars;
+        double hp = SupportHpAt((at - from).TotalSeconds);
+        return [bars[0] with { Fill = new BarFill(hp, 0, 1 - hp, 0), Hp = hp, Dead = false, Away = false, Stale = false }, .. bars.Skip(1)];
+    }
+
+    /// <summary>A loop's own state, or with <see cref="OnlyPlayed"/> the sample's until a click played it and again once its
+    /// round ended (another window's longer cycle may still be playing).</summary>
+    T? Looping<T>(TimeSpan length, TimeSpan at, T? still, Func<T> played) =>
+        OnlyPlayed && (!_played.TryGetValue(length, out var from) || at >= from + length) ? still : played();
+
     public void Reset(TimeSpan at)
     {
         (_start, _gauge, _spending, _changed, _autoAt, _autoNext) = (at - LongAgo, 0, false, false, null, 0);
+        (_gaugeRun, _supportFrom) = (null, null);
+        _played.Clear();
         _ahead.Clear();
         _cooling.Clear(); _buffEnds.Clear(); _readySince.Clear(); _buffOff.Clear();
     }
@@ -132,21 +213,25 @@ public sealed class PreviewSim(Snapshot sample, TimeSpan now)
         Settle(at);
         var slots = SlotInfo.All.Select(id => _cooling.TryGetValue(id, out var c)
             ? new SlotState(id, SlotPhase.Cooldown, c.Ends, c.Total, false, c.Ends - c.Total)
+            : OnlyPlayed && !_readySince.ContainsKey(id) && sample.Slots.FirstOrDefault(x => x.Slot == id) is { } still ? still
             : new SlotState(id, SlotPhase.Ready, null, null, false, _readySince.GetValueOrDefault(id, _start)));
         var buffs = Enum.GetValues<BuffKind>().Select(k => _buffEnds.TryGetValue(k, out var end)
             ? new BuffState(k, true, end, BuffLength, false, end - BuffLength)
+            : OnlyPlayed && !_buffOff.ContainsKey(k) && sample.Buffs.FirstOrDefault(b => b.Kind == k) is { } still ? still
             : BuffState.Absent(k, _buffOff.GetValueOrDefault(k, _start)));
+        bool gaugePlayed = !OnlyPlayed || _gaugeRun is not null || _gauge != 0;
         return sample with
         {
             At = at,
             Slots = [.. slots],
             AwakeningChanged = _changed,
-            Gauge = sample.Gauge is null ? null : _gauge,
+            Gauge = sample.Gauge is null ? null : gaugePlayed ? GaugeAt(at) : sample.Gauge,
             Buffs = [.. buffs],
-            Debuffs = sample.Debuffs is null ? null : Debuffs(at),
-            Judgment = sample.Judgment is null ? null : Judgment(at),
-            Amsu = sample.Amsu is null ? null : Amsu(at),
-            Durability = sample.Durability == DurabilityLevel.None ? DurabilityLevel.None : DurabilityAt(at),
+            Debuffs = sample.Debuffs is null ? null : Looping(DebuffLoop, at, sample.Debuffs, () => Debuffs(at)),
+            Judgment = sample.Judgment is null ? null : Looping(JudgmentLoop, at, sample.Judgment, () => Judgment(at)),
+            Amsu = sample.Amsu is null ? null : Looping(AmsuLoop, at, sample.Amsu, () => Amsu(at)),
+            Durability = sample.Durability == DurabilityLevel.None ? DurabilityLevel.None : Looping(DurabilityLoop, at, sample.Durability, () => DurabilityAt(at)),
+            SupportBars = SupportAt(at),
         };
     }
 

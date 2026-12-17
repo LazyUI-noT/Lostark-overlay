@@ -44,6 +44,8 @@ public partial class SettingsWindow
         p.Children.Add(Heading("크기"));
         p.Children.Add(Defaulted(SliderRow("크기", NonCombatSettings.MinScale, NonCombatSettings.MaxScale, n.Width, 0.05, v => $"{v * 100:0}%",
             v => (n.Width, n.Height) = (v, v), Changed), s => s.NonCombat.Width, (s, v) => (s.NonCombat.Width, s.NonCombat.Height) = (v, v), _s));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, n.Opacity, 0.05, v => $"{v * 100:0}%", v => n.Opacity = v, Changed),
+            s => s.NonCombat.Opacity, (s, v) => s.NonCombat.Opacity = v, _s));
         p.Children.Add(Note("자리는 미리보기나 정보 캔버스에서 창을 끌어 옮깁니다."));
     }
 }

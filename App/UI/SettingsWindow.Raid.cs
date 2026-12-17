@@ -222,16 +222,24 @@ public partial class SettingsWindow
         q.Children.Add(SubHeading("보스 체력"));
         q.Children.Add(DefaultedCheck(Check("보스 체력 읽기", r.BossHpRead, v => r.BossHpRead = v, Changed,
             "DPS 미터기가 꺼져 있어도 보스 체력바의 글자를 읽어 간소화와 대난투 체력에 씁니다. 끄면 미터기, 줄 수, 암수 중 하나가 켜져 있을 때만 읽습니다."), s => s.Raids.BossHpRead, (s, v) => s.Raids.BossHpRead = v));
-        q.Children.Add(WithExample(BossBarExample.EasyHp(), DefaultedCheck(Check("보스 체력 간소화", r.BossHpEasy, v => r.BossHpEasy = v, Changed,
+        var easyExample = BossBarExample.EasyHp();
+        BossBarExample.Fade(easyExample, r.BossHpOpacity);
+        q.Children.Add(WithExample(easyExample, DefaultedCheck(Check("보스 체력 간소화", r.BossHpEasy, v => r.BossHpEasy = v, Changed,
             "보스 이름 옆에 남은 체력을 조 · 억으로 보여 줍니다 (예: [1조 5,392억]). 보호막이 있으면 +(1,200억)처럼 함께 보여 줍니다. " +
             "대난투 중에는 넣은 피해를 숫자 옆에 같은 방식으로 보여 줍니다."), s => s.Raids.BossHpEasy, (s, v) => s.Raids.BossHpEasy = v)));
+        q.Children.Add(Defaulted(SliderRow("보스 체력 간소화 불투명도", Settings.MinOpacity, 1, r.BossHpOpacity, 0.05, v => $"{v * 100:0}%", v => { r.BossHpOpacity = v; BossBarExample.Fade(easyExample, v); }, Changed),
+            s => s.Raids.BossHpOpacity, (s, v) => s.Raids.BossHpOpacity = v));
         string daenantu = string.Join(", ", RaidGates.Where(g => g.IsShadow).Select(g => g.Raid).Distinct());
-        q.Children.Add(WithExample(BossBarExample.Daenantu(), DefaultedCheck(Check("대난투 체력 표시 (모든 대난투 레이드)", r.ShadowHpAll(RaidGates), v => r.SetShadowHp(v, RaidGates), Changed,
+        var shadowExample = BossBarExample.Daenantu();
+        BossBarExample.Fade(shadowExample, r.ShadowHpOpacity);
+        q.Children.Add(WithExample(shadowExample, DefaultedCheck(Check("대난투 체력 표시 (모든 대난투 레이드)", r.ShadowHpAll(RaidGates), v => r.SetShadowHp(v, RaidGates), Changed,
             "대난투(보스 체력바 대신 채우는 막대와 숫자가 나올 때) 동안 체력바 자리에 남은 줄과 체력을 보여 줍니다. 마지막 체력에서 대난투 중 넣은 피해를 뺀 값입니다. " +
             "대난투 중에 보스가 죽으면 전투 기록을 클리어로 끝냅니다 (DPS 미터기가 켜져 있을 때만). " +
             "끄면 체력바 자리의 표시만 사라집니다. 대난투 숫자는 계속 읽으므로 전투 기록의 클리어와 숙제(보스 체력바 읽기)는 그대로 동작합니다. " +
             $"대난투가 있는 레이드 모두에 한 번에 켜고 끕니다{(daenantu.Length > 0 ? $" (지금: {daenantu})" : "")}."),
             s => s.Raids.ShadowHpAll(RaidGates), (s, v) => s.Raids.SetShadowHp(v, RaidGates))));
+        q.Children.Add(Defaulted(SliderRow("대난투 체력 불투명도", Settings.MinOpacity, 1, r.ShadowHpOpacity, 0.05, v => $"{v * 100:0}%", v => { r.ShadowHpOpacity = v; BossBarExample.Fade(shadowExample, v); }, Changed),
+            s => s.Raids.ShadowHpOpacity, (s, v) => s.Raids.ShadowHpOpacity = v));
 
         // Tabs (카제로스 레이드, 그림자 레이드, 어비스 던전), then each raid as a heading with its gates, in raids.json order.
         var tabs = RaidGates.Select(g => g.TabName).Distinct().ToList();

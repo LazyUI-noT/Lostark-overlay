@@ -22,7 +22,7 @@ public sealed partial class OverlayCanvas
     {
         PreviewMouseRightButtonDown += (_, e) =>
         {
-            bool offered = QuickMenus && !Play.Running;
+            bool offered = QuickMenus && (!Play.Running || Play.Once);   // a page preview (재생) offers them while a cycle plays too
             _rightAt = offered ? e.GetPosition(this) : null;
             _rightBox = offered ? BoxUnder(e.OriginalSource, e) : null;
         };

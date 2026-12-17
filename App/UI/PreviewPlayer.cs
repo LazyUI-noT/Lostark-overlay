@@ -6,7 +6,8 @@ using GaugeOverlay.Core.Domain;
 namespace GaugeOverlay.App.UI;
 
 /// <summary>▶ 실행해 보기 for a preview's renderers: stopped, they show the sample frozen; running, a <see cref="PreviewSim"/>
-/// drives them, and a clicked box acts as if used (<see cref="Click"/>).</summary>
+/// drives them, and a clicked box acts as if used (<see cref="Click"/>). With <see cref="Once"/> (설정 page previews) they stay
+/// still until a click plays one window's cycle, then hold the sample again, the timer stopped.</summary>
 sealed class PreviewPlayer
 {
     readonly OverlayRenderer[] _targets;
@@ -22,6 +23,11 @@ sealed class PreviewPlayer
 
     public bool Running => _sim is not null;
 
+    /// <summary>재생 (설정 page previews, user 2026-12-17): still until a click; a click (or Space) plays that window's cycle
+    /// from its start once, then the timer stops and the sample shows again. Off: ▶ plays on until stopped.</summary>
+    public bool Once { get; set; }
+    TimeSpan _until;
+
     /// <summary>How often the sample is pushed to the boxes (50 ms; the 설정 → 표시 scene slower).</summary>
     public TimeSpan Every { get => _timer.Interval; set => _timer.Interval = value; }
 
@@ -36,6 +42,7 @@ sealed class PreviewPlayer
     public void Start()
     {
         if (_sample is null) return;
+        if (Once) { Stop(); return; }   // still until a click plays a cycle
         _sim = new PreviewSim(_sample.Snapshot, Clock.Now());
         _timer.Start();
         Push();
@@ -58,6 +65,14 @@ sealed class PreviewPlayer
     /// <summary>While running: <paramref name="part"/> acts as if used (the gauge as <paramref name="gauge"/> says).</summary>
     public void Click(Part part, GaugePlay gauge)
     {
+        if (Once)
+        {
+            if (Begin(PreviewSim.CycleOf(part)) is not { } at) return;
+            if (part == Part.게이지) _sim!.PlayGauge(at, gauge);
+            else _sim!.Restart(part, at);
+            Push();
+            return;
+        }
         if (_sim is null) return;
         _sim.Click(part, Clock.Now(), gauge);
         Push();
@@ -66,6 +81,13 @@ sealed class PreviewPlayer
     /// <summary>While running: a looping window (디버프, 단심, 암수) jumps to its next phase (<see cref="PreviewSim.Skip"/>).</summary>
     public void Skip(OverlayPart window)
     {
+        if (Once)
+        {
+            if (PreviewSim.Cycle(window) is not { } length || Begin(length) is not { } at) return;
+            _sim!.Restart(window, at);
+            Push();
+            return;
+        }
         if (_sim is null) return;
         _sim.Skip(window, Clock.Now());
         Push();
@@ -75,11 +97,28 @@ sealed class PreviewPlayer
     /// section count. Null: only clicks use them.</summary>
     public Func<GaugePlay>? Auto { get; set; }
 
+    /// <summary>재생: a cycle of <paramref name="length"/> starts now; the timer runs until the last cycle playing ends.
+    /// Null without a sample.</summary>
+    TimeSpan? Begin(TimeSpan length)
+    {
+        if (_sample is null) return null;
+        var now = Clock.Now();
+        if (_sim is null)
+        {
+            _sim = new PreviewSim(_sample.Snapshot, now) { OnlyPlayed = true };
+            _until = now;
+            _timer.Start();
+        }
+        if (now + length > _until) _until = now + length;
+        return now;
+    }
+
     void Push()
     {
         if (_sim is null) return;
         var now = Clock.Now();
-        if (Auto is { } gauge) _sim.Auto(now, gauge());
+        if (Once && now >= _until) { Stop(); return; }   // the cycle played: hold the sample, nothing ticks
+        if (!Once && Auto is { } gauge) _sim.Auto(now, gauge());
         var p = new Player("", _sim.At(now));
         foreach (var t in _targets) t.Update(p);
     }

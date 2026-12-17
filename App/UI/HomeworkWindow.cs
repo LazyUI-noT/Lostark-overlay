@@ -54,13 +54,15 @@ sealed class HomeworkWindow : Window
 
     /// <summary>Shows the tags under <paramref name="cards"/> (screen pixels, the card from its level line down to its bottom)
     /// and the 전투력 <paramref name="power"/> (screen pixels, from each line's left) over the game area <paramref name="vp"/>;
-    /// hides when there are none or the overlays are hidden.</summary>
-    public void Update(Viewport vp, IReadOnlyList<(PixelRect Card, IReadOnlyList<HomeworkTag> Tags)> cards, IReadOnlyList<PowerTag> power, bool allowed)
+    /// hides when there are none or the overlays are hidden. <paramref name="tagOpacity"/>: 숙제 태그 불투명도 (user, 2026-12-17), on the
+    /// tags only.</summary>
+    public void Update(Viewport vp, IReadOnlyList<(PixelRect Card, IReadOnlyList<HomeworkTag> Tags)> cards, IReadOnlyList<PowerTag> power, bool allowed,
+        double tagOpacity = 1)
     {
         if (!allowed || cards.Count + power.Count == 0) { if (IsVisible) Hide(); return; }
         var area = new PixelRect(vp.X, vp.Y, vp.Width, vp.Height);
         _tags.Set([.. cards.Select(c => (c.Card with { X = c.Card.X - vp.X, Y = c.Card.Y - vp.Y }, c.Tags))],
-            [.. power.Select(t => t with { Line = t.Line with { X = t.Line.X - vp.X, Y = t.Line.Y - vp.Y } })], vp.Height / 1080.0);
+            [.. power.Select(t => t with { Line = t.Line with { X = t.Line.X - vp.X, Y = t.Line.Y - vp.Y } })], vp.Height / 1080.0, tagOpacity);
         if (!IsVisible) Show();
         if (area != _at) WindowStyles.PlaceInPixels(new WindowInteropHelper(this).Handle, _at = area);
     }
@@ -71,11 +73,11 @@ sealed class HomeworkWindow : Window
     {
         IReadOnlyList<(PixelRect Card, IReadOnlyList<HomeworkTag> Tags)> _cards = [];
         IReadOnlyList<PowerTag> _power = [];
-        double _scale = 1;
+        double _scale = 1, _opacity = 1;
 
-        public void Set(IReadOnlyList<(PixelRect Card, IReadOnlyList<HomeworkTag> Tags)> cards, IReadOnlyList<PowerTag> power, double scale)
+        public void Set(IReadOnlyList<(PixelRect Card, IReadOnlyList<HomeworkTag> Tags)> cards, IReadOnlyList<PowerTag> power, double scale, double opacity = 1)
         {
-            (_cards, _power, _scale) = (cards, power, scale);
+            (_cards, _power, _scale, _opacity) = (cards, power, scale, Math.Clamp(opacity, Settings.MinOpacity, 1));
             InvalidateVisual();
         }
 
@@ -90,7 +92,7 @@ sealed class HomeworkWindow : Window
                     string text = tag.Text + tag.Arrow switch { < 0 => "↓", > 0 => "↑", _ => "" } + (tag.Unsure ? "!" : "");
                     var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, TextSize * k, Ink[tag.Color], dpi);
                     double w = ft.Width + 2 * Pad * k, h = TagHeight * k;
-                    dc.PushOpacity(tag.Done ? DoneOpacity : 1);
+                    dc.PushOpacity((tag.Done ? DoneOpacity : 1) * _opacity);
                     dc.DrawRoundedRectangle(Back, null, new Rect(x, y, w, h), 3 * k, 3 * k);
                     dc.DrawText(ft, new Point(x + Pad * k, y + (h - ft.Height) / 2));
                     if (tag.Done) dc.DrawLine(new Pen(Ink[tag.Color], 1.5 * k) { DashStyle = tag.Unsure ? DashStyles.Dot : DashStyles.Solid }, new Point(x + 2 * k, y + h / 2), new Point(x + w - 2 * k, y + h / 2));

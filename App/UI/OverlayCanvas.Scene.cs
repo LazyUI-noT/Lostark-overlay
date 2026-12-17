@@ -110,7 +110,8 @@ public sealed partial class OverlayCanvas
     }
 
     /// <summary>A box (skill, buff, gauge) acts as if used: ready starts its cooldown, cooling jumps to its end. A looping
-    /// window (디버프, 단심, 암수) jumps to its next phase.</summary>
+    /// window (디버프, 단심, 암수) jumps to its next phase. With 재생 (<see cref="PreviewPlayer.Once"/>) each plays its whole
+    /// cycle from its start instead.</summary>
     void PlayClick(OverlayRenderer r, Point at)
     {
         if (r == _gauge) Play.Click(Part.게이지, PreviewPlayer.Gauge(_s, _chars, _previewTarget));
@@ -119,8 +120,9 @@ public sealed partial class OverlayCanvas
     }
 
     /// <summary>What a click on <paramref name="r"/> does something to: my window and the buff window (their boxes) and the
-    /// looping ones. The 미터기, 줄 수 창 and 파티원 창 only show the sample.</summary>
-    bool PlaysOnClick(OverlayRenderer r) => r == _mine || r == _buffs || r == _gauge || r == _debuffs || r == _judgment || r == _amsu || r == _durability;
+    /// looping ones; with 재생 (<see cref="PreviewPlayer.Once"/>) the 체력 창 too. The 미터기, 줄 수 창 and 파티원 창 only show the sample.</summary>
+    bool PlaysOnClick(OverlayRenderer r) => r == _mine || r == _buffs || r == _gauge || r == _debuffs || r == _judgment || r == _amsu || r == _durability
+        || r == _support && Play.Once;
 
     /// <summary>Space or Enter on a focused preview: each of its windows moves on, as a click would (the first skill box, the
     /// gauge, the first buff bar, a loop's next phase).</summary>

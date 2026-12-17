@@ -120,6 +120,8 @@ public partial class SettingsWindow
         p.Children.Add(SliderRow("아이콘 크기", 0.5, 2, party.IconScale, 0.1, v => $"{v * 100:0}%", v => party.IconScale = v, Changed));
         p.Children.Add(SliderRow("닉네임 길이", PlayerName.MinUnits, PlayerName.MaxUnits, party.NameLength, 1,
             v => $"{v:0}", v => party.NameLength = (int)v, Changed, "파티원 이름을 내 화면에서 이 길이까지만 보여 줍니다. 영문은 1, 한글은 2로 셉니다 (14 = 한글 7자, 6 = 한글 3자)."));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, party.Opacity, 0.05, v => $"{v * 100:0}%", v => party.Opacity = v, Changed,
+            "파티원 창 전체에 적용됩니다."), s => s.PeerLook.Opacity, (s, v) => s.PeerLook.Opacity = v, Target));
 
         p.Children.Add(Heading("딜러 / 서포터 기본 색", help: "파티원 색을 '기본'으로 둔 클래스는 일반스킬 칸을 역할 색으로 그립니다. 클래스마다 정하지 않아도 딜러와 서포터를 바로 구분할 수 있습니다. 다른 그룹은 기본 색입니다."));
         foreach (var role in Enum.GetValues<Role>())

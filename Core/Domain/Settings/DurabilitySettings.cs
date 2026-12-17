@@ -5,7 +5,7 @@ namespace GaugeOverlay.Core.Domain;
 /// conditions), while <see cref="ReadsPerSecond"/> is one for all (capped by 인식 속도 상한).</summary>
 public sealed class DurabilitySettings : IWindowPlace
 {
-    public const double MinOpacity = 0.2;
+    public const double MinOpacity = 0.1;
     public const double MinScale = 0.5, MaxScale = 2.0;
     public const int MinRate = 1, MaxRate = 5, DefaultRate = 1;
 

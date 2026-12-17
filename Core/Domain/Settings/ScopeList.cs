@@ -91,6 +91,7 @@ public static class ScopeList
         new("버프 줄", "버프 막대", "끊기기 1초 전 깜빡임", true, D.AppToUser, P),
         new("버프 줄", "버프 막대", "색", false, D.AppToUser, P),
         new("버프 줄", "버프 막대", "두께", false, D.AppToUser, P),
+        new("버프 줄", "버프 막대", "불투명도", false, D.AppToUser, P),   // the five bars' one 불투명도 (user, 2026-12-17)
         new("버프 줄", "버프 막대", "*에서 숨기기", true, D.AppToUser, C),
         // 낙인's 표시 also holds 읽지 않음, the read switch (Buffs.BrandOff, one for all, user 2026-12-15): one control for two, so
         // it keeps the section's mark and its help line says which choice is for every profile.
@@ -99,6 +100,7 @@ public static class ScopeList
         new("버프 줄", "디버프 창", "디버프 창", false, D.AppToUser, null),
         new("버프 줄", "디버프 창", "디버프 없을 때 숨김", true, D.AppToUser, P),
         new("버프 줄", "디버프 창", "비었을 때", false, D.AppToUser, P),
+        new("버프 줄", "디버프 창", "불투명도", false, D.AppToUser, P),
         new("버프 줄", "디버프 창", "내 색 너비", false, D.AppToUser, C),
         new("버프 줄", "디버프 창", "내 색 높이", false, D.AppToUser, C),
         new("버프 줄", "디버프 창", "교체 너비", false, D.AppToUser, C),
@@ -144,6 +146,7 @@ public static class ScopeList
         new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "일반 스킬", true, D.AppToUser, G),   // 표시할 스킬 by kind (user, 2026-12-06)
         new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "초각성 스킬", true, D.AppToUser, G),
         new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "각성기", true, D.AppToUser, G),
+        new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "불투명도", false, D.AppToUser, G),
         new("캐릭 정보 오버레이", "캐릭 정보 오버레이", "크기", false, D.AppToUser, G),
         // 앱 설정 오버레이 (was 세팅 정보, tray-only until 2026-12-06): Settings.StatusCard, one for all
         new("앱 설정 오버레이", "앱 설정 오버레이", "앱 설정 오버레이 자동 표시", true, D.App, G),   // the app's own state (what it reads), like 경고: rule 7
@@ -154,6 +157,7 @@ public static class ScopeList
         new("앱 설정 오버레이", "앱 설정 오버레이", "모두 정상이면 보이지 않기", true, D.App, G),
         new("앱 설정 오버레이", "앱 설정 오버레이", "보이는 시간", false, D.App, G),   // with 언제 보일지
         new("앱 설정 오버레이", "앱 설정 오버레이", "크기", false, D.AppToUser, G),
+        new("앱 설정 오버레이", "앱 설정 오버레이", "불투명도", false, D.AppToUser, G),
         // 알림 오버레이 (notice-overlay.plan.md, user 2026-12-07): the app's notices, one for all like 경고's Windows 알림 (rule 7)
         new("알림 오버레이", "알림 오버레이", "알림 오버레이 켜기", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "보이는 시간", false, D.App, G),
@@ -175,6 +179,7 @@ public static class ScopeList
         new("알림 오버레이", "알림 오버레이", "즉시 화면 캡처", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "아이콘 · 직업각인 다시 읽기", true, D.App, G),
         new("알림 오버레이", "알림 오버레이", "크기", false, D.AppToUser, G),
+        new("알림 오버레이", "알림 오버레이", "불투명도", false, D.AppToUser, G),
         // 서포터 보조 › 체력 창
         new("서포터 보조", "체력 창", "표시", false, D.AppToUser, C),
         new("서포터 보조", "체력 창", "읽기 빈도", false, D.GameToApp, G),
@@ -207,6 +212,7 @@ public static class ScopeList
         new("서포터 보조", "막대·상자 모양", "깜빡임 색", false, D.AppToUser, G),
         new("서포터 보조", "막대·상자 모양", "빈 칸 색", false, D.AppToUser, G),
         new("서포터 보조", "막대·상자 모양", "글자 색", false, D.AppToUser, G),
+        new("서포터 보조", "막대·상자 모양", "불투명도", false, D.AppToUser, G),
         // 스킬창 › 창 구성
         new("스킬창", "창 구성", "합쳐서 / 따로", false, D.AppToUser, P),
         new("스킬창", "창 구성", "빈 칸 줄이기", true, D.AppToUser, C),
@@ -313,6 +319,8 @@ public static class ScopeList
         new("레이드", "보스 인식", "보스 체력 읽기", true, D.GameToApp, G),
         new("레이드", "보스 인식", "보스 체력 간소화", true, D.AppToUser, P),
         new("레이드", "보스 인식", "대난투 체력 표시 (모든 대난투 레이드)", true, D.AppToUser, P),
+        new("레이드", "보스 인식", "보스 체력 간소화 불투명도", false, D.AppToUser, P),   // user, 2026-12-17: under each switch
+        new("레이드", "보스 인식", "대난투 체력 불투명도", false, D.AppToUser, P),
         // 전투 캔버스 › 줄 수 창
         new("전투 캔버스", "줄 수 창", "줄 수 읽기 (모든 레이드)", true, D.GameToApp, G),
         new("전투 캔버스", "줄 수 창", "줄 수 창 표시", false, D.AppToUser, P),
@@ -430,6 +438,7 @@ public static class ScopeList
         new("파티 공유", "파티원 모양", "닉네임 길이", false, D.AppToUser, C),
         new("파티 공유", "파티원 모양", "딜러", false, D.AppToUser, C),
         new("파티 공유", "파티원 모양", "서포터", false, D.AppToUser, C),
+        new("파티 공유", "파티원 모양", "불투명도", false, D.AppToUser, C),   // the whole member window (user, 2026-12-17)
         // 설정 맨 위 › 설정 맨 위
         new("설정 맨 위", "설정 맨 위", "방송·캡처에서 숨김", true, D.App, G),
         // 스킬창 › 내 스킬
@@ -448,6 +457,7 @@ public static class ScopeList
         new("타임라인", "타임라인", "최근 기록 남기기", false, D.GameToApp, G),
         new("타임라인", "타임라인", "비교", false, D.AppToUser, G),
         new("원정대", "원정대", "다른 캐릭터 접속 창에 숙제 표시", true, D.App, G),
+        new("원정대", "원정대", "숙제 태그 불투명도", false, D.AppToUser, G),   // one for all (user, 2026-12-17)
         // 타임라인 › 구간 비교 (phase-lines.plan.md): the switch, the one look of all lines and the clock are per profile
         // (Settings.Phases). Which lines split is the line bar in 레이드, one for all (RaidSettings.Gates).
         new("타임라인", "타임라인", "구간 비교", true, D.AppToUser, P),
@@ -471,7 +481,8 @@ public static class ScopeList
     {
         ("캐릭 정보 오버레이", "캐릭 정보 오버레이", null),   // 정보 캔버스 and its windows are one for all (user, 2026-12-06)
         ("앱 설정 오버레이", "앱 설정 오버레이", "크기"),
-        ("알림 오버레이", "알림 오버레이", "크기"),   // as 앱 설정 오버레이's (user, 2026-12-07: one for all)   // the card on 정보 캔버스: one for all, like its place (user, 2026-12-06)
+        ("알림 오버레이", "알림 오버레이", "크기"),
+        ("앱 설정 오버레이", "앱 설정 오버레이", "불투명도"), ("알림 오버레이", "알림 오버레이", "불투명도"), ("원정대", "원정대", "숙제 태그 불투명도"),   // one for all, like their place and size (user, 2026-12-17)   // as 앱 설정 오버레이's (user, 2026-12-07: one for all)   // the card on 정보 캔버스: one for all, like its place (user, 2026-12-06)
         ("서포터 보조", "체력 창", "길이"), ("서포터 보조", "체력 창", "두께"), ("서포터 보조", "막대·상자 모양", null),   // the 체력 창's place and look (user)
         ("DPS 미터기", "미터기 창", "범위"), ("DPS 미터기", "미터기 창", "수치"), ("DPS 미터기", "미터기 창", "그래프 범위"),   // what the meter counts (user, 2026-12-02)
         ("DPS 미터기", "미터기 창", "서포터 · 찬조"), ("DPS 미터기", "미터기 창", "기타"), ("DPS 미터기", "미터기 창", "% 로 비교"),

@@ -28,6 +28,11 @@ public partial class SettingsWindow
         if (_shownArea is AreaRecords or AreaHomework && _opened is null) FillRecords();
     }
 
+    /// <summary>숙제 태그 불투명도 (user, 2026-12-17): the tags drawn on the game's 다른 캐릭터 접속 창; one for all.</summary>
+    UIElement HomeworkTagOpacityRow() =>
+        Defaulted(SliderRow("숙제 태그 불투명도", Settings.MinOpacity, 1, _s.Homework.TagOpacity, 0.05, v => $"{v * 100:0}%", v => _s.Homework.TagOpacity = v, Changed,
+            "다른 캐릭터 접속 창의 숙제 표시에 적용됩니다."), s => s.Homework.TagOpacity, (s, v) => s.Homework.TagOpacity = v, _s);
+
     static readonly string[] CapsuleSwatches = ["#5E8FD6", "#4CB08A", "#F07C2C", "#8F4FD6", "#D6594C", "#D6B34C", "#C85FA8", "#3FB6C4", "#8C8C8C"];
 
     /// <summary>레이드 난이도 색 (user, 2026-11-09): one palette for every capsule in 설정 (숙제, 전투 기록, 레이드's HP 변경 감지), saved

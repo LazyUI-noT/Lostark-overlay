@@ -89,6 +89,8 @@ public partial class SettingsWindow
             EnumCombo([(HpNumber.끄기, "끄기"), (HpNumber.백, "0–100"), (HpNumber.십, "0–10 (82% → 9)")], h.HpNumberNow,
                 v => { if (box) h.HpNumberBox = v; else h.HpNumberBar = v; })),
             s => s.SupportHp.HpNumberNow, (s, v) => { if (box) s.SupportHp.HpNumberBox = v; else s.SupportHp.HpNumberBar = v; }));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, h.Opacity, 0.05, v => $"{v * 100:0}%", v => h.Opacity = v, Changed),
+            s => s.SupportHp.Opacity, (s, v) => s.SupportHp.Opacity = v));
     }
 
     /// <summary>The 8 spots round a middle square, as arrows.</summary>

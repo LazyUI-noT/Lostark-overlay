@@ -9,6 +9,8 @@ public sealed class HomeworkSettings
     public Dictionary<string, string> Tags { get; set; } = [];
     /// <summary>숙제 표시: the tags under the 다른 캐릭터 접속 grid's cards.</summary>
     public bool ShowOnGrid { get; set; } = true;
+    /// <summary>숙제 태그 불투명도 (user, 2026-12-17): one for all; 1 in an older file.</summary>
+    public double TagOpacity { get; set; } = 1.0;
     /// <summary>레이드 자동 적용 (one switch for all characters): a character's picks are redone when its item level changes, unless
     /// that character is <see cref="HomeworkCharacter.Manual"/>.</summary>
     public bool FollowLevel { get; set; } = true;

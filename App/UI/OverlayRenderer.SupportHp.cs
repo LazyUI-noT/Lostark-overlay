@@ -72,6 +72,7 @@ public sealed partial class OverlayRenderer
     {
         var s = Settings.SupportHp;
         var c = SupportCellSize();
+        dc.PushOpacity(Math.Clamp(s.Opacity, MinOpacity, 1));   // 체력 창 불투명도 (user, 2026-12-17)
         bool flashOn = reduced || SupportHpTracker.FlashRed(now), flashing = false;
         for (int i = 0; i < SupportBars.Count; i++)
         {
@@ -80,6 +81,7 @@ public sealed partial class OverlayRenderer
             flashing |= band == HpBand.Flash;
             DrawSupportMember(dc, SupportOrigin(i, c), c, b, band, flashOn);
         }
+        dc.Pop();
         if (flashing && !reduced && _frozenAt is null) _blinking = true;
     }
 

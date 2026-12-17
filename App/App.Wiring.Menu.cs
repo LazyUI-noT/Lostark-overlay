@@ -88,7 +88,7 @@ public partial class App
         {
             _app._homeworkTags.Update(vp, [.. tagged.Select(x =>
                 (Geometry.MenuArea(vp, new PixelRect((int)x.Card.X, (int)x.Card.Y, (int)x.Card.W, (int)(x.Card.Bottom - x.Card.Y))), x.Tags))],
-                [.. power.Select(t => t with { Line = Geometry.MenuArea(vp, t.Line) })], allowed: _app.GameSeen);
+                [.. power.Select(t => t with { Line = Geometry.MenuArea(vp, t.Line) })], allowed: _app.GameSeen, _settings.Homework.TagOpacity);
         }
     }
 }

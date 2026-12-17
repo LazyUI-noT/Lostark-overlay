@@ -41,7 +41,7 @@ public partial class SettingsWindow
             s => s.Durability.Width, (s, v) => (s.Durability.Width, s.Durability.Height) = (v, v)));
 
         p.Children.Add(Defaulted(SliderRow("불투명도", DurabilitySettings.MinOpacity, 1.0, d.Opacity, 0.05,
-            v => $"{v * 100:0}%", v => d.Opacity = v, Changed,
+            v => $"{v * 100:0}%", v => _s.Durability.Opacity = v, Changed,   // _s's own: a profile apply replaces the object d is
             "아이콘의 투명도를 조절합니다."),
             s => s.Durability.Opacity, (s, v) => s.Durability.Opacity = v));
 

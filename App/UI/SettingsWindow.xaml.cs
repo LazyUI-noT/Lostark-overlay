@@ -462,7 +462,8 @@ public partial class SettingsWindow : Window
         var plate = Target.Overlay;   // 판 is 편집 중's look (방송·캡처에서 숨김 is in the top bar, BuildTopBar)
         p.Children.Add(Check("배경판", plate.ShowPlate,
             v => { plate.ShowPlate = v; opacityRow!.IsEnabled = v; }, Changed, "전투 캔버스와 파티원 창 뒤에 깔리는 배경판입니다. 분리된 버프 창에는 배경판이 없습니다."));
-        p.Children.Add(opacityRow = SliderRow("배경판 불투명도", 0.3, 1, plate.Opacity, 0.05, v => $"{v * 100:0}%", v => plate.Opacity = v, Changed));
+        p.Children.Add(opacityRow = Defaulted(SliderRow("배경판 불투명도", Settings.MinOpacity, 1, plate.Opacity, 0.05, v => $"{v * 100:0}%", v => plate.Opacity = v, Changed),
+            s => s.Overlay.Opacity, (s, v) => s.Overlay.Opacity = v, Target));
         opacityRow.IsEnabled = plate.ShowPlate;
 
         // 칸 모양: how every box shows its cooldown, 초각스, 금테 (the skill inspector)
@@ -496,7 +497,7 @@ public partial class SettingsWindow : Window
     {
         var o = _s.Overlay;
         var box = Target.Overlay;   // 편집 중's look, 쿨 숫자 크기 too (scope-list.plan.md 2f); the box size is the live one (o)
-        p.Children.Add(Defaulted(SliderRow("불투명도", 0.2, 1, box.BoxOpacity, 0.05, v => $"{v * 100:0}%", v => box.BoxOpacity = v, Changed),
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, box.BoxOpacity, 0.05, v => $"{v * 100:0}%", v => box.BoxOpacity = v, Changed),
             s => s.Overlay.BoxOpacity, (s, v) => s.Overlay.BoxOpacity = v, Target));
         double maxFont = Math.Max(OverlayRenderer.MinTimerFont, OverlayRenderer.MaxTimerFont(o.Width, o.Height));   // the box size is the editor's
         p.Children.Add(Defaulted(SliderRow("쿨 숫자 크기", OverlayRenderer.MinTimerFont, maxFont, Math.Min(box.TimerFont, maxFont),

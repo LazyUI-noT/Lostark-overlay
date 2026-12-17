@@ -36,6 +36,8 @@ public sealed partial class SupportHpSettings
     public string FlashColor { get; set; } = FlashDefault;
     public string EmptyColor { get; set; } = Empty;
     public string TextColor { get; set; } = Text;
+    /// <summary>체력 창 불투명도 (user, 2026-12-17): one for all, like the window's place and look; 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
 
     /// <summary>How far the member number sticks out past its gauge's edge, per unit of its size: the renderer centres it
     /// 0.25 of its radius (0.62 × size) inside the edge, so 0.75 × 0.62 of the size is outside.</summary>

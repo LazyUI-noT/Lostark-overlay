@@ -190,6 +190,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.CardSeconds = s.CardSeconds;   // the setter clamps
         MirrorCompare(s);
         s.CardScale = double.IsFinite(s.CardScale) ? Math.Clamp(s.CardScale, Settings.CardMinScale, Settings.CardMaxScale) : 1;
+        s.CardOpacity = Settings.ClampOpacity(s.CardOpacity);
         s.NonCombat ??= new();
         s.NonCombat.Clamp();
         s.Notices ??= new();
@@ -207,6 +208,10 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         s.Debuffs.BossShown = ShownOrNull(s.Debuffs.BossShown);
         s.Buffs.Shown = ShownOrNull(s.Buffs.Shown);
         s.Buffs.Count = Math.Clamp(s.Buffs.Count, Vision.Geometry.MinBuffBoxCount, Vision.Geometry.MaxIconsAny);   // a hand edit
+        // 불투명도 (user, 2026-12-17): a hand edit or a broken value never draws a window invisible.
+        (s.Buffs.Opacity, s.Debuffs.Opacity) = (Settings.ClampOpacity(s.Buffs.Opacity), Settings.ClampOpacity(s.Debuffs.Opacity));
+        if (s.SupportHp is { } support) support.Opacity = Settings.ClampOpacity(support.Opacity);
+        if (s.Party is { } party) party.Opacity = Settings.ClampOpacity(party.Opacity);
         if (s.Debuffs.BossIconSize is < Vision.FitAdjust.MinBuffSize or > Vision.FitAdjust.MaxBuffSize) s.Debuffs.BossIconSize = Vision.Geometry.RefBossSize;
         s.Raids ??= new();
         s.Raids.Normalize();
@@ -224,6 +229,7 @@ public sealed class SettingsStore(string path, string? screensDir = null)
         if (s.RailSeen is not null) s.RailSeen = SeenRows(s.RailSeen);
         if (s.SeenBests is { } bests && bests.Values.Any(b => b is null)) s.SeenBests = bests.Where(b => b.Value is not null).ToDictionary();   // a hand edit
         s.Homework ??= new();
+        s.Homework.TagOpacity = Settings.ClampOpacity(s.Homework.TagOpacity);
         s.RaidCapsules ??= new();
         s.RaidCapsules.Colors ??= [];
         s.Homework.Order = [.. (s.Homework.Order ?? []).Select(n => n ?? "")];   // a hand edit or an odd save: CardOrder reads every name

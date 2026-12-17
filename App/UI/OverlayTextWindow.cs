@@ -44,14 +44,16 @@ sealed class OverlayTextWindow : Window
     }
 
     /// <summary>Shows <paramref name="text"/> at <paramref name="at"/> (screen pixels), or hides when null or the overlays are hidden.
-    /// Its read starting fades it in (<see cref="WindowFade"/>); it has no linger, so any ending is at once.</summary>
-    public void Update((string Text, PixelRect At)? show, bool allowed)
+    /// Its read starting fades it in (<see cref="WindowFade"/>); it has no linger, so any ending is at once. <paramref name="opacity"/>:
+    /// the user's 불투명도 (user, 2026-12-17), on the text, never the window's own (the fade's).</summary>
+    public void Update((string Text, PixelRect At)? show, bool allowed, double opacity = 1)
     {
         var now = new ReadShown(allowed, show is not null);
         var change = OverlayMotion.Change(_was, now, lingerEnded: false);
         _was = now;
         if (show is not var (text, at) || !allowed) { _fade.Apply(false, change); return; }
         _line.Text = text;
+        _line.Opacity = Math.Clamp(opacity, Settings.MinOpacity, 1);
         _fade.Apply(true, change);
         // In screen pixels (the game's monitor may have another DPI than the window's); moved only when the place moved.
         if (at != _at) WindowStyles.PlaceInPixels(new WindowInteropHelper(this).Handle, _at = at);

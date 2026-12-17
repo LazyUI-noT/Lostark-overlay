@@ -61,6 +61,14 @@ static class BossBarExample
         return frame;
     }
 
+    /// <summary>The labels drawn as <paramref name="opacity"/> (보스 체력 간소화 / 대난투 체력 불투명도, user 2026-12-17), live as the slider
+    /// moves; the game's picture under them stays as it is.</summary>
+    public static void Fade(FrameworkElement? example, double opacity)
+    {
+        if (example is not Border { Child: Viewbox { Child: Canvas canvas } }) return;
+        foreach (var line in canvas.Children.OfType<OutlinedText>()) line.Opacity = Math.Clamp(opacity, Settings.MinOpacity, 1);
+    }
+
     internal static BitmapImage? Load(string file)
     {
         try

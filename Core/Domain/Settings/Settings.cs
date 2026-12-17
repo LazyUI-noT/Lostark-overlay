@@ -324,6 +324,15 @@ public sealed partial class Settings : IJsonOnDeserializing
     /// <summary>앱 설정 오버레이's size on top of the game's own scale (user, 2026-12-06), <see cref="CardMinScale"/>–<see cref="CardMaxScale"/>.</summary>
     public double CardScale { get; set; } = 1;
     public const double CardMinScale = 0.6, CardMaxScale = 2;
+    /// <summary>앱 설정 오버레이 불투명도 (user, 2026-12-17): one for all, like its place and size.</summary>
+    public double CardOpacity { get; set; } = 1.0;
+
+    /// <summary>The lowest 불투명도 any overlay window takes (user, 2026-12-17: every window 10%–100%).</summary>
+    public const double MinOpacity = 0.1;
+
+    /// <summary>A loaded 불투명도 back into range (SettingsStore.Normalize): missing, zero, negative or not a number reads as 1
+    /// (never invisible); below <see cref="MinOpacity"/> takes it; above 1 takes 1.</summary>
+    public static double ClampOpacity(double v) => !double.IsFinite(v) || v <= 0 ? 1 : Math.Clamp(v, MinOpacity, 1);
 
     /// <summary>앱 설정 오버레이's 보이는 시간 (user, 2026-12-06): how long it stays after a fit, a size ✗ or switched, and when asked
     /// (tray, hotkey, 지금 보기). A loading card stays the whole loading screen. One for all.</summary>

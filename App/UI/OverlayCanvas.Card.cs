@@ -14,12 +14,12 @@ public sealed partial class OverlayCanvas
 {
     /// <summary>One dragged panel: its element, the box it picks, where it goes and how big it is over the game.</summary>
     sealed class InfoPanel(string kind, string tip, Func<Settings, (double L, double T)> spot, Action<Settings, double, double> setSpot,
-        Func<Settings, double> scale, Func<PixelRect, int, int, double, double, PixelRect> place)
+        Func<Settings, double> scale, Func<PixelRect, int, int, double, double, PixelRect> place, Func<Settings, double> opacity)
     {
         public readonly string Kind = kind, Tip = tip;
         public readonly Func<Settings, (double L, double T)> Spot = spot;
         public readonly Action<Settings, double, double> SetSpot = setSpot;
-        public readonly Func<Settings, double> Scale = scale;
+        public readonly Func<Settings, double> Scale = scale, Opacity = opacity;
         public readonly Func<PixelRect, int, int, double, double, PixelRect> Place = place;
         public FrameworkElement? Element;
         public Point? Grab;
@@ -28,9 +28,9 @@ public sealed partial class OverlayCanvas
     }
 
     readonly InfoPanel _card = new("AppCard", "끌어서 앱 설정 오버레이의 자리를 옮깁니다.", s => (s.CardLeft, s.CardTop), (s, l, t) => (s.CardLeft, s.CardTop) = (l, t),
-        s => s.CardScale, (v, w, h, l, t) => SettingsCard.Place(v, w, h, null, l, t));
+        s => s.CardScale, (v, w, h, l, t) => SettingsCard.Place(v, w, h, null, l, t), s => s.CardOpacity);
     readonly InfoPanel _notices = new("Notices", "끌어서 알림 오버레이의 자리를 옮깁니다.", s => (s.Notices.Left, s.Notices.Top), (s, l, t) => (s.Notices.Left, s.Notices.Top) = (l, t),
-        s => s.Notices.PanelScale, NoticeFeed.Place);
+        s => s.Notices.PanelScale, NoticeFeed.Place, s => s.Notices.Opacity);
 
     /// <summary>The card to draw (its content as now), or null for none.</summary>
     public void SetCard(FrameworkElement? card) => SetPanel(_card, card);
@@ -69,6 +69,7 @@ public sealed partial class OverlayCanvas
         if (p.Element is not { } e) return;
         e.Visibility = _infoOnly ? Visibility.Visible : Visibility.Collapsed;
         if (!_infoOnly) return;
+        e.Opacity = Math.Clamp(p.Opacity(_live), Settings.MinOpacity, 1);   // 불투명도 (user, 2026-12-17), live as the slider moves
         // as big as over the game (OverGame.ScaleIn: the game's height, never under 100 %, × 크기), so the spot matches: a card
         // drawn smaller here stood clear of the edge where the real one was pushed back in (user, 2026-12-06)
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX, k = Math.Max(1, _screen.Height / 1080.0 / dpi) * dpi * p.Scale(_live);

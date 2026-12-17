@@ -50,12 +50,15 @@ public class ProfileEntry
     public List<DebuffBox>? DebuffBoxes { get; set; }
     /// <summary>디버프 창's 비었을 때 숨기기 (null in an older file: today's).</summary>
     public bool? DebuffHideWhenEmpty { get; set; }
+    /// <summary>디버프 창 불투명도, one per profile like 디버프 숨김 (user, 2026-12-17; null in an older file: today's).</summary>
+    public double? DebuffOpacity { get; set; }
     /// <summary>The 줄 수 창's 배경 색 and 불투명도 (null in an older file: today's).</summary>
     public RaidLooks? RaidLook { get; set; }
     /// <summary>The 줄 수 창's 켜기, 빛날 때만 표시 and glow rules (null in an older file: today's; never read as off).</summary>
     public RaidShow? RaidShow { get; set; }
     /// <summary>파티원 모양 → 모든 파티원 (칸 왼쪽, 아이콘 크기, 닉네임 길이, 딜러 / 서포터 기본 색), per 직업각인 in each profile
-    /// (scope-list.plan.md 2f); null in an older file: today's. Shown on my screen only, never sent.</summary>
+    /// (scope-list.plan.md 2f), and the member window's 불투명도 (user, 2026-12-17); null in an older file: today's. Shown on my screen
+    /// only, never sent.</summary>
     public PeerLooks? Peers { get; set; }
 
     /// <summary>The properties that are window spots and sizes, never copied as a look. 암수 and 단심 hold their window's spot
@@ -76,7 +79,7 @@ public class ProfileEntry
         [LookGroup.미터기] = [nameof(MeterBarOpacity), nameof(Meter)],
         [LookGroup.암수] = [nameof(Amsu)],
         [LookGroup.단심] = [nameof(Judgment)],
-        [LookGroup.디버프] = [nameof(DebuffHideWhenEmpty)],
+        [LookGroup.디버프] = [nameof(DebuffHideWhenEmpty), nameof(DebuffOpacity)],
         [LookGroup.줄수창] = [nameof(RaidLook), nameof(RaidShow)],
     };
 
@@ -141,8 +144,9 @@ public class ProfileEntry
     /// and 불투명도 (records: shared safely; <see cref="OverlayProfile.ShareProfileWide"/>).</summary>
     internal void TakeRaid(ProfileEntry from) => (RaidLook, RaidShow) = (from.RaidLook, from.RaidShow);
 
-    /// <summary>디버프 없을 때 숨김 is one per profile (user, 2026-11-14); the debuff window's spot and 칸 크기 stay per 직업각인.</summary>
-    internal void TakeDebuffHide(ProfileEntry from) => DebuffHideWhenEmpty = from.DebuffHideWhenEmpty;
+    /// <summary>디버프 없을 때 숨김 is one per profile (user, 2026-11-14), and so is its 불투명도 (2026-12-17); the debuff window's spot and
+    /// 칸 크기 stay per 직업각인.</summary>
+    internal void TakeDebuffHide(ProfileEntry from) => (DebuffHideWhenEmpty, DebuffOpacity) = (from.DebuffHideWhenEmpty, from.DebuffOpacity);
 
     protected static List<DebuffBox> CopyBoxes(List<DebuffBox> boxes) => [.. boxes.Select(b => new DebuffBox { Width = b.Width, Height = b.Height })];
 
@@ -159,7 +163,7 @@ public class ProfileEntry
             // A null 막대 투명도 (↺) means the meter's: stored as that, or ApplyTo would skip it and keep the other 배치's.
             case LookGroup.미터기: (MeterBarOpacity, Meter) = (s.Meter.BarOpacity ?? s.Meter.Opacity, MeterLooks.Of(s.Meter)); break;
             case LookGroup.버프막대: BuffLook = BuffLooks.Of(s.Buffs); break;
-            case LookGroup.디버프: DebuffHideWhenEmpty = s.Debuffs.HideWhenEmpty; break;
+            case LookGroup.디버프: (DebuffHideWhenEmpty, DebuffOpacity) = (s.Debuffs.HideWhenEmpty, s.Debuffs.Opacity); break;
             case LookGroup.줄수창: (RaidLook, RaidShow) = (RaidLooks.Of(s.Raids), RaidShow.Of(s.Raids)); break;
         }
     }
@@ -218,6 +222,7 @@ public class ProfileEntry
         Meter?.To(s.Meter);
         BuffLook?.To(s.Buffs);
         if (DebuffHideWhenEmpty is { } hide) s.Debuffs.HideWhenEmpty = hide;
+        if (DebuffOpacity is { } debuffOpacity) s.Debuffs.Opacity = debuffOpacity;
         RaidLook?.To(s.Raids);
         RaidShow?.To(s.Raids);
         Peers?.To(s.PeerLook);
@@ -230,7 +235,7 @@ public class ProfileEntry
         Amsu.Clamp();
         Durability ??= s.Durability.Copy();
         Durability.Clamp();
-        Peers = Peers is null ? PeerLooks.Of(s.Party) : Peers with { RoleColor = Peers.RoleColor ?? new(s.Party.RoleColor) };   // a hand edit: no colours
+        Peers = Peers is null ? PeerLooks.Of(s.Party) : Peers with { RoleColor = Peers.RoleColor ?? new(s.Party.RoleColor), Opacity = Settings.ClampOpacity(Peers.Opacity) };   // a hand edit: no colours
         Judgment ??= s.Judgment.Copy();
         Judgment.Clamp();
         MeterBarOpacity = MeterSettings.ClampOpacity(MeterBarOpacity ?? s.Meter.BarOpacity ?? s.Meter.Opacity);
@@ -239,7 +244,7 @@ public class ProfileEntry
         Boxes ??= BoxLooks.Of(s.Overlay);
         Boxes = Boxes with { SkillRead = Boxes.SkillRead ?? s.Overlay.SkillRead, TimerFont = Boxes.TimerFont ?? s.Overlay.TimerFont, BoxOpacity = Math.Clamp(double.IsFinite(Boxes.BoxOpacity) ? Boxes.BoxOpacity : 1, 0, 1) };   // a hand edit
         BuffLook ??= BuffLooks.Of(s.Buffs);
-        BuffLook = BuffLook with { Bars = BuffLook.Bars ?? [] };   // a hand edit
+        BuffLook = BuffLook with { Bars = BuffLook.Bars ?? [], Opacity = Settings.ClampOpacity(BuffLook.Opacity) };   // a hand edit
         GaugeLook ??= GaugeLooks.Of(s.Gauge);
         GaugeLook = GaugeLook with { Opacity = Math.Clamp(double.IsFinite(GaugeLook.Opacity) ? GaugeLook.Opacity : 1, 0, 1) };   // a hand edit
         Meter ??= MeterLooks.Of(s.Meter);
@@ -251,6 +256,7 @@ public class ProfileEntry
         GaugeUpright ??= s.Gauge.Upright;
         DebuffBoxes = CopyBoxes([.. (DebuffBoxes ?? s.Debuffs.Boxes).OfType<DebuffBox>()]);   // a hand edit: a null box
         DebuffHideWhenEmpty ??= s.Debuffs.HideWhenEmpty;
+        DebuffOpacity = Settings.ClampOpacity(DebuffOpacity ?? s.Debuffs.Opacity);
         RaidShow = (RaidShow ?? RaidShow.Of(s.Raids)).Clamped();
         RaidLook ??= RaidLooks.Of(s.Raids);
         RaidLook = RaidLook with { Opacity = Math.Clamp(double.IsFinite(RaidLook.Opacity) ? RaidLook.Opacity : 1, 0.1, 1), Background = RaidLook.Background ?? s.Raids.Background };
@@ -258,13 +264,14 @@ public class ProfileEntry
 }
 
 /// <summary>파티원 모양 → 모든 파티원, kept per 직업각인 in each profile (<see cref="ProfileEntry.Peers"/>).</summary>
-public sealed record PeerLooks(PeerLabel Label, double IconScale, int NameLength, Dictionary<Role, string>? RoleColor)
+/// <remarks><paramref name="Opacity"/>: 파티원 창 불투명도 (<see cref="PartySettings.Opacity"/>); 1 in an older file.</remarks>
+public sealed record PeerLooks(PeerLabel Label, double IconScale, int NameLength, Dictionary<Role, string>? RoleColor, double Opacity = 1.0)
 {
-    public static PeerLooks Of(PartySettings p) => new(p.Label, p.IconScale, p.NameLength, new(p.RoleColor));
+    public static PeerLooks Of(PartySettings p) => new(p.Label, p.IconScale, p.NameLength, new(p.RoleColor), p.Opacity);
 
     public void To(PartySettings p)
     {
-        (p.Label, p.IconScale, p.NameLength) = (Label, IconScale, NameLength);
+        (p.Label, p.IconScale, p.NameLength, p.Opacity) = (Label, IconScale, NameLength, Opacity);
         if (RoleColor is not null) p.RoleColor = new(RoleColor);
     }
 }

@@ -33,6 +33,8 @@ public partial class SettingsWindow
         p.Children.Add(Defaulted(Row("움직임", Check("유지시간 비례 감소", b.Drain, v => b.Drain = v, Changed, "끄면 버프가 있는 동안 막대가 가득 찬 채로 있습니다.")), s => s.Buffs.Drain, (s, v) => s.Buffs.Drain = v));
         p.Children.Add(Defaulted(Row("비었을 때", Check("끊긴 버프 막대 숨김", b.HideWhenEmpty, v => b.HideWhenEmpty = v, Changed,
             "버프가 없는 동안 그 막대를 숨깁니다. 다른 막대는 움직이지 않습니다. 편집 모드와 미리보기에서는 옮길 수 있게 흐리게 보입니다.")), s => s.Buffs.HideWhenEmpty, (s, v) => s.Buffs.HideWhenEmpty = v));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, b.Opacity, 0.05, v => $"{v * 100:0}%", v => b.Opacity = v, Changed,
+            "모든 버프 막대에 적용됩니다."), s => s.Buffs.Opacity, (s, v) => s.Buffs.Opacity = v));
         foreach (var k in BuffOrder.Shown)
         {
             var i = b.Of(k);
@@ -70,6 +72,8 @@ public partial class SettingsWindow
         d.Children.Add(Note("타겟 UI 버프 크기(보스)는 인게임 설정 → 게임 설정 값에서 맞춥니다."));
         sizes.Children.Add(Defaulted(Row("비었을 때", Check("디버프 없을 때 숨김", _s.Debuffs.HideWhenEmpty, v => _s.Debuffs.HideWhenEmpty = v, Changed,
             "디버프가 없는 칸(색을 아직 모를 때, 교체·번개·결투자가 없을 때)을 숨깁니다. 다른 칸은 움직이지 않습니다. 편집 모드와 미리보기에서는 옮길 수 있게 흐리게 보입니다.")), s => s.Debuffs.HideWhenEmpty, (s, v) => s.Debuffs.HideWhenEmpty = v));
+        sizes.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, _s.Debuffs.Opacity, 0.05, v => $"{v * 100:0}%", v => _s.Debuffs.Opacity = v, Changed),
+            s => s.Debuffs.Opacity, (s, v) => s.Debuffs.Opacity = v));
         sizes.Children.Add(SubHeading("칸 크기", "칸마다 너비와 높이를 바꿉니다 (100% = 창 크기에 맞춘 칸). 창은 칸에 맞춰 커집니다. " + "화면에서 칸의 오른쪽 아래 모서리를 끌어도 됩니다."));
         for (int i = 0; i < DebuffSettings.BoxCount; i++)
             foreach (var row in DebuffSizeSliders(i, DebuffNames[i] + " ")) { sizes.Children.Add(row); _debuffHeads.TryAdd(i, row); }

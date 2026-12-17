@@ -56,12 +56,13 @@ sealed class StatusCardWindow
         Fill(_rows, view);
     }
 
-    /// <summary>The card as 정보 캔버스 draws it (user, 2026-12-06): the same rows on the same plate; the canvas scales it as the game would.</summary>
-    internal static Border Drawn(CardView view)
+    /// <summary>The card as 정보 캔버스 draws it (user, 2026-12-06): the same rows on the same plate; the canvas scales it as the game would.
+    /// <paramref name="opacity"/>: 불투명도 (<see cref="Settings.CardOpacity"/>).</summary>
+    internal static Border Drawn(CardView view, double opacity = 1)
     {
         var rows = new StackPanel { Margin = new(Pad, Pad - 4, Pad, Pad - 4) };
         Fill(rows, view);
-        return new Border { Background = Plate, Width = CardWidth, Child = rows };
+        return new Border { Background = Plate, Width = CardWidth, Child = rows, Opacity = Math.Clamp(opacity, Settings.MinOpacity, 1) };
     }
 
     static void Fill(StackPanel rows, CardView view)
@@ -155,6 +156,7 @@ sealed class StatusCardWindow
     public void Show(CardView content, PixelRect view, PixelRect? panel, bool seen = false)
     {
         Set(content);
+        _root.Opacity = Math.Clamp(_settings.CardOpacity, Settings.MinOpacity, 1);   // 불투명도 (user, 2026-12-17): the content's, not the window's (WindowFade)
         var (dpi, game) = ScaleIn(view);
         double k = game * _settings.CardScale;   // 크기 (user, 2026-12-06)
         (_scale.ScaleX, _scale.ScaleY) = (k, k);

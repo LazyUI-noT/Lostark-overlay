@@ -179,6 +179,8 @@ public sealed class OverlayProfile : ProfileEntry
             ShadowHpOff = Shows.ShadowHpOff ?? [],
             Phases = (Shows.Phases ?? new()).Normalize(),
             MeterBuffRows = Shows.MeterBuffRows ?? [.. s.Meter.BuffRows!],
+            BossHpOpacity = Settings.ClampOpacity(Shows.BossHpOpacity ?? s.Raids.BossHpOpacity),
+            ShadowHpOpacity = Settings.ClampOpacity(Shows.ShadowHpOpacity ?? s.Raids.ShadowHpOpacity),
         };   // an older file: today's, a hand edit repaired
         foreach (var (key, e) in Classes.ToList())
             if (e is null) Classes.Remove(key); else e.Fill(s);
@@ -254,15 +256,16 @@ public sealed record GaugeLooks(string Fill, string Empty, double Opacity)
 }
 
 /// <summary>The buff bars' look kept per 배치: 줄어듦, 비었을 때 숨기기, and each bar's colour, 시간 표시 and 깜빡임. Their
-/// 표시 (on / 자동 / off) isn't in it: that stays per character.</summary>
-public sealed record BuffLooks(bool Drain, bool HideWhenEmpty, Dictionary<BuffKind, BuffBarLook> Bars)
+/// 표시 (on / 자동 / off) isn't in it: that stays per character. <paramref name="Opacity"/>: the five bars' one 불투명도
+/// (<see cref="BuffSettings.Opacity"/>, user 2026-12-17); 1 in an older file.</summary>
+public sealed record BuffLooks(bool Drain, bool HideWhenEmpty, Dictionary<BuffKind, BuffBarLook> Bars, double Opacity = 1.0)
 {
     public static BuffLooks Of(BuffSettings b) => new(b.Drain, b.HideWhenEmpty,
-        b.Indicators.ToDictionary(i => i.Key, i => new BuffBarLook(i.Value.Color, i.Value.ShowLabel, i.Value.EndFlash)));
+        b.Indicators.ToDictionary(i => i.Key, i => new BuffBarLook(i.Value.Color, i.Value.ShowLabel, i.Value.EndFlash)), b.Opacity);
 
     public void To(BuffSettings b)
     {
-        (b.Drain, b.HideWhenEmpty) = (Drain, HideWhenEmpty);
+        (b.Drain, b.HideWhenEmpty, b.Opacity) = (Drain, HideWhenEmpty, Opacity);
         var defaults = new BuffSettings();
         foreach (var kind in Enum.GetValues<BuffKind>())
         {
@@ -324,17 +327,20 @@ public sealed record RaidShow(bool CountEnabled = true, bool OnlyWhenGlowing = f
 
 /// <summary>표시 options one per profile (scope-list.plan.md 2e): 보스 체력 간소화, 대난투 체력 표시, 버프 적용률 표시 and its rows, and 오버레이
 /// 표시's 자동일 때. They were one for all; an older file gives every profile today's (<see cref="OverlayProfile.Repair"/>). The live fields
-/// stay where they were, so an older version reads the active profile's.</summary>
+/// stay where they were, so an older version reads the active profile's. <paramref name="BossHpOpacity"/> and
+/// <paramref name="ShadowHpOpacity"/>: 보스 체력 간소화's and 대난투 체력's 불투명도 (user, 2026-12-17); null in an older file: today's.</summary>
 public sealed record ProfileShows(bool BossHpEasy, bool? ShadowHp, List<string>? ShadowHpOff, bool MeterBuffBars, OverlayAuto? AutoWhen, bool HideWithoutHud,
-    PhaseLook? Phases = null, List<BuffKind>? MeterBuffRows = null)
+    PhaseLook? Phases = null, List<BuffKind>? MeterBuffRows = null, double? BossHpOpacity = null, double? ShadowHpOpacity = null)
 {
     public static ProfileShows Of(Settings s) =>
         new(s.Raids.BossHpEasy, s.Raids.ShadowHp, [.. s.Raids.ShadowHpOff ?? []], s.Meter.BuffBars, s.Overlay.AutoWhen, s.Overlay.HideWithoutHud, s.Phases.Clone(),
-            [.. BuffLock.MeterKinds(locked: false).Where(s.Meter.RowTicked)]);   // never null: a kept profile holds its own
+            [.. BuffLock.MeterKinds(locked: false).Where(s.Meter.RowTicked)], s.Raids.BossHpOpacity, s.Raids.ShadowHpOpacity);   // never null: a kept profile holds its own
 
     public void To(Settings s)
     {
         (s.Raids.BossHpEasy, s.Raids.ShadowHp, s.Raids.ShadowHpOff) = (BossHpEasy, ShadowHp, [.. ShadowHpOff ?? []]);
+        if (BossHpOpacity is { } boss) s.Raids.BossHpOpacity = boss;
+        if (ShadowHpOpacity is { } shadow) s.Raids.ShadowHpOpacity = shadow;
         s.Meter.BuffBars = MeterBuffBars;
         if (MeterBuffRows is { } rows) s.Meter.BuffRows = [.. rows];
         (s.Overlay.AutoWhen, s.Overlay.HideWithoutHud) = (AutoWhen, HideWithoutHud);

@@ -44,6 +44,9 @@ public sealed class NoticeOverlaySettings
     public double PanelScale { get; set; } = 1;
     public const double MinScale = 0.6, MaxScale = 2;
 
+    /// <summary>불투명도 (user, 2026-12-17): one for all; 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
+
     /// <summary>The overlay shows this notice (else it is only logged).</summary>
     public bool Wants(NoticeTopic topic) => On && Picked(topic);
 
@@ -52,6 +55,7 @@ public sealed class NoticeOverlaySettings
     {
         Seconds = Seconds;   // the setter clamps
         PanelScale = double.IsFinite(PanelScale) ? Math.Clamp(PanelScale, MinScale, MaxScale) : 1;
+        Opacity = Settings.ClampOpacity(Opacity);
         Left = Share(Left);
         Top = Share(Top);
     }

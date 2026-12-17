@@ -86,6 +86,9 @@ public sealed class PartySettings
     public bool ShowMembers { get; set; } = true;
     /// <summary>The party windows' plate colour (#RRGGBB).</summary>
     public string PlateColor { get; set; } = OverlaySettings.DefaultPlate;
+    /// <summary>파티원 창 불투명도 (user, 2026-12-17): the whole member window (plate, icon, name, number, gauge, boxes), apart from
+    /// my own window's; per 직업각인 in each profile (<see cref="PeerLooks"/>). 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
 }
 
 public enum PeerLabel { IconAndName, Name, Icon }

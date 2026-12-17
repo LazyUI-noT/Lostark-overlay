@@ -41,6 +41,7 @@ public sealed partial class Settings
         (target.Buffs, target.Party, target.Classes, target.GaugeBars, target.Durability) = (Buffs, Party, Classes, GaugeBars, Durability);
         target.NonCombat = NonCombat;   // one for all (user, 2026-12-06): the copy's canvas moves the live one
         target.Notices = Notices;   // 알림 오버레이: one for all too
+        (target.SupportHp, target.Ring) = (SupportHp, Ring);   // one for all (체력 창, 전투자원 창): 설정 edits the live ones, the copy's canvas draws them
         return target;
     }
 
@@ -117,6 +118,7 @@ public sealed partial class Settings
         target.Durability = Durability;   // one per profile (same shared live object as Buffs)
         target.NonCombat = NonCombat;   // the same values, the rows' objects
         target.Notices = Notices;
+        (target.SupportHp, target.Ring) = (SupportHp, Ring);
     }
 
     static void CopyPlain<T>(T from, T to) where T : class

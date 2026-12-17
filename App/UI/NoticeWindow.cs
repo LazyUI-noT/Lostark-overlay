@@ -34,11 +34,11 @@ sealed class NoticeWindow
     internal nint DemoHandle => new WindowInteropHelper(_window).Handle;
 
     /// <summary>The panel as 정보 캔버스 draws it: the same lines on the same plate.</summary>
-    internal static Border Drawn(IEnumerable<(string Text, bool Problem)> lines)
+    internal static Border Drawn(IEnumerable<(string Text, bool Problem)> lines, double opacity = 1)
     {
         var rows = new StackPanel { Margin = new(Pad, Pad - 4, Pad, Pad - 4) };
         Fill(rows, lines);
-        return new Border { Background = Plate, Width = PanelWidth, Child = rows, CornerRadius = new(Tokens.Radius.Card) };
+        return new Border { Background = Plate, Width = PanelWidth, Child = rows, CornerRadius = new(Tokens.Radius.Card), Opacity = Math.Clamp(opacity, Settings.MinOpacity, 1) };
     }
 
     static void Fill(StackPanel rows, IEnumerable<(string Text, bool Problem)> lines)
@@ -63,6 +63,7 @@ sealed class NoticeWindow
             _drawn = key;
             Fill(_rows, items.Select(i => (i.Text, i.Problem)));
         }
+        _root.Opacity = Math.Clamp(_settings.Notices.Opacity, Settings.MinOpacity, 1);   // 불투명도 (user, 2026-12-17): the content's, not the window's (WindowFade)
         var (dpi, game) = ScaleIn(view);
         double k = game * _settings.Notices.PanelScale;
         (_scale.ScaleX, _scale.ScaleY) = (k, k);

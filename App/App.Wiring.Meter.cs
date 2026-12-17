@@ -149,9 +149,9 @@ public partial class App
             _app._raid.Update(mine is not null ? new Player("", _hiddenStatus is not null && mine.Meter is not null ? mine with { Raid = _hiddenStatus } : mine) : null);
             _app._meter.Update(me);
             bool overGame = _app._overlay.Visibility == Visibility.Visible || _app._meter.Visibility == Visibility.Visible;
-            _app._shadow.Update(mine?.Shadow is { } shadow ? (shadow.Text, shadow.Bar) : null, overGame);
-            _app._shadowDealt.Update(mine?.Shadow is { } gimmick ? (EasyRead.Of(gimmick.Dealt), gimmick.DealtLabel) : null, overGame);
-            _app._bossHp.Update(mine?.BossHp is { } boss ? (boss.Text, boss.Label) : null, overGame);
+            _app._shadow.Update(mine?.Shadow is { } shadow ? (shadow.Text, shadow.Bar) : null, overGame, _settings.Raids.ShadowHpOpacity);
+            _app._shadowDealt.Update(mine?.Shadow is { } gimmick ? (EasyRead.Of(gimmick.Dealt), gimmick.DealtLabel) : null, overGame, _settings.Raids.ShadowHpOpacity);
+            _app._bossHp.Update(mine?.BossHp is { } boss ? (boss.Text, boss.Label) : null, overGame, _settings.Raids.BossHpOpacity);
             _app.ShowPeers(_peers);
         }
 

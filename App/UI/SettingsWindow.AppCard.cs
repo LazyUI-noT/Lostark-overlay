@@ -40,6 +40,8 @@ public partial class SettingsWindow
         p.Children.Add(Heading("크기"));
         p.Children.Add(Defaulted(SliderRow("크기", Settings.CardMinScale, Settings.CardMaxScale, _s.CardScale, 0.05, v => $"{v * 100:0}%",
             v => _s.CardScale = v, () => { Changed(); DrawCardOnCanvas(); }), s => s.CardScale, (s, v) => s.CardScale = v, _s));
+        p.Children.Add(Defaulted(SliderRow("불투명도", Settings.MinOpacity, 1, _s.CardOpacity, 0.05, v => $"{v * 100:0}%",
+            v => _s.CardOpacity = v, () => { Changed(); DrawCardOnCanvas(); }), s => s.CardOpacity, (s, v) => s.CardOpacity = v, _s));
 
         p.Children.Add(Row("", SmallButton("지금 보기", () => ShowAppCard?.Invoke())));
         p.Children.Add(Note("단축키는 키·단축키 → 앱 단축키 → 앱 설정 오버레이 보기에서 정합니다. 자리는 정보 캔버스에서 끌어 옮깁니다."));

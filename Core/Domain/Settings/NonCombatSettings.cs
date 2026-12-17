@@ -40,6 +40,9 @@ public sealed class NonCombatSettings : IWindowPlace
 
     public const double MinScale = 0.5, MaxScale = 2;
 
+    /// <summary>불투명도 (user, 2026-12-17): one for all, like the panel; 1 in an older file.</summary>
+    public double Opacity { get; set; } = 1.0;
+
     /// <summary>A kind of skill is listed: SkillType 0 일반, 1 초각성 스킬, 100 각성기; others (초각성기, 아덴) never.</summary>
     public bool Shows(int skillType) => skillType switch
     {
@@ -58,5 +61,6 @@ public sealed class NonCombatSettings : IWindowPlace
         Width = double.IsFinite(Width) ? Math.Clamp(Width, MinScale, MaxScale) : 1;
         Height = double.IsFinite(Height) ? Math.Clamp(Height, MinScale, MaxScale) : 1;
         AfterLoadingSeconds = AfterLoadingSeconds;   // the setter clamps
+        Opacity = Settings.ClampOpacity(Opacity);
     }
 }
